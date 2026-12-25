@@ -108,13 +108,16 @@ func parseRemove(args []string) (tokenCommand, error) {
 
 // onlyID returns the one argument of a command as an ID.
 func onlyID(args []string) (token.ID, error) {
-	const wanted = 1
+	const (
+		first  = 0
+		wanted = 1
+	)
 
 	if len(args) != wanted {
 		return "", errUsage
 	}
 
-	return token.NewID(args[wanted-1]) //nolint:wrapcheck // it says enough
+	return token.NewID(args[first]) //nolint:wrapcheck // it says enough
 }
 
 // list writes the tokens as a table.

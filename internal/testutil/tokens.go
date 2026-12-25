@@ -32,9 +32,9 @@ const (
 
 // Now returns the time of the tests.
 func Now() time.Time {
-	const noon = 1_798_200_000 // 25 December 2026, 12:00 UTC
+	const noon = 1_798_200_000_000 // 25 December 2026, 12:00 UTC
 
-	return time.Unix(noon, 0).UTC()
+	return time.UnixMilli(noon).UTC()
 }
 
 // Table is a token table.

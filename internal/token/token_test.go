@@ -14,7 +14,10 @@ import (
 func TestNewID(t *testing.T) {
 	t.Parallel()
 
-	const longest = 255
+	const (
+		longest = 255
+		tooLong = 256
+	)
 
 	for _, text := range []string{"A", " ~", strings.Repeat("a", longest)} {
 		got, err := token.NewID(text)
@@ -24,7 +27,7 @@ func TestNewID(t *testing.T) {
 	}
 
 	for _, text := range []string{
-		"", "tab\t", "café", "\x7f", strings.Repeat("a", longest+1),
+		"", "tab\t", "café", "\x7f", strings.Repeat("a", tooLong),
 	} {
 		_, err := token.NewID(text)
 		if !errors.Is(err, token.ErrInvalidID) {

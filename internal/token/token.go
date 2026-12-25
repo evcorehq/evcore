@@ -40,11 +40,13 @@ func NewID(text string) (ID, error) {
 		)
 	}
 
+	const first = 1 // the operator counts characters from 1
+
 	for index := range len(text) {
 		if text[index] < firstPrintable || text[index] > lastPrintable {
 			return "", fmt.Errorf(
 				"%w: character %d is not printable ASCII",
-				ErrInvalidID, index+1,
+				ErrInvalidID, first+index,
 			)
 		}
 	}

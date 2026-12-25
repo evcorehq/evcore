@@ -48,6 +48,8 @@ const (
 const (
 	defaultDeciderAddress = "127.0.0.1:8082"
 	exitFailure           = 1
+	// firstArgument skips the name of the program in os.Args.
+	firstArgument = 1
 	// shutdownTimeout bounds how long the calls in progress get to finish.
 	shutdownTimeout = 10 * time.Second
 )
@@ -59,7 +61,7 @@ func main() {
 		context.Background(), os.Interrupt, syscall.SIGTERM,
 	)
 
-	err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	err := run(ctx, os.Args[firstArgument:], os.Getenv, os.Stdout, os.Stderr)
 
 	stop()
 
