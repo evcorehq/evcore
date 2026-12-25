@@ -9,12 +9,14 @@ This file is for people and coding agents who change `evcore`.
 
 | Path | What it holds |
 | --- | --- |
-| `go.mod` | The version of each program in the package, in the `tool` lines |
+| `cmd/csms`, `internal/` | The CSMS. `docs/design.md` lists its packages |
+| `go.mod` | The version of each engine program in the package, in the `tool` lines |
 | `.goreleaser.yaml` | How the programs and the packages are built |
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
-| `packaging/scripts/` | `evcore-setup` and the scripts of the package |
+| `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
 | `packaging/test/` | The install test, on a clean host in a container |
+| `scripts/test-operator` | Creates tokens for the install test |
 
 What belongs to another repository: every OCPP and OCPI rule. A fix of an
 engine goes to that engine, and its new version comes here through `go.mod`.
@@ -24,6 +26,8 @@ engine goes to that engine, and its new version comes here through `go.mod`.
 | Command | What it does |
 | --- | --- |
 | `go get -tool github.com/evcorehq/ocpp/cmd/ocpp@<version>` | Ship another version of a program. Run `go mod tidy` after it |
+| `make check` | Lint, test and build the Go code. Needs Docker and golangci-lint |
+| `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate` | Generate `internal/postgres/gen` after a change of the SQL |
 | `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/` |
 | `packaging/test/test-package.sh <package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
 | `shellcheck packaging/scripts/*.sh packaging/test/*.sh scripts/*.sh` | Lint the scripts |
@@ -32,6 +36,8 @@ engine goes to that engine, and its new version comes here through `go.mod`.
 
 ## Rules
 
+- [docs/testing.md](docs/testing.md) says how to test the Go code.
+- A released migration never changes. Add a new one.
 - A new setting that an operator needs goes in `packaging/evcore.env`, with
   its reason and a safe default.
 - A new service listens on `127.0.0.1` until it has authentication and TLS.
