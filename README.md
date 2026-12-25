@@ -15,13 +15,13 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | --- | --- | --- |
 | `evcore-ocpp-gateway` | [ocpp-gateway](https://github.com/evcorehq/ocpp-gateway) | Holds the WebSocket connections of the stations |
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
-| `evcore-csms` | [csms](cmd/csms) | The CSMS: keeps the tokens, and tells the engine which ones may charge |
+| `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
 | `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the other three |
 
 `evcore.target` starts and stops the four services together.
 
-The CSMS is new. It has no operator login, no list of sessions and no web UI
-yet: you manage the tokens with a command. [docs/design.md](docs/design.md)
+The CSMS is new. It has no operator login and no list of sessions yet, and its
+web site is one page: you manage the tokens with a command. [docs/design.md](docs/design.md)
 lists the next steps, with OCPI and OCPP 2.1.
 
 ## Install
@@ -73,18 +73,28 @@ The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The database always stays, in `/var/opt/evcore` |
 
-Only the gateway answers other hosts. The engine API (`8080`) and the Decider of
-the CSMS (`8082`) listen on `127.0.0.1`. The Decider has no authentication, so
-keep it there. PostgreSQL listens on a socket only.
+Only the gateway answers other hosts. The engine API (`8080`), the web site
+(`8081`) and the Decider of the CSMS (`8082`) listen on `127.0.0.1`. The site
+and the Decider have no authentication, so keep them there. PostgreSQL listens
+on a socket only.
 
 ## Build
 
-You need Go 1.26 or later, Docker and [GoReleaser](https://goreleaser.com/) v2.20.7:
+You need Go 1.26 or later, Node 26 or later, Docker and
+[GoReleaser](https://goreleaser.com/) v2.20.7:
 
 ```sh
 goreleaser release --snapshot --clean --skip=sign   # the packages, in dist/
 packaging/test/test-package.sh dist/*_linux_amd64.deb
-make check   # the linters and the Go tests
+make -C backend check   # the linters and the Go tests
+```
+
+To work on the web site, start it with live reload:
+
+```sh
+cd frontend
+npm ci
+npm run dev
 ```
 
 The first build compiles PostgreSQL and takes some minutes.

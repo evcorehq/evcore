@@ -1,8 +1,8 @@
 /dist/
-/bin/
+/backend/bin/
 .env
 .DS_Store
 .idea/
 .claude/
-/reports/
+/backend/reports/
 /build/

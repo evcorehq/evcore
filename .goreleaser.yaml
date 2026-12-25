@@ -13,12 +13,15 @@ project_name: evcore
 before:
   hooks:
     - packaging/postgresql/build.sh
+    - npm --prefix frontend ci
+    - npm --prefix frontend run build
 
 # The engine programs come from their own repositories, at the version that
-# go.mod pins. GoReleaser looks for a main function in local folders only, so
+# backend/go.mod pins. GoReleaser looks for a main function in local folders only, so
 # that check is off for them.
 builds:
   - id: ocpp
+    dir: &dir backend
     main: github.com/evcorehq/ocpp/cmd/ocpp
     no_main_check: true
     binary: ocpp
@@ -36,6 +39,7 @@ builds:
       - arm64
 
   - id: ocpp-gateway
+    dir: *dir
     main: github.com/evcorehq/ocpp-gateway/cmd/ocpp-gateway
     no_main_check: true
     binary: ocpp-gateway
@@ -47,6 +51,7 @@ builds:
     goarch: *goarch
 
   - id: csms
+    dir: *dir
     main: ./cmd/csms
     binary: csms
     env: *env
@@ -83,6 +88,9 @@ nfpms:
         type: tree
       - src: packaging/postgresql/pg_hba.conf
         dst: /opt/evcore/embedded/postgresql/pg_hba.conf
+      - src: frontend/build
+        dst: /usr/share/evcore/web
+        type: tree
       - src: packaging/systemd/evcore-postgresql.service
         dst: /usr/lib/systemd/system/evcore-postgresql.service
       - src: packaging/systemd/evcore.target

@@ -18,5 +18,7 @@ with the section names of Conventional Changelog. The project follows
 - `csms`: the CSMS. It keeps the tokens in PostgreSQL, and tells the engine
   which ones may charge. `sudo evcore-csms token` adds, blocks, lists and
   removes them.
+- A web site on `127.0.0.1:8081`, with one page for now.
+  `EVCORE_WEB_LISTEN_ADDRESS` sets its address.
 
 [Unreleased]: https://github.com/evcorehq/evcore/commits/main

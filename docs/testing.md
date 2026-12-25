@@ -215,21 +215,25 @@ CI runs the same commands. Run `make check` before pushing.
 
 ## This repository
 
+The Go module and its Makefile are in `backend/`.
+
 - Category: application. Coverage floor: 70%; `cmd/csms` 50%.
 - Levels: unit, functional, integration, and one end-to-end run:
   `packaging/test/test-package.sh` installs the package on a clean host and
   charges with Octane stories, in OCPP 1.6 and 2.0.1.
 - Unit tests: `token`, and the command line of `cmd/csms`.
 - Functional tests: the Deciders of both versions, on the token table of
-  `internal/testutil`.
+  `internal/testutil`, and the files that `internal/web` serves.
 - Integration tests, on PostgreSQL 19 from `testdb`:
   - `internal/postgres`: the token table, and a second `Migrate`.
-  - `cmd/csms`: the program serves, and answers from the tokens that its
-    commands change.
+  - `cmd/csms`: the program serves the web site, and answers from the
+    tokens that its commands change.
 - `testmain_test.go` in `cmd/csms` and `internal/postgres` builds the template
   with `postgres.Migrate`, the function the program runs on start.
 - Fuzz targets: none yet. No package here parses station input.
 - Benchmarks: none. No named hot path lives here yet.
+- The web site: `npm test` in `frontend/` loads the built page in Chromium, and
+  fails on an error in the console.
 - Exceptions: `main` of `cmd/csms` (signal handling and exit) has no test; the
-  50% floor of `cmd/*` covers it. `scripts/test-operator` is a test tool, so
-  it has no floor.
+  50% floor of `cmd/*` covers it. `backend/scripts/test-operator` is a test
+  tool, so it has no floor.

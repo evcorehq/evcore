@@ -116,7 +116,7 @@ equal "an unknown station" "$(station NOPE)" 404
 
 # Only the gateway answers other hosts.
 address="$(hostname -I | awk '{print $1}')"
-for port in 8080 8082; do
+for port in 8080 8081 8082; do
   (exec 3<>"/dev/tcp/${address}/${port}") 2>/dev/null \
     && fail "port ${port} answers on ${address}, not only on this host"
 done
@@ -134,6 +134,14 @@ for service in evcore-ocpp-gateway evcore-csms; do
   grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid "${service}")/environ" \
     && fail "${service} has the API token"
 done
+
+step "web site"
+grep -q '<h1>EVCore</h1>' <<<"$(curl --silent localhost:8081)" \
+  || fail "the first page does not load"
+script="$(curl --silent localhost:8081 \
+  | sed -n 's/.*href="\.\([^"]*\.js\)".*/\1/p' | head -n 1)"
+equal "a script of the page" "$(curl --silent --output /dev/null \
+  --write-out '%{http_code}' "localhost:8081${script:-/none}")" 200
 
 step "tokens"
 evcore-csms token set -group FLEET -holder "Ana Silva" CARD-1

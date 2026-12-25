@@ -9,31 +9,39 @@ This file is for people and coding agents who change `evcore`.
 
 | Path | What it holds |
 | --- | --- |
-| `cmd/csms`, `internal/` | The CSMS. `docs/design.md` lists its packages |
-| `go.mod` | The version of each engine program in the package, in the `tool` lines |
+| `backend/` | The Go module: the CSMS, in `cmd/csms` and `internal/`. `docs/design.md` lists its packages |
+| `backend/go.mod` | The version of each engine program in the package, in the `tool` lines |
+| `frontend/` | The web site: SvelteKit in TypeScript, built to static files |
 | `.goreleaser.yaml` | How the programs and the packages are built |
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/postgresql/` | The build of PostgreSQL, with its version |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
 | `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
 | `packaging/test/` | The install test, on a clean host in a container |
-| `scripts/test-operator` | Creates tokens for the install test |
+| `backend/scripts/test-operator` | Creates tokens for the install test |
 
 What belongs to another repository: every OCPP and OCPI rule. A fix of an
-engine goes to that engine, and its new version comes here through `go.mod`.
+engine goes to that engine, and its new version comes here through
+`backend/go.mod`.
 
 ## Commands
+
+Run the `go` and `make` commands in `backend/`, the `npm` commands in
+`frontend/`, and the others in the root.
 
 | Command | What it does |
 | --- | --- |
 | `go get -tool github.com/evcorehq/ocpp/cmd/ocpp@<version>` | Ship another version of a program. Run `go mod tidy` after it |
 | `make check` | Lint, test and build the Go code. Needs Docker and golangci-lint |
 | `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate` | Generate `internal/postgres/gen` after a change of the SQL |
-| `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Docker, for PostgreSQL |
+| `npm ci` | Install the tools of the web site. Needs the Node version of `frontend/.nvmrc` |
+| `npm run dev` | Serve the web site with live reload |
+| `npm run lint && npm run check && npm test` | Lint, check the types, and load the page in a browser |
+| `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Docker, for PostgreSQL, and Node |
 | `packaging/test/test-package.sh <package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
-| `shellcheck packaging/*/*.sh scripts/*.sh` | Lint the scripts |
-| `bats scripts` | Test the release scripts |
-| `npx markdownlint-cli@0.45.0 --config .markdownlint.json '**/*.md'` | Lint the Markdown files |
+| `shellcheck packaging/*/*.sh scripts/*.sh backend/scripts/*.sh` | Lint the scripts |
+| `bats scripts backend/scripts` | Test the scripts |
+| `npx markdownlint-cli@0.45.0 --config .markdownlint.json --ignore frontend/node_modules '**/*.md'` | Lint the Markdown files |
 
 ## Rules
 
@@ -46,6 +54,7 @@ engine goes to that engine, and its new version comes here through `go.mod`.
 - A new service listens on `127.0.0.1` until it has authentication and TLS.
 - A new service needs a unit file with `PartOf=evcore.target`, a place in the
   three package scripts and a check in `packaging/test/check-install.sh`.
+- The web site needs no Node on the host: each page becomes a static file.
 - Test tools stay out of `go.mod`, so they cannot change the versions of the
   programs in the package.
 - A change updates the README, the design and a line under `Unreleased` in
