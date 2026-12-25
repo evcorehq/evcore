@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - v*
+
+permissions:
+  contents: write # create the release and upload its files
+  id-token: write # sign the checksums with cosign, without a key
+
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify tag is annotated
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          if [ "$(git cat-file -t "$tag")" != "tag" ]; then
+            echo "Tag '$tag' is not an annotated tag object."
+            echo "Create signed, annotated tags via: git tag -s $tag -m \"...\""
+            exit 1
+          fi
+
+      # The maintainer's public keys are the GPG keys of the maintainer's
+      # GitHub account, the same keys GitHub uses to mark a tag Verified.
+      # The repository belongs to the evcorehq organization, which has no
+      # GPG keys, so the account is named here.
+      # git tag -v fails on an unsigned tag, a bad signature or a signature
+      # from any other key.
+      - name: Verify the tag signature
+        env:
+          OWNER: aasanchez
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          curl -fsSL "https://github.com/${OWNER}.gpg" -o "${RUNNER_TEMP}/maintainer.asc"
+          gpg --batch --import "${RUNNER_TEMP}/maintainer.asc"
+          if ! git tag -v "$tag"; then
+            echo "Tag '$tag' has no valid signature from a GPG key of ${OWNER}."
+            echo "Create signed tags via: git tag -s $tag -m \"...\""
+            exit 1
+          fi
+
+      - name: Generate release notes from CHANGELOG
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          bash scripts/release-notes.sh "${tag}" > "${RUNNER_TEMP}/release-notes.md"
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          args: release --clean --release-notes=${{ runner.temp }}/release-notes.md
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

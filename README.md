@@ -1,1 +1,89 @@
 # evcore
+
+[![CI](https://github.com/evcorehq/evcore/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/evcore/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+`evcore` is one Linux package that runs charging stations: the EVCore protocol
+engines and a Charging Station Management System (CSMS) on top of them.
+
+> **Status:** in development, before v1.0.0. Settings can change in any
+> release. [CHANGELOG.md](CHANGELOG.md) lists each change.
+
+## What is in the package
+
+| Service | Program | What it does |
+| --- | --- | --- |
+| `evcore-ocpp-gateway` | [ocpp-gateway](https://github.com/evcorehq/ocpp-gateway) | Holds the WebSocket connections of the stations |
+| `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
+| `evcore-csms` | [reference-csms](https://github.com/evcorehq/reference-csms) | Decides which tokens may charge, and sends operator commands |
+
+`evcore.target` starts and stops the three services together.
+
+The CSMS is the reference CSMS for now. It has no operator login and no web
+UI. A CSMS of this repository replaces it: [docs/design.md](docs/design.md)
+lists the next steps, with OCPI and OCPP 2.1.
+
+## Install
+
+You need PostgreSQL 19. It is not in the package: install it first, from your
+distribution or from [postgresql.org](https://www.postgresql.org/download/).
+Then install the package of a
+[release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64:
+
+```sh
+sudo dpkg -i evcore_*_linux_amd64.deb   # Debian, Ubuntu
+sudo rpm -i evcore_*_linux_amd64.rpm    # Red Hat, Rocky, Alma
+```
+
+When PostgreSQL 19 runs on the same host, the install creates the database
+`evcore`, makes a random API token and starts the services.
+
+When PostgreSQL is not there yet, or is on another host, the services wait.
+Start PostgreSQL, or set `OCPP_DATABASE_URL` in `/etc/evcore/evcore.env`. Then
+run `sudo evcore-setup`.
+
+The package `ocpp` holds the same engine on the same ports. Remove it first.
+
+## First charge
+
+Create a station, and a token that may charge:
+
+```sh
+token="$(sudo sed -n 's/^OCPP_API_TOKEN="\(.*\)"/\1/p' /etc/evcore/evcore.env)"
+curl -X POST localhost:8080/v1/stations \
+    -H "Authorization: Bearer $token" -d '{"stationId":"CP001"}'
+curl -X PUT localhost:8081/tokens/CARD-1 -d '{"status":"Accepted"}'
+```
+
+The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
+
+## Operate
+
+| To | Do |
+| --- | --- |
+| Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
+| Read the log | `journalctl -u 'evcore-*'` |
+| Turn on `wss` | Set `OCPP_TLS_CERT_FILE` and `OCPP_TLS_KEY_FILE` |
+| Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
+| Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
+| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The database always stays |
+
+Only the gateway answers other hosts. The engine API (`8080`), the operator API
+(`8081`) and the Decider (`8082`) listen on `127.0.0.1`. The operator API has
+no authentication, so keep it there.
+
+## Build
+
+You need Go 1.26 or later and [GoReleaser](https://goreleaser.com/) v2.20.7:
+
+```sh
+goreleaser release --snapshot --clean --skip=sign   # the packages, in dist/
+packaging/test/test-package.sh dist/*_linux_amd64.deb   # needs Docker
+```
+
+[AGENTS.md](AGENTS.md) has the rules for people and coding agents who change
+this repository.
+
+## License
+
+[MIT](LICENSE), copyright Alexis Sánchez.
