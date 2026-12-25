@@ -1,14 +1,13 @@
 name: CI
 
-# A push to a pull request branch runs once, as a pull_request event. main
-# runs on push, so every merged commit gets a result.
+# A push to a pull request branch runs once, as a pull_request event, also
+# when the pull request is stacked on another branch. main runs on push, so
+# every merged commit gets a result.
 on:
   push:
     branches:
       - main
   pull_request:
-    branches:
-      - main
 
 # A new push to a pull request cancels the run of the older commit. Runs on
 # main are never cancelled.
