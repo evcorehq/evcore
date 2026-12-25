@@ -42,7 +42,7 @@ jobs:
           git diff --exit-code -- go.mod go.sum
 
       - name: Lint the scripts
-        run: shellcheck packaging/scripts/*.sh packaging/test/*.sh scripts/*.sh
+        run: shellcheck packaging/*/*.sh scripts/*.sh
 
       - name: Test the release scripts
         run: |
@@ -220,8 +220,7 @@ jobs:
           include-hidden-files: true
           path: reports/
 
-  # Each package is installed, used for a charge, upgraded and removed on a
-  # clean host with systemd and PostgreSQL 19.
+  # GoReleaser compiles the programs and the PostgreSQL of the package.
   packages:
     name: Packages
     runs-on: ubuntu-latest
@@ -246,15 +245,6 @@ jobs:
           version: v2.20.7
           args: release --snapshot --clean --skip=sign
 
-      - name: Test the .deb on Debian 13
-        run: packaging/test/test-package.sh dist/*_linux_amd64.deb debian:13
-
-      - name: Test the .deb on Ubuntu 24.04
-        run: packaging/test/test-package.sh dist/*_linux_amd64.deb ubuntu:24.04
-
-      - name: Test the .rpm on Rocky Linux 9
-        run: packaging/test/test-package.sh dist/*_linux_amd64.rpm rockylinux/rockylinux:9
-
       - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -263,3 +253,39 @@ jobs:
             dist/*.deb
             dist/*.rpm
           retention-days: 7
+
+  # Each package is installed, used for a charge, upgraded and removed on a
+  # clean host with systemd.
+  package-test:
+    name: Package on ${{ matrix.image }} (${{ matrix.arch }})
+    needs: packages
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "debian:13", format: deb, arch: amd64 }
+          - { image: "ubuntu:24.04", format: deb, arch: amd64 }
+          - { image: "rockylinux/rockylinux:9", format: rpm, arch: amd64 }
+          - { image: "debian:13", format: deb, arch: arm64 }
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Get the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-${{ github.run_number }}
+          path: dist
+
+      - name: Install, charge, upgrade and remove
+        run: packaging/test/test-package.sh dist/*_linux_${{ matrix.arch }}.${{ matrix.format }} ${{ matrix.image }}

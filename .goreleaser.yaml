@@ -10,6 +10,10 @@ version: 2
 
 project_name: evcore
 
+before:
+  hooks:
+    - packaging/postgresql/build.sh
+
 # The engine programs come from their own repositories, at the version that
 # go.mod pins. GoReleaser looks for a main function in local folders only, so
 # that check is off for them.
@@ -69,11 +73,18 @@ nfpms:
     bindir: /usr/lib/evcore
     description: |-
       Charging Station Management System with its OCPP engine
-      The OCPP core, the OCPP gateway and a CSMS, as systemd services. They
-      need a PostgreSQL 19 database, which is not in this package.
+      The OCPP core, the OCPP gateway, a CSMS and the PostgreSQL 19 database
+      that they need, as systemd services.
     # The package ocpp runs the same engine on the same ports.
     conflicts: [ocpp]
     contents:
+      - src: build/postgresql/{{ .Arch }}
+        dst: /opt/evcore/embedded/postgresql
+        type: tree
+      - src: packaging/postgresql/pg_hba.conf
+        dst: /opt/evcore/embedded/postgresql/pg_hba.conf
+      - src: packaging/systemd/evcore-postgresql.service
+        dst: /usr/lib/systemd/system/evcore-postgresql.service
       - src: packaging/systemd/evcore.target
         dst: /usr/lib/systemd/system/evcore.target
       - src: packaging/systemd/evcore-ocpp.service
@@ -101,11 +112,9 @@ nfpms:
       postremove: packaging/scripts/postremove.sh
     overrides:
       deb:
-        dependencies: [passwd]
-        suggests: [postgresql-19]
+        dependencies: [libc6 (>= 2.34), passwd]
       rpm:
-        dependencies: [shadow-utils, util-linux]
-        suggests: [postgresql19-server]
+        dependencies: [glibc >= 2.34, shadow-utils, util-linux]
 
 checksum:
   name_template: checksums.txt
