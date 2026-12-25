@@ -28,10 +28,14 @@ compile() {
   # - openssl: only this host connects, through a socket.
   # - readline and zlib: only psql and compressed dumps use them.
   # zic makes the time zones, and has to run on this machine.
+  # configure cannot run a program of another architecture, and then assumes
+  # that the linker lacks these two options. It has both.
   if ! {
     ZIC=/usr/sbin/zic /output/source/configure --prefix="${prefix}" \
       --build="$(gcc_machine)" --host="${host}" CC="${host}-gcc" \
-      --without-icu --without-readline --without-zlib
+      --without-icu --without-readline --without-zlib \
+      pgac_cv_prog_cc_LDFLAGS_EX_BE__Wl___export_dynamic=yes \
+      pgac_cv_prog_cc_LDFLAGS__Wl___as_needed=yes
     make -j"$(nproc)"
     make install DESTDIR="${build}/root"
   } >"${log}" 2>&1; then
@@ -51,6 +55,7 @@ compile() {
     check_libraries "${host}" "${program}"
   done < <(find "${folder}/bin" "${folder}/lib" -type f -exec file {} + \
     | sed -n 's/: *ELF .*//p')
+  check_symbols "${host}" "${folder}/bin/postgres"
   rm "${log}"
 }
 
@@ -64,6 +69,14 @@ check_libraries() {
   if [[ "$(printf '%s\n' "${newest}" "${newest_glibc}" | sort -V \
     | tail -n 1)" != "${newest_glibc}" ]]; then
     echo "$2 needs glibc ${newest}, later than ${newest_glibc}" >&2
+    return 1
+  fi
+}
+
+# check_symbols fails when postgres hides its symbols from its extensions.
+check_symbols() {
+  if ! "$1-objdump" -T "$2" | grep -w CurrentMemoryContext >/dev/null; then
+    echo "$2 does not export the symbols that its extensions need" >&2
     return 1
   fi
 }
