@@ -1,0 +1,6 @@
+[Unit]
+Description=EVCore: the OCPP engine and the CSMS
+Documentation=https://github.com/evcorehq/evcore
+
+[Install]
+WantedBy=multi-user.target

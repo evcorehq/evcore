@@ -1,0 +1,32 @@
+[Unit]
+Description=EVCore: OCPP core
+Documentation=https://github.com/evcorehq/ocpp
+Wants=network-online.target
+After=network-online.target postgresql.service postgresql-19.service
+# Keep trying while the database is away.
+PartOf=evcore.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=evcore
+Group=evcore
+EnvironmentFile=/etc/evcore/evcore.env
+ExecStart=/usr/lib/evcore/ocpp
+Restart=on-failure
+RestartSec=5
+
+CapabilityBoundingSet=
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=evcore.target

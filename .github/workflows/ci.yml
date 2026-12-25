@@ -1,0 +1,98 @@
+name: CI
+
+# A push to a pull request branch runs once, as a pull_request event. main
+# runs on push, so every merged commit gets a result.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+# A new push to a pull request cancels the run of the older commit. Runs on
+# main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Download and verify modules
+        run: go mod download && go mod verify
+
+      - name: Check go mod tidy
+        run: |
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+
+      - name: Lint the scripts
+        run: shellcheck packaging/scripts/*.sh packaging/test/*.sh scripts/*.sh
+
+      - name: Test the release scripts
+        run: |
+          sudo npm install --global bats@1.13.0
+          bats scripts
+
+      - name: Lint Markdown
+        run: npx --yes markdownlint-cli@0.45.0 --config .markdownlint.json '**/*.md'
+
+  # Each package is installed, used for a charge, upgraded and removed on a
+  # clean host with systemd and PostgreSQL 19.
+  packages:
+    name: Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build the packages
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          args: release --snapshot --clean --skip=sign
+
+      - name: Test the .deb on Debian 13
+        run: packaging/test/test-package.sh dist/*_linux_amd64.deb debian:13
+
+      - name: Test the .deb on Ubuntu 24.04
+        run: packaging/test/test-package.sh dist/*_linux_amd64.deb ubuntu:24.04
+
+      - name: Test the .rpm on Rocky Linux 9
+        run: packaging/test/test-package.sh dist/*_linux_amd64.rpm rockylinux/rockylinux:9
+
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ github.run_number }}
+          path: |
+            dist/*.deb
+            dist/*.rpm
+          retention-days: 7

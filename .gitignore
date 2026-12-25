@@ -1,0 +1,6 @@
+/dist/
+/bin/
+.env
+.DS_Store
+.idea/
+.claude/
