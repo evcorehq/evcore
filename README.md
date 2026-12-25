@@ -15,12 +15,12 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | --- | --- | --- |
 | `evcore-ocpp-gateway` | [ocpp-gateway](https://github.com/evcorehq/ocpp-gateway) | Holds the WebSocket connections of the stations |
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
-| `evcore-csms` | [reference-csms](https://github.com/evcorehq/reference-csms) | Decides which tokens may charge, and sends operator commands |
+| `evcore-csms` | [csms](cmd/csms) | The CSMS: keeps the tokens, and tells the engine which ones may charge |
 
 `evcore.target` starts and stops the three services together.
 
-The CSMS is the reference CSMS for now. It has no operator login and no web
-UI. A CSMS of this repository replaces it: [docs/design.md](docs/design.md)
+The CSMS is new. It has no operator login, no list of sessions and no web UI
+yet: you manage the tokens with a command. [docs/design.md](docs/design.md)
 lists the next steps, with OCPI and OCPP 2.1.
 
 ## Install
@@ -52,7 +52,7 @@ Create a station, and a token that may charge:
 token="$(sudo sed -n 's/^OCPP_API_TOKEN="\(.*\)"/\1/p' /etc/evcore/evcore.env)"
 curl -X POST localhost:8080/v1/stations \
     -H "Authorization: Bearer $token" -d '{"stationId":"CP001"}'
-curl -X PUT localhost:8081/tokens/CARD-1 -d '{"status":"Accepted"}'
+sudo evcore-csms token set CARD-1
 ```
 
 The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
@@ -61,6 +61,9 @@ The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
 
 | To | Do |
 | --- | --- |
+| Block a token | `sudo evcore-csms token set -blocked CARD-1` |
+| List the tokens | `sudo evcore-csms token list` |
+| See every token command | `sudo evcore-csms help` |
 | Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
 | Read the log | `journalctl -u 'evcore-*'` |
 | Turn on `wss` | Set `OCPP_TLS_CERT_FILE` and `OCPP_TLS_KEY_FILE` |
@@ -68,9 +71,9 @@ The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The database always stays |
 
-Only the gateway answers other hosts. The engine API (`8080`), the operator API
-(`8081`) and the Decider (`8082`) listen on `127.0.0.1`. The operator API has
-no authentication, so keep it there.
+Only the gateway answers other hosts. The engine API (`8080`) and the Decider of
+the CSMS (`8082`) listen on `127.0.0.1`. The Decider has no authentication, so
+keep it there.
 
 ## Build
 
@@ -79,6 +82,7 @@ You need Go 1.26 or later and [GoReleaser](https://goreleaser.com/) v2.20.7:
 ```sh
 goreleaser release --snapshot --clean --skip=sign   # the packages, in dist/
 packaging/test/test-package.sh dist/*_linux_amd64.deb   # needs Docker
+make check   # the linters and the Go tests, needs Docker
 ```
 
 [AGENTS.md](AGENTS.md) has the rules for people and coding agents who change

@@ -1,0 +1,64 @@
+//go:build !functional && !integration
+
+package main
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/evcorehq/evcore/internal/token"
+)
+
+func TestParse_NoCommandServes(t *testing.T) {
+	t.Parallel()
+
+	command, err := parse(nil)
+	if command != nil || err != nil {
+		t.Errorf("parse(nil): command = %t, error = %v; want none",
+			command != nil, err)
+	}
+}
+
+func TestParse(t *testing.T) {
+	t.Parallel()
+
+	for _, line := range []string{
+		"token list",
+		"token remove CARD-1",
+		"token set CARD-1",
+		"token set -group FLEET -holder Ana -blocked CARD-1",
+		"token set -expires 2027-01-31 CARD-1",
+	} {
+		command, err := parse(strings.Fields(line))
+		if command == nil || err != nil {
+			t.Errorf("parse(%q): error = %v, want a command", line, err)
+		}
+	}
+}
+
+func TestParse_Refuses(t *testing.T) {
+	t.Parallel()
+
+	for line, want := range map[string]error{
+		"serve ":                                errUsage,
+		"token":                                 errUsage,
+		"tokens list":                           errUsage,
+		"token add CARD-1":                      errUsage,
+		"token list CARD-1":                     errUsage,
+		"token remove":                          errUsage,
+		"token remove CARD-1 CARD-2":            errUsage,
+		"token remove Zoë":                      token.ErrInvalidID,
+		"token set":                             errUsage,
+		"token set CARD-1 -blocked":             errUsage,
+		"token set -unknown CARD-1":             errUsage,
+		"token set -expires 31-01-2027 CARD-1":  errUsage,
+		"token set -group Zoë CARD-1":           errUsage,
+		"token set -group FLEET -blocked  Zoë ": token.ErrInvalidID,
+	} {
+		_, err := parse(strings.Fields(line))
+		if !errors.Is(err, want) {
+			t.Errorf("parse(%q): error = %v, want %v", line, err, want)
+		}
+	}
+}

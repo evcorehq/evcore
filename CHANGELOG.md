@@ -11,7 +11,10 @@ with the section names of Conventional Changelog. The project follows
 ### Features
 
 - Linux packages, as `.deb` and `.rpm` for amd64 and arm64. One install runs
-  the OCPP core, the OCPP gateway and the reference CSMS, for stations of
-  OCPP 1.6 and 2.0.1.
+  the OCPP core, the OCPP gateway and the CSMS, for stations of OCPP 1.6 and
+  2.0.1.
+- `csms`: the CSMS. It keeps the tokens in PostgreSQL, and tells the engine
+  which ones may charge. `sudo evcore-csms token` adds, blocks, lists and
+  removes them.
 
 [Unreleased]: https://github.com/evcorehq/evcore/commits/main

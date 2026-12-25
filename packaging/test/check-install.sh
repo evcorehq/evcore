@@ -5,7 +5,8 @@
 #
 # usage: check-install.sh <package file> <PostgreSQL service> <tools folder>
 #
-# The tools folder holds octane, engine-adapter, octane.yml and the stories.
+# The tools folder holds octane, engine-adapter, test-operator, octane.yml and
+# the stories.
 set -euo pipefail
 
 package="$1"
@@ -83,8 +84,10 @@ answers() {
 # and OCPP 2.0.1. The adapter does the steps of the operator: it creates the
 # station and the token.
 charge() {
+  "${tools}/test-operator" -listen 127.0.0.1:8101 >/tmp/operator.log 2>&1 &
+  local operator=$!
   ENGINE_API_ADDRESS=127.0.0.1:8080 ENGINE_API_TOKEN="$(token)" \
-    REFERENCE_CSMS_URL=http://127.0.0.1:8081 \
+    REFERENCE_CSMS_URL=http://127.0.0.1:8101 \
     CONTROL_LISTEN_ADDRESS=127.0.0.1:8100 "${tools}/engine-adapter" \
     >/tmp/adapter.log 2>&1 &
   local adapter=$! status=0
@@ -93,8 +96,8 @@ charge() {
     --csms-endpoint ws://127.0.0.1:9000 \
     --control-endpoint http://127.0.0.1:8100 --report-dir /tmp/reports) \
     || status=$?
-  kill "${adapter}"
-  [[ "${status}" -eq 0 ]] || { cat /tmp/adapter.log >&2; fail "a charge"; }
+  kill "${adapter}" "${operator}"
+  [[ "${status}" -eq 0 ]] || { cat /tmp/adapter.log /tmp/operator.log >&2; fail "a charge"; }
 }
 
 step "install without a running PostgreSQL"
@@ -127,20 +130,28 @@ equal "an unknown station" "$(station NOPE)" 404
 
 # Only the gateway answers other hosts.
 address="$(hostname -I | awk '{print $1}')"
-for port in 8080 8081 8082; do
+for port in 8080 8082; do
   (exec 3<>"/dev/tcp/${address}/${port}") 2>/dev/null \
     && fail "port ${port} answers on ${address}, not only on this host"
 done
 (exec 3<>"/dev/tcp/${address}/9000") 2>/dev/null \
   || fail "the gateway does not answer on ${address}"
 
-grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
-  && fail "the gateway has the API token"
-grep -q "$(token)" "/proc/$(main_pid evcore-csms)/cmdline" \
-  && fail "the process list shows the API token"
+for service in evcore-ocpp-gateway evcore-csms; do
+  grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid "${service}")/environ" \
+    && fail "${service} has the API token"
+done
+
+step "tokens"
+evcore-csms token set -group FLEET -holder "Ana Silva" CARD-1
+evcore-csms token set CARD-2
+evcore-csms token remove CARD-2
+equal "the tokens" "$(evcore-csms token list | tr -s ' ')" \
+  "ID STATUS EXPIRES GROUP HOLDER
+CARD-1 Accepted never FLEET Ana Silva"
+evcore-csms >/dev/null 2>&1 && fail "evcore-csms without a command serves"
 
 step "charge"
-answers 200 localhost:8081/tokens
 charge
 
 step "a disabled service stays disabled"
@@ -179,11 +190,12 @@ for service in evcore-ocpp evcore-ocpp-gateway evcore-csms; do
 done
 equal "the token after a removal" "$(token)" "${before}"
 
-step "install again: the station is still there"
+step "install again: the station and the token are still there"
 install_package
 services_run
 equal "the station after a new install" \
   "$(api localhost:8080/v1/stations/CP001)" 200
+grep -q '^CARD-1 ' <<<"$(evcore-csms token list)" || fail "the token is gone"
 
 if [[ "${package}" == *.deb ]]; then
   step "purge"

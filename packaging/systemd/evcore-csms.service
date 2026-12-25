@@ -1,6 +1,6 @@
 [Unit]
 Description=EVCore: CSMS
-Documentation=https://github.com/evcorehq/reference-csms
+Documentation=https://github.com/evcorehq/evcore
 Wants=network-online.target
 After=network-online.target postgresql.service postgresql-19.service evcore-ocpp.service
 # Keep trying while the database is away.
@@ -12,9 +12,9 @@ Type=exec
 User=evcore
 Group=evcore
 EnvironmentFile=/etc/evcore/evcore.env
-# The CSMS reads the token of the engine under its own name. The shell takes
-# it from the environment, so it never shows in a process list.
-ExecStart=/bin/sh -c 'OCPP_ENGINE_API_TOKEN="$$OCPP_API_TOKEN" exec /usr/lib/evcore/reference-csms'
+# The CSMS only answers the engine, so it does not need the engine API token.
+UnsetEnvironment=OCPP_API_TOKEN
+ExecStart=/usr/lib/evcore/csms
 Restart=on-failure
 RestartSec=5
 

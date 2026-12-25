@@ -10,9 +10,9 @@ version: 2
 
 project_name: evcore
 
-# Each program comes from its own repository, at the version that go.mod
-# pins. GoReleaser looks for a main function in local folders only, so that
-# check is off.
+# The engine programs come from their own repositories, at the version that
+# go.mod pins. GoReleaser looks for a main function in local folders only, so
+# that check is off for them.
 builds:
   - id: ocpp
     main: github.com/evcorehq/ocpp/cmd/ocpp
@@ -42,10 +42,9 @@ builds:
     goos: *goos
     goarch: *goarch
 
-  - id: reference-csms
-    main: github.com/evcorehq/reference-csms/cmd/reference-csms
-    no_main_check: true
-    binary: reference-csms
+  - id: csms
+    main: ./cmd/csms
+    binary: csms
     env: *env
     flags: *flags
     ldflags: *ldflags
@@ -88,6 +87,10 @@ nfpms:
         dst: /usr/share/evcore/evcore.env
       - src: packaging/scripts/evcore-setup.sh
         dst: /usr/sbin/evcore-setup
+        file_info:
+          mode: 0755
+      - src: packaging/scripts/evcore-csms.sh
+        dst: /usr/sbin/evcore-csms
         file_info:
           mode: 0755
       - src: LICENSE
