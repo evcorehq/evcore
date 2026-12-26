@@ -35,6 +35,7 @@ flowchart LR
   station["Charging station"] --> gateway["evcore-ocpp-gateway"]
   gateway -- "queue in PostgreSQL" --> core["evcore-ocpp"]
   core -- "Decider" --> csms["evcore-csms"]
+  core -- "Events" --> csms
   browser["Browser"] --> csms
   csms -- "Sign-in, /auth" --> keycloak["evcore-keycloak"]
   csms -- "schema csms" --> database[("PostgreSQL")]
@@ -96,13 +97,33 @@ The Go module is in `backend/`:
 
 | Package | What it holds |
 | --- | --- |
-| `cmd/csms` | The settings, the start, the stop and the token commands |
+| `cmd/csms` | The settings, the start, the stop and the commands |
 | `internal/token` | What a token is, and when it may charge |
 | `internal/decider` | The answers to the engine, one package for each OCPP version |
+| `internal/session` | The charging sessions, with one adapter for each OCPP version |
 | `internal/postgres` | The migrations and the queries. sqlc generates `gen` |
 | `internal/signin` | The sign-in with OpenID Connect |
 | `internal/user` | Who a user is, and the roles |
 | `internal/web` | The answers to a browser, and the way to Keycloak |
+
+### Charging sessions
+
+- **A session is one transaction**, in the same form for every OCPP version.
+  An adapter turns the events of its version into sessions.
+- **They come from the Events API**, not from the Decider, so a slow table
+  never delays a station.
+- **A restart loses nothing and counts nothing twice.** `csms` saves the id of
+  the last event in the same transaction as the session. Each event adds only
+  what is new, so the same event twice gives the same session.
+- **The energy is the last reading minus the first one**, in whole Wh, of the
+  register `Energy.Active.Import.Register` at the outlet. The engine keeps the
+  exact values. OCPP 2.0.1 has no field for the reading at the start, so a
+  station that sends none there reports too little energy.
+- **One bad event does not stop the others.** `csms` skips an update that the
+  database can never take, and logs the id of its event.
+- **A transaction that a station never ends stays open.**
+- **`csms` uses the package `engineapi` of `reference-csms`** for the
+  connection to the engine, with its token and TLS.
 
 ## The web site
 
@@ -165,9 +186,9 @@ Each step gives a package that installs and works.
 
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
-   done. So is the sign-in, with Keycloak in the package. Next: live sessions, then
-   the JSON API with its audit log and the access for other programs, then the
-   screens.
+   done. So are the sign-in, with Keycloak in the package, and the charging
+   sessions. Next: the JSON API with its audit log and the access for other
+   programs, then the screens.
 3. Tariffs, and a charge detail record for each finished session.
 4. The OCPI engine joins the package, and the CSMS gives it the locations,
    sessions, tariffs and records.

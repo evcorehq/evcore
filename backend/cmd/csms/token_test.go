@@ -25,6 +25,7 @@ func TestParse(t *testing.T) {
 
 	for _, line := range []string{
 		"token list",
+		"session list",
 		"token remove CARD-1",
 		"token set CARD-1",
 		"token set -group FLEET -holder Ana -blocked CARD-1",
@@ -46,6 +47,8 @@ func TestParse_Refuses(t *testing.T) {
 		"tokens list":                           errUsage,
 		"token add CARD-1":                      errUsage,
 		"token list CARD-1":                     errUsage,
+		"session":                               errUsage,
+		"session list CP001":                    errUsage,
 		"token remove":                          errUsage,
 		"token remove CARD-1 CARD-2":            errUsage,
 		"token remove Zoë":                      token.ErrInvalidID,

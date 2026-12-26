@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
@@ -15,25 +16,26 @@ import (
 )
 
 const usage = `usage:
-  csms                          serve the Decider of the engine
+  csms                          serve the engine and the browsers
   csms token set [flags] ID     add a token, or replace it
       -group ID                 tokens of a group can stop each other's charge
       -holder NAME              who has the token
       -expires DATE             the first day (UTC) without it: 2027-01-31
       -blocked                  the token may not charge
   csms token remove ID          remove a token
-  csms token list               print every token`
+  csms token list               print every token
+  csms session list             print the last 50 charging sessions`
 
 // commandWords is the number of words in the name of a command.
 const commandWords = 2
 
 var errUsage = errors.New(usage)
 
-// tokenCommand is a command on the token table.
-type tokenCommand func(context.Context, *postgres.Tokens, io.Writer) error
+// command is a command on the database.
+type command func(context.Context, *sql.DB, io.Writer) error
 
 // parse returns the command in args, or nil for no command.
-func parse(args []string) (tokenCommand, error) {
+func parse(args []string) (command, error) {
 	name := strings.Join(args[:min(len(args), commandWords)], " ")
 
 	switch name {
@@ -44,18 +46,27 @@ func parse(args []string) (tokenCommand, error) {
 	case "token remove":
 		return parseRemove(args[commandWords:])
 	case "token list":
-		if len(args) > commandWords {
-			return nil, errUsage
-		}
-
-		return list, nil
+		return withoutArguments(listTokens, args[commandWords:])
+	case "session list":
+		return withoutArguments(listSessions, args[commandWords:])
 	default:
 		return nil, errUsage
 	}
 }
 
+// withoutArguments returns run, which takes no arguments.
+func withoutArguments(run command, args []string) (command, error) {
+	const none = 0
+
+	if len(args) > none {
+		return nil, errUsage
+	}
+
+	return run, nil
+}
+
 // parseSet returns the command "token set".
-func parseSet(args []string) (tokenCommand, error) {
+func parseSet(args []string) (command, error) {
 	tok := new(token.Token)
 
 	flags := flag.NewFlagSet("token set", flag.ContinueOnError)
@@ -85,24 +96,20 @@ func parseSet(args []string) (tokenCommand, error) {
 		return nil, err
 	}
 
-	return func(
-		ctx context.Context, tokens *postgres.Tokens, _ io.Writer,
-	) error {
-		return tokens.Set(ctx, *tok)
+	return func(ctx context.Context, conn *sql.DB, _ io.Writer) error {
+		return postgres.NewTokens(conn).Set(ctx, *tok)
 	}, nil
 }
 
 // parseRemove returns the command "token remove".
-func parseRemove(args []string) (tokenCommand, error) {
+func parseRemove(args []string) (command, error) {
 	tokenID, err := onlyID(args)
 	if err != nil {
 		return nil, err
 	}
 
-	return func(
-		ctx context.Context, tokens *postgres.Tokens, _ io.Writer,
-	) error {
-		return tokens.Remove(ctx, tokenID)
+	return func(ctx context.Context, conn *sql.DB, _ io.Writer) error {
+		return postgres.NewTokens(conn).Remove(ctx, tokenID)
 	}, nil
 }
 
@@ -120,32 +127,42 @@ func onlyID(args []string) (token.ID, error) {
 	return token.NewID(args[first]) //nolint:wrapcheck // it says enough
 }
 
-// list writes the tokens as a table.
-func list(ctx context.Context, tokens *postgres.Tokens, out io.Writer) error {
+// listTokens writes the tokens as a table.
+func listTokens(ctx context.Context, conn *sql.DB, out io.Writer) error {
+	tokens, err := postgres.NewTokens(conn).List(ctx)
+	if err != nil {
+		return err //nolint:wrapcheck // it says enough
+	}
+
+	rows := make([][]string, len(tokens))
+
+	for index, tok := range tokens {
+		expires := "never"
+		if !tok.ExpiresAt.IsZero() {
+			expires = tok.ExpiresAt.UTC().Format(time.DateOnly)
+		}
+
+		rows[index] = []string{
+			string(tok.ID), string(tok.Status(time.Now())), expires,
+			string(tok.GroupID), tok.Holder,
+		}
+	}
+
+	return writeTable(out, "ID STATUS EXPIRES GROUP HOLDER", rows)
+}
+
+// writeTable writes the words of heading, and the rows below them.
+func writeTable(out io.Writer, heading string, rows [][]string) error {
 	const (
 		minWidth, tabWidth = 0, 0
 		gap                = 2
 		noFlags            = 0
 	)
 
-	all, err := tokens.List(ctx)
-	if err != nil {
-		return err //nolint:wrapcheck // it says enough
-	}
-
 	table := tabwriter.NewWriter(out, minWidth, tabWidth, gap, ' ', noFlags)
-	_, _ = fmt.Fprintln(table, "ID\tSTATUS\tEXPIRES\tGROUP\tHOLDER")
 
-	for _, tok := range all {
-		expires := "never"
-		if !tok.ExpiresAt.IsZero() {
-			expires = tok.ExpiresAt.UTC().Format(time.DateOnly)
-		}
-
-		_, _ = fmt.Fprintln(table, strings.Join([]string{
-			string(tok.ID), string(tok.Status(time.Now())), expires,
-			string(tok.GroupID), tok.Holder,
-		}, "\t"))
+	for _, row := range append([][]string{strings.Fields(heading)}, rows...) {
+		_, _ = fmt.Fprintln(table, strings.Join(row, "\t"))
 	}
 
 	return table.Flush() //nolint:wrapcheck // the error of out

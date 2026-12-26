@@ -67,6 +67,8 @@ github.com/evcorehq/ocppj-ws v0.0.0-20261221020136-f9a50d16478d h1:9gqQeFHSk3aHW
 github.com/evcorehq/ocppj-ws v0.0.0-20261221020136-f9a50d16478d/go.mod h1:IkOvyNMAuxxM7/OcY1s1NCPFQsibt8BneOwKS9KXS+Q=
 github.com/evcorehq/ocppsecurity v0.0.0-20261225162641-61aef2910cfb h1:/LEp0QzaMx+SUs49Y6YwjCGqiJDPdDpGBU1Fl3TMLhw=
 github.com/evcorehq/ocppsecurity v0.0.0-20261225162641-61aef2910cfb/go.mod h1:vDHeRpxtd9GnXCh5Gwg6jg/h3lEjjpABclztB3JcPLg=
+github.com/evcorehq/reference-csms v0.0.0-20261225203036-f8f1ba691a4d h1:P3MVt3YH9EOxbuiIXv598xZM1trw6DAnrxn/ROT2W/c=
+github.com/evcorehq/reference-csms v0.0.0-20261225203036-f8f1ba691a4d/go.mod h1:Ckay0aGhIb9cBvHL22u0GSbJ6KvtlrKtv5lnJYeK780=
 github.com/evcorehq/testkit v0.0.0-20261221015352-8edd5be22f46 h1:6jhB3VYrusxcyXrJtFblt/hq+IOCAkHqPNW4oiXq9HQ=
 github.com/evcorehq/testkit v0.0.0-20261221015352-8edd5be22f46/go.mod h1:1xyYw4VKIMMoRAjU4nXsjmPCD77dgNtNS+d/MAnqEEs=
 github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=

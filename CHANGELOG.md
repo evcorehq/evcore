@@ -18,6 +18,8 @@ with the section names of Conventional Changelog. The project follows
 - `csms`: the CSMS. It keeps the tokens in PostgreSQL, and tells the engine
   which ones may charge. `sudo evcore-csms token` adds, blocks, lists and
   removes them.
+- Charging sessions from the stations of OCPP 1.6 and 2.0.1, with their energy.
+  `sudo evcore-csms session list` prints the last ones.
 - A web site on `127.0.0.1:8081`, where users sign in. It has one page for now.
 - Keycloak 26 in the package, for the users and the roles `admin`, `operator`
   and `viewer`. The install creates the first admin. Another OpenID Connect
