@@ -10,6 +10,7 @@ tool (
 require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/evcorehq/ocppapi v0.0.0-20261225162754-e46516c2d2cc
+	github.com/evcorehq/reference-csms v0.0.0-20261225203036-f8f1ba691a4d
 	github.com/evcorehq/testkit v0.0.0-20261221015352-8edd5be22f46
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/jackc/pgx/v5 v5.13.0

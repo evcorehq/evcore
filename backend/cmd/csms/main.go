@@ -4,14 +4,22 @@
 //	csms token set [flags] ID         add a token, or replace it
 //	csms token remove ID              remove a token
 //	csms token list                   print every token
+//	csms session list                 print the last 50 charging sessions
 //
 // It serves the Decider of the OCPP engine, for OCPP 1.6 and 2.0.1: the engine
-// asks it whether a token may charge. It also serves the web site. It reads its
+// asks it whether a token may charge. It follows the events of the engine, to
+// keep the charging sessions. It also serves the web site. It reads its
 // settings from the environment:
 //
 //	OCPP_DATABASE_URL            Required. The PostgreSQL 19 database.
 //	OCPP_DECIDER_LISTEN_ADDRESS  Where the Decider listens. Default
 //	                             127.0.0.1:8082.
+//	OCPP_API_TOKEN               Required to serve. The token of the engine
+//	                             API.
+//	OCPP_ENGINE_API_ADDRESS      The engine API. Default
+//	                             OCPP_API_LISTEN_ADDRESS, or 127.0.0.1:8080.
+//	OCPP_ENGINE_API_CA_FILE      The CAs that signed the certificate of the
+//	                             engine API. Default none: no TLS.
 //	EVCORE_WEB_LISTEN_ADDRESS    Where the web site listens. Default
 //	                             127.0.0.1:8081.
 //	EVCORE_WEB_TLS_CERT_FILE     The certificate and the key of the web
@@ -46,6 +54,10 @@ import (
 const (
 	envDatabaseURL    = "OCPP_DATABASE_URL"
 	envDeciderAddress = "OCPP_DECIDER_LISTEN_ADDRESS"
+	envAPIToken       = "OCPP_API_TOKEN" //nolint:gosec // a name
+	envAPIAddress     = "OCPP_API_LISTEN_ADDRESS"
+	envEngineAddress  = "OCPP_ENGINE_API_ADDRESS"
+	envEngineCAFile   = "OCPP_ENGINE_API_CA_FILE"
 	envWebAddress     = "EVCORE_WEB_LISTEN_ADDRESS"
 	envWebCertFile    = "EVCORE_WEB_TLS_CERT_FILE"
 	envWebKeyFile     = "EVCORE_WEB_TLS_KEY_FILE"
@@ -94,7 +106,7 @@ func run(
 		return errNoDatabaseURL
 	}
 
-	command, err := parse(args)
+	action, err := parse(args)
 	if err != nil {
 		return err
 	}
@@ -111,10 +123,8 @@ func run(
 		return fmt.Errorf("prepare the database: %w", err)
 	}
 
-	tokens := postgres.NewTokens(conn)
-
-	if command != nil {
-		return command(ctx, tokens, out)
+	if action != nil {
+		return action(ctx, conn, out)
 	}
 
 	return serve(ctx, conn, getenv, logOut)

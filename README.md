@@ -21,8 +21,8 @@ engines and a Charging Station Management System (CSMS) on top of them.
 
 `evcore.target` starts and stops the five services together.
 
-The CSMS is new. Users can sign in to its web site, but it has no screens and no
-list of sessions yet: you manage the tokens with a command. [docs/design.md](docs/design.md)
+The CSMS is new. Users can sign in to its web site, but it has no screens yet:
+you manage the tokens and list the charging sessions with a command. [docs/design.md](docs/design.md)
 lists the next steps, with OCPI and OCPP 2.1.
 
 ## Install
@@ -86,7 +86,8 @@ The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
 | --- | --- |
 | Block a token | `sudo evcore-csms token set -blocked CARD-1` |
 | List the tokens | `sudo evcore-csms token list` |
-| See every token command | `sudo evcore-csms help` |
+| List the last charging sessions | `sudo evcore-csms session list` |
+| See every command | `sudo evcore-csms help` |
 | Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
 | Give `admin` a new password | `sudo evcore-setup new-admin-password` |
 | Read the log | `journalctl -u 'evcore-*'` |

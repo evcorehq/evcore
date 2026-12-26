@@ -9,6 +9,11 @@ import (
 	"time"
 )
 
+type CsmsLastEvent struct {
+	Protocol string
+	EventID  string
+}
+
 type CsmsLogin struct {
 	Key          []byte
 	Subject      string
@@ -17,6 +22,23 @@ type CsmsLogin struct {
 	RefreshToken string
 	IDToken      string
 	CheckedUntil time.Time
+}
+
+type CsmsSession struct {
+	Protocol       string
+	StationID      string
+	TransactionID  string
+	EvseID         sql.NullInt32
+	ConnectorID    sql.NullInt32
+	Token          sql.NullString
+	StartedAt      sql.NullTime
+	EndedAt        sql.NullTime
+	StopReason     sql.NullString
+	FirstReading   sql.NullInt64
+	FirstReadingAt sql.NullTime
+	LastReading    sql.NullInt64
+	LastReadingAt  sql.NullTime
+	CreatedAt      time.Time
 }
 
 type CsmsToken struct {

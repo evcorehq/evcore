@@ -25,8 +25,8 @@ const (
 	shutdownTimeout = 10 * time.Second
 )
 
-// serve answers the engine and the browsers until ctx ends, or until one of
-// the two servers fails.
+// serve answers the engine and the browsers, and follows the sessions, until
+// ctx ends or one of the two servers fails.
 func serve(
 	ctx context.Context,
 	conn *sql.DB,
@@ -56,11 +56,16 @@ func serve(
 	}
 
 	logger.InfoContext(ctx, "CSMS started",
-		slog.String("decider", engine.Addr().String()),
-		slog.String("web", browsers.Addr().String()))
+		slog.Any("decider", engine.Addr()), slog.Any("web", browsers.Addr()))
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+
+	waitForSessions, err := followSessions(ctx, conn, getenv, logger)
+	if err != nil {
+		return errors.Join(err, engine.Close(), browsers.Close())
+	}
+	defer waitForSessions()
 
 	siteStopped := make(chan error)
 

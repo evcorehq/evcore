@@ -222,18 +222,21 @@ The Go module and its Makefile are in `backend/`.
   `packaging/test/test-package.sh` installs the package on a clean host and
   charges with Octane stories, in OCPP 1.6 and 2.0.1. It also signs in through
   Keycloak.
-- Unit tests: `token`, `user`, and the command line of `cmd/csms`.
+- Unit tests: `token`, `user`, the readings of `session`, and the command line of
+  `cmd/csms`.
 - Functional tests: the Deciders of both versions, on the token table of
   `internal/testutil`; `internal/signin`, on an OpenID Connect provider in the
-  test; and what `internal/web` serves and forwards.
+  test; `internal/session`, with an Events API of each version in the test; and
+  what `internal/web` serves and forwards.
 - Integration tests, on PostgreSQL 19 from `testdb`:
   - `internal/postgres`: the token and the login tables, the renewal of one
-    login by many requests at once, and a second `Migrate`.
+    login by many requests at once, the updates of a session in any order,
+    and a second `Migrate`.
   - `cmd/csms`: the program serves the web site, and answers from the
-    tokens that its commands change.
+    tokens that its commands change. It restarts in the middle of a charge.
 - `testmain_test.go` in `cmd/csms` and `internal/postgres` builds the template
   with `postgres.Migrate`, the function the program runs on start.
-- Fuzz targets: none yet. No package here parses station input.
+- Fuzz targets: `internal/session`, the reading that a station sends as text.
 - Benchmarks: none. No named hot path lives here yet.
 - The web site: `npm test` in `frontend/` loads the built page in Chromium with
   the answers of a CSMS, and fails on an error in the console.

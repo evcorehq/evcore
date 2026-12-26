@@ -139,10 +139,8 @@ runuser -u nobody -- "${programs}/psql" -h /run/evcore-postgresql -U evcore \
 equal "mode of the data" \
   "$(stat -c '%a %U' /var/opt/evcore/postgresql/19)" "700 evcore-postgres"
 
-for service in evcore-ocpp-gateway evcore-csms; do
-  grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid "${service}")/environ" \
-    && fail "${service} has the API token"
-done
+grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
+  && fail "evcore-ocpp-gateway has the API token"
 for service in evcore-ocpp evcore-ocpp-gateway evcore-keycloak; do
   grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' "/proc/$(main_pid "${service}")/environ" \
     && fail "${service} has the secret of the CSMS"
@@ -189,10 +187,30 @@ systemctl stop evcore-keycloak.service
 charge
 systemctl start evcore-keycloak.service
 
+step "charging sessions"
+# has_session looks for an ended session with this energy, in Wh.
+has_session() {
+  evcore-csms session list | awk -v protocol="$1" -v energy="$2" \
+    '$2 == protocol && $6 != "-" && $7 == energy { found = 1 } END { exit !found }'
+}
+for session in "ocpp1.6 1000" "ocpp2.0.1 150"; do
+  for _ in $(seq 10); do
+    # shellcheck disable=SC2086 # the two arguments
+    has_session ${session} && continue 2
+    sleep 1
+  done
+  evcore-csms session list >&2
+  fail "no session of ${session} Wh"
+done
+sessions="$(evcore-csms session list)"
+systemctl restart evcore-csms.service
+sleep 2
+equal "the sessions after a restart" "$(evcore-csms session list)" "${sessions}"
+
 step "back up"
 (cd / && runuser -u evcore-postgres -- "${programs}/pg_dump" \
   -h /run/evcore-postgresql evcore) >/tmp/evcore.sql
-for table in csms.token keycloak.user_entity; do
+for table in csms.token csms.session keycloak.user_entity; do
   grep -q "^COPY ${table} " /tmp/evcore.sql || fail "the backup has no ${table}"
 done
 

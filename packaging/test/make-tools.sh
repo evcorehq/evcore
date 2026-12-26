@@ -24,6 +24,7 @@ stories=(
   v201/chargingstation_boot_accepted
   v201/transaction_cablefirst_accepted
   v201/transaction_stop_local
+  v201/metervalues_sampled_ended
 )
 
 source_of() { go mod download -json "$1" | sed -n 's/^\t"Dir": "\(.*\)",$/\1/p'; }

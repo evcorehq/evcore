@@ -1,0 +1,73 @@
+-- name: GetLastEvent :one
+SELECT event_id
+FROM csms.last_event
+WHERE protocol = sqlc.arg(protocol);
+
+-- name: SetLastEvent :exec
+INSERT INTO csms.last_event (protocol, event_id)
+VALUES (sqlc.arg(protocol), sqlc.arg(event_id))
+ON CONFLICT (protocol) DO UPDATE
+SET event_id = excluded.event_id;
+
+-- UpdateSession adds what an event told. The same event twice changes nothing,
+-- and an old reading that arrives late does not replace a newer one. The
+-- reading at the end is the last one, whatever its time.
+-- name: UpdateSession :exec
+INSERT INTO csms.session AS known (
+    protocol, station_id, transaction_id, evse_id, connector_id, token,
+    started_at, ended_at, stop_reason, first_reading, first_reading_at,
+    last_reading, last_reading_at
+)
+SELECT
+    sqlc.arg(protocol), sqlc.arg(station_id), sqlc.arg(transaction_id),
+    sqlc.narg(evse_id), sqlc.narg(connector_id), sqlc.narg(token),
+    sqlc.narg(started_at), sqlc.narg(ended_at), sqlc.narg(stop_reason),
+    sqlc.narg(first_reading), sqlc.narg(first_reading_at),
+    sqlc.narg(last_reading), sqlc.narg(last_reading_at)
+WHERE
+    NOT sqlc.arg(only_existing)::boolean
+    OR EXISTS (
+        SELECT 1
+        FROM csms.session
+        WHERE
+            protocol = sqlc.arg(protocol)
+            AND station_id = sqlc.arg(station_id)
+            AND transaction_id = sqlc.arg(transaction_id)
+    )
+ON CONFLICT (station_id, transaction_id, protocol) DO UPDATE
+SET
+    evse_id = coalesce(known.evse_id, excluded.evse_id),
+    connector_id = coalesce(known.connector_id, excluded.connector_id),
+    token = coalesce(known.token, excluded.token),
+    started_at = coalesce(known.started_at, excluded.started_at),
+    ended_at = coalesce(known.ended_at, excluded.ended_at),
+    stop_reason = coalesce(known.stop_reason, excluded.stop_reason),
+    (first_reading, first_reading_at) = (
+        SELECT reading, at
+        FROM (
+            VALUES
+                (known.first_reading, known.first_reading_at),
+                (excluded.first_reading, excluded.first_reading_at)
+        ) AS readings (reading, at)
+        ORDER BY at ASC NULLS LAST
+        LIMIT 1
+    ),
+    (last_reading, last_reading_at) = (
+        SELECT reading, at
+        FROM (
+            VALUES
+                (known.last_reading, known.last_reading_at, known.ended_at),
+                (
+                    excluded.last_reading, excluded.last_reading_at,
+                    excluded.ended_at
+                )
+        ) AS readings (reading, at, ended_at)
+        ORDER BY at IS NULL, ended_at IS NULL, at DESC
+        LIMIT 1
+    );
+
+-- name: ListSessions :many
+SELECT *
+FROM csms.session
+ORDER BY created_at DESC, station_id, transaction_id DESC
+LIMIT sqlc.arg(maximum);

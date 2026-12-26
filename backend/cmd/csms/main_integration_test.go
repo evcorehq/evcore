@@ -38,7 +38,8 @@ const stopTimeout = 20 * time.Second
 var errNotPgx = errors.New("not a pgx connection")
 
 const (
-	page = "<h1>EVCore</h1>"
+	page     = "<h1>EVCore</h1>"
+	apiToken = "api-token"
 	// ownerOnly is the mode of the files that the tests write.
 	ownerOnly = 0o600
 )
@@ -75,6 +76,9 @@ func newEnvironment(t *testing.T) func(string) string {
 		envWebAddress:     "127.0.0.1:0",
 		envWebDir:         webDir(t),
 		envClientSecret:   "secret",
+		envAPIToken:       apiToken,
+		// Nothing listens there.
+		envEngineAddress: "127.0.0.1:1",
 	}
 
 	return func(name string) string { return values[name] }
