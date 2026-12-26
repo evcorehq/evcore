@@ -18,8 +18,11 @@ type roleJSON struct {
 }
 
 type roleFieldsJSON struct {
+	// EverySite has no default, because a mistake would give too much.
+	EverySite   *bool    `json:"everySite"`
 	Description string   `json:"description"`
 	Permissions []string `json:"permissions"`
+	Sites       []int64  `json:"sites"`
 }
 
 type rolesJSON struct {
@@ -43,8 +46,14 @@ func (h *handler) setRole(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
+	scope, err := body.scope()
+	if err != nil {
+		return answer{}, err
+	}
+
 	role, err := user.NewRole(
 		request.PathValue(nameParameter), body.Description, body.Permissions,
+		scope,
 	)
 	if err != nil {
 		return answer{}, err //nolint:wrapcheck // it says enough
@@ -57,21 +66,43 @@ func (h *handler) setRole(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
-	// A role in Keycloak alone allows nothing, so a second try completes one
-	// that failed halfway.
-	if h.directory != nil {
-		err = h.directory.DefineRole(ctx, role)
-		if err != nil {
-			return answer{}, err //nolint:wrapcheck // it says enough
-		}
-	}
-
-	err = h.roles.Set(ctx, role)
+	err = h.saveRole(ctx, role)
 	if err != nil {
-		return answer{}, err //nolint:wrapcheck // it says enough
+		return answer{}, err
 	}
 
 	return found(newRole(role)), nil
+}
+
+// saveRole adds a role, or replaces it. A role in Keycloak alone allows
+// nothing, so a second try completes one that failed halfway.
+func (h *handler) saveRole(ctx context.Context, role user.Role) error {
+	if h.directory != nil {
+		err := h.directory.DefineRole(ctx, role)
+		if err != nil {
+			return err //nolint:wrapcheck // it says enough
+		}
+	}
+
+	return h.roles.Set(ctx, role) //nolint:wrapcheck // it says enough
+}
+
+// scope returns where the role counts.
+func (r roleFieldsJSON) scope() (user.Scope, error) {
+	switch {
+	case r.EverySite == nil:
+		return user.Scope{}, fmt.Errorf(
+			"%w: everySite is missing", errBadRequest,
+		)
+	case !*r.EverySite:
+		return user.NewScope(r.Sites) //nolint:wrapcheck // it says enough
+	case len(r.Sites) > noNumber:
+		return user.Scope{}, fmt.Errorf(
+			"%w: a role for every site has no list of sites", errBadRequest,
+		)
+	default:
+		return user.Everywhere(), nil
+	}
 }
 
 func (h *handler) deleteRole(request *http.Request) (answer, error) {
@@ -120,22 +151,27 @@ func (h *handler) mayChangeRole(
 	)
 }
 
-// mayGive checks that the caller has every permission in roles. So nobody can
-// give more rights than their own, to themselves or to others.
+// mayGive checks that the caller has every permission in roles, at the same
+// sites. So nobody can give more rights than their own, to themselves or to
+// others.
 func mayGive(caller user.User, roles []user.Role) error {
-	if caller.Permissions.Include(user.PermissionsOf(roles)...) {
-		return nil
+	for _, role := range roles {
+		if !caller.Covers(role) {
+			return fmt.Errorf(
+				"%w: this needs a permission that you do not have",
+				user.ErrForbidden,
+			)
+		}
 	}
 
-	return fmt.Errorf(
-		"%w: this needs a permission that you do not have", user.ErrForbidden,
-	)
+	return nil
 }
 
 func newRole(from user.Role) roleJSON {
 	return roleJSON{
 		Name: from.Name, BuiltIn: from.BuiltIn, roleFieldsJSON: roleFieldsJSON{
-			Description: from.Description,
+			EverySite: &from.Scope.Every, Description: from.Description,
+			Sites: append([]int64{}, from.Scope.Sites...),
 			Permissions: convert(
 				from.Permissions,
 				func(one user.Permission) string { return string(one) },

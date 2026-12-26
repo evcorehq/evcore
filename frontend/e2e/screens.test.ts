@@ -90,13 +90,8 @@ test('a new station shows its password', async ({ page }) => {
                 stationId: 'CP 9',
                 securityProfile: 1,
                 certificateSubject: null,
+                siteId: 1,
             },
-        },
-        {
-            method: 'PUT',
-            path: '/stations/CP%209/site',
-            query: '',
-            body: { siteId: 1 },
         },
     ]);
 });

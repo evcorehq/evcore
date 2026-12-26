@@ -28,8 +28,9 @@ type User struct {
 	// Roles are the names that the provider gives. Not each one is a role of
 	// EVCore.
 	Roles []string
-	// Permissions are what the roles allow. The sign-in does not know them.
-	Permissions Permissions
+	// Granted are the roles of EVCore among them. The sign-in does not know
+	// them.
+	Granted []Role
 }
 
 // Account is a person that Keycloak can sign in.

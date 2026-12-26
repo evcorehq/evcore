@@ -1,10 +1,15 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { allRoles, api, type Role } from '#lib/api.ts';
+    import { allRoles, allSites, api, type Role, type Site } from '#lib/api.ts';
     import DataTable from '#lib/components/DataTable.svelte';
     import Dialog from '#lib/components/Dialog.svelte';
+    import { known } from '#lib/format.ts';
     import { Listing } from '#lib/listing.svelte.ts';
-    import { permissions, permissionWords } from '#lib/permissions.ts';
+    import {
+        permissions,
+        permissionWords,
+        sitePermissions,
+    } from '#lib/permissions.ts';
     import { session, type Permission } from '#lib/session.svelte.ts';
 
     const roles = new Listing<Role>(async () => ({
@@ -12,9 +17,22 @@
         nextPageToken: '',
     }));
 
+    let sites = $state.raw<Site[]>([]);
+
     onMount(() => {
         void roles.refresh();
+        allSites().then(
+            (found) => (sites = found),
+            // The page is useful without the names of the sites.
+            () => undefined,
+        );
     });
+
+    function siteName(id: number): string {
+        return (
+            sites.find((site) => site.id === id)?.name ?? `Site ${String(id)}`
+        );
+    }
 
     let dialog: Dialog;
     let removeDialog: Dialog;
@@ -23,20 +41,37 @@
     let name = $state('');
     let description = $state('');
     let chosen = $state<Permission[]>([]);
+    let everySite = $state(true);
+    let chosenSites = $state<number[]>([]);
 
     async function edit(role: Role | null) {
         selected = role;
         name = role?.name ?? '';
         description = role?.description ?? '';
         chosen = [...(role?.permissions ?? [])];
+        everySite = role?.everySite ?? session.mayAt('roles.write', null);
+        chosenSites = [...(role?.sites ?? [])];
         await dialog.show();
     }
 
     /** Whether the user may change a role. The API checks it again. */
     function mayChange(role: Role): boolean {
+        return !role.builtIn && session.covers(role);
+    }
+
+    /** Whether the user may give a permission where the role counts. */
+    function mayGive(permission: Permission): boolean {
+        if (everySite) return session.mayAt(permission, null);
         return (
-            !role.builtIn && role.permissions.every((one) => session.may(one))
+            sitePermissions.includes(permission) &&
+            session.may(permission) &&
+            chosenSites.every((siteId) => session.mayAt(permission, siteId))
         );
+    }
+
+    /** Drops what the role cannot have after a change of the sites. */
+    function dropPermissions() {
+        chosen = chosen.filter(mayGive);
     }
 
     async function save() {
@@ -49,7 +84,12 @@
         }
         await api.PUT('/roles/{name}', {
             params: { path: { name } },
-            body: { description, permissions: chosen },
+            body: {
+                description,
+                permissions: chosen,
+                everySite,
+                sites: everySite ? [] : chosenSites,
+            },
         });
         await roles.refresh();
     }
@@ -83,6 +123,7 @@
         'Role',
         'Description',
         'Permissions',
+        'Sites',
         ...(session.may('roles.write') ? ['Changes'] : []),
     ]}
     listing={roles}
@@ -104,6 +145,11 @@
                     {/each}
                 </ul>
             {/if}
+        </td>
+        <td data-label="Sites">
+            {role.everySite
+                ? 'Every site'
+                : known(role.sites.map(siteName).join(', '))}
         </td>
         {#if session.may('roles.write')}
             <td>
@@ -174,11 +220,52 @@
             autocomplete="off"
         />
     </div>
+    <fieldset>
+        <legend>Where the role counts</legend>
+        <label class="check">
+            <input
+                type="radio"
+                name="scope"
+                value={true}
+                bind:group={everySite}
+                onchange={dropPermissions}
+            />
+            Every site, also a new one
+        </label>
+        <label class="check">
+            <input
+                type="radio"
+                name="scope"
+                value={false}
+                bind:group={everySite}
+                onchange={dropPermissions}
+            />
+            Some sites only
+        </label>
+        {#if !everySite}
+            <div class="sites" role="group" aria-label="Sites">
+                {#each sites as site (site.id)}
+                    <label class="check">
+                        <input
+                            type="checkbox"
+                            value={site.id}
+                            bind:group={chosenSites}
+                            onchange={dropPermissions}
+                        />
+                        {site.name}
+                    </label>
+                {:else}
+                    <p>There is no site that you may see.</p>
+                {/each}
+            </div>
+        {/if}
+    </fieldset>
     <fieldset aria-describedby="permissions-hint">
         <legend>Permissions</legend>
         <span class="hint" id="permissions-hint">
             Who may change something may also see it. You can only give what you
-            may do yourself.
+            may do yourself. Tokens, users and the audit log need a role for
+            every site.
         </span>
         {#each permissions as permission (permission)}
             <label class="check">
@@ -186,7 +273,7 @@
                     type="checkbox"
                     value={permission}
                     bind:group={chosen}
-                    disabled={!session.may(permission)}
+                    disabled={!mayGive(permission)}
                 />
                 {permissionWords[permission]}
             </label>
@@ -205,6 +292,12 @@
 </Dialog>
 
 <style>
+    .sites {
+        max-height: 12rem;
+        margin-inline-start: 1.75rem;
+        overflow-y: auto;
+    }
+
     ul {
         margin: 0;
         padding-inline-start: 1.25rem;

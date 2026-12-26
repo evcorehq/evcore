@@ -54,6 +54,9 @@ const (
 	addSite   = "POST /sites"
 	sites     = "GET /sites"
 	closeSite = "DELETE /sites/1"
+	editSite  = "PUT /sites/1"
+	firstSite = "GET /sites/1"
+	soft      = `{"type": "Soft"}`
 )
 
 // The messages for something that is not there.
@@ -81,6 +84,8 @@ const callerID = "7f3a"
 type caller struct {
 	subject string
 	role    string
+	// other is a second role, if any.
+	other string
 }
 
 func (c *caller) User(*http.Request) (user.User, error) {
@@ -89,8 +94,8 @@ func (c *caller) User(*http.Request) (user.User, error) {
 	}
 
 	return user.User{
-		Subject: c.subject, Name: "ana", Roles: []string{c.role},
-		Permissions: nil,
+		Subject: c.subject, Name: "ana", Roles: []string{c.role, c.other},
+		Granted: nil,
 	}, nil
 }
 
@@ -125,9 +130,16 @@ func newClient(t *testing.T) *client {
 	}
 
 	tested := &client{
-		t: t, contract: contract, conn: testdb.Pool(t),
-		users:    &caller{subject: callerID, role: user.RoleOperator},
-		keycloak: testutil.NewKeycloak(t), handler: nil,
+		t:        t,
+		contract: contract,
+		conn:     testdb.Pool(t),
+		users: &caller{
+			subject: callerID,
+			role:    user.RoleOperator,
+			other:   noRole,
+		},
+		keycloak: testutil.NewKeycloak(t),
+		handler:  nil,
 	}
 	tested.handler = tested.newHandler(
 		keycloak.New(tested.keycloak.Address, "csms", "secret"),
@@ -274,12 +286,12 @@ func TestAPI_Sites(t *testing.T) {
 			"GET /sites?pageSize=1&pageToken=1", noBody,
 			`{"sites": [` + second + `], "nextPageToken": ""}`, okay,
 		},
-		{"PUT /sites/1", renamed, changed, okay},
-		{"GET /sites/1", noBody, changed, okay},
+		{editSite, renamed, changed, okay},
+		{firstSite, noBody, changed, okay},
 		{"PUT /sites/9", renamed, noSite, missing},
 		{closeSite, noBody, noBody, gone},
 		{closeSite, noBody, noSite, missing},
-		{"GET /sites/1", noBody, noSite, missing},
+		{firstSite, noBody, noSite, missing},
 	})
 }
 
@@ -436,10 +448,10 @@ func TestAPI_Commands(t *testing.T) {
 
 	newClient(t).run([]step{
 		{
-			resetOne, `{"type": "Soft"}`,
+			resetOne, soft,
 			`{"status": "Accepted"}`, okay,
 		},
-		{"POST /stations/none/commands/Reset", `{"type": "Soft"}`, "", missing},
+		{"POST /stations/none/commands/Reset", soft, "", missing},
 		{"POST /stations/CP001/commands/Dance", `{}`, "", missing},
 		{resetOne, `{"type": "Wet"}`, "", wrong},
 	})
@@ -494,11 +506,13 @@ func TestAPI_Sessions(t *testing.T) {
 
 	const (
 		first = `{"id": 1, "protocol": "ocpp1.6", "stationId": "CP001",
+			"siteId": null,
 			"transactionId": "7", "evseId": null, "connectorId": 2,
 			"token": "CARD-1", "startedAt": "2026-12-26T10:00:00Z",
 			"endedAt": "2026-12-26T10:00:00Z", "stopReason": "Local",
 			"energyWh": 1500}`
 		second = `{"id": 2, "protocol": "ocpp1.6", "stationId": "CP002",
+			"siteId": null,
 			"transactionId": "8", "evseId": null, "connectorId": null,
 			"token": null, "startedAt": null, "endedAt": null,
 			"stopReason": null, "energyWh": null}`
@@ -643,8 +657,10 @@ func TestAPI_ChecksThePermission(t *testing.T) {
 	tested.users.role = user.RoleAdmin
 	tested.run([]step{{
 		"PUT /roles/" + helper,
-		`{"description": "", "permissions": ["charging.control"]}`,
+		`{"description": "", "everySite": true,
+			"permissions": ["charging.control"]}`,
 		`{"name": "helper", "description": "", "builtIn": false,
+			"everySite": true, "sites": [],
 			"permissions": ["stations.read", "charging.control"]}`, okay,
 	}})
 
@@ -705,7 +721,7 @@ func TestAPI_RefusesWrongRequests(t *testing.T) {
 		"PUT /tokens/CARD-2":          `{"groupId": "ñ"}`,
 		"PUT /tokens/CARD-3":          `{"owner": "Ana"}`,
 		"PUT /tokens/CARD-4":          `{} {}`,
-		"PUT /sites/1":                `{"name": "Depot"}`,
+		editSite:                      `{"name": "Depot"}`,
 		"PUT /stations/CP001/site":    noBody,
 		addOne:                        `[]`,
 		addSite:                       strings.Repeat(" ", tooMuch) + "{}",

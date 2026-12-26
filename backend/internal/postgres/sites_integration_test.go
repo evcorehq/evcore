@@ -33,7 +33,7 @@ func newSite(name string) site.Site {
 		City:       "Madrid",
 		Country:    "ESP",
 		TimeZone:   "Europe/Madrid",
-		ID:         postgres.NoSite,
+		ID:         user.NoSite,
 		Latitude:   latitude,
 		Longitude:  longitude,
 	}
@@ -77,7 +77,9 @@ func TestSites_Set(t *testing.T) {
 		t.Errorf("Get = %+v, %v; want %+v", one, err, *changed)
 	}
 
-	got, err := sites.List(t.Context(), fromFirst, pageSize)
+	got, err := sites.List(
+		t.Context(), user.Everywhere(), fromFirst, pageSize,
+	)
 	if err != nil || !slices.Equal(got, stored) {
 		t.Errorf("List = %+v, %v; want %+v", got, err, stored)
 	}
@@ -140,7 +142,7 @@ func newChange() audit.Change {
 	return audit.Change{
 		Operation: "createStation", Target: "/stations",
 		User: user.User{
-			Subject: "7f3a", Name: "ana", Roles: nil, Permissions: nil,
+			Subject: "7f3a", Name: "ana", Roles: nil, Granted: nil,
 		},
 	}
 }

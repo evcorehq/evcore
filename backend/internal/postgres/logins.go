@@ -161,7 +161,7 @@ func fromLoginRow(row gen.CsmsLogin, err error) (signin.Login, error) {
 		CheckedUntil: row.CheckedUntil,
 		User: user.User{
 			Subject: row.Subject, Name: row.Name, Roles: roles,
-			Permissions: nil,
+			Granted: nil,
 		},
 		RefreshToken: row.RefreshToken,
 		IDToken:      row.IDToken,

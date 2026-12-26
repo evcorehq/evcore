@@ -47,7 +47,7 @@ func (s *Service) User(request *http.Request) (user.User, error) {
 		return user.User{}, fmt.Errorf("find the permissions: %w", err)
 	}
 
-	found.Permissions = user.PermissionsOf(user.Held(roles, found.Roles))
+	found.Granted = user.Held(roles, found.Roles)
 
 	return found, nil
 }

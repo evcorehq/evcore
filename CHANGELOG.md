@@ -35,6 +35,8 @@ with the section names of Conventional Changelog. The project follows
 - Users, roles and permissions, on the web site and in the API. An admin adds
   users, gives them roles, and defines new roles from 14 permissions. EVCore
   checks one permission for each call.
+- Roles for some sites only. A user then sees and changes the stations and the
+  charging sessions of these sites, and nothing else.
 - Keycloak 26 in the package, which keeps the users and their passwords. The
   install creates the first admin. Another OpenID Connect
   provider works too: set `EVCORE_OIDC_ISSUER`.

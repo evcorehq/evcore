@@ -103,10 +103,9 @@ func (h *handler) allow(called operation) http.Handler {
 			return
 		}
 
-		needed := called.needs(request)
-		if !found.Permissions.Include(needed) {
-			writeError(writer, http.StatusForbidden,
-				"this needs the permission "+string(needed))
+		err = permit(request, called, found)
+		if err != nil {
+			h.fail(writer, request, err)
 
 			return
 		}

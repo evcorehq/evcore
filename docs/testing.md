@@ -222,7 +222,8 @@ The Go module and its Makefile are in `backend/`.
   `packaging/test/test-package.sh` installs the package on a clean host and
   charges with Octane stories, in OCPP 1.6 and 2.0.1. It also signs in through
   Keycloak, and calls the API as another program. It adds a role and a user,
-  signs in as that user, and disables them. A station gets a certificate
+  signs in as that user, and disables them. A program with a role for one site
+  sees only the station there. A station gets a certificate
   and connects with it.
 - Unit tests: `token`, `user`, `site`, the names in the API contract, the
   readings of `session`, and the command line of `cmd/csms`.
@@ -239,7 +240,8 @@ The Go module and its Makefile are in `backend/`.
     the certificates that end soon, and a second `Migrate`.
   - `internal/api`: every call, on the engine and the Keycloak of
     `internal/testutil`. Each answer is compared with `openapi.yaml`. One test
-    tries to get more rights in each way that the rules forbid.
+    tries to get more rights in each way that the rules forbid, and others look
+    for what is at another site.
   - `cmd/csms`: the program serves the web site, and answers from the
     tokens that its commands change. It restarts in the middle of a charge. It makes
     a certificate authority, and signs with it.

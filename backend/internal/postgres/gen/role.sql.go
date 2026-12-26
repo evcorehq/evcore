@@ -11,20 +11,45 @@ import (
 )
 
 const listRoles = `-- name: ListRoles :many
-SELECT name, description, permissions FROM csms.role
-ORDER BY name
+SELECT
+    role.name,
+    role.description,
+    role.permissions,
+    role.every_site,
+    (
+        SELECT coalesce(jsonb_agg(site_id ORDER BY site_id), '[]')
+        FROM csms.role_site
+        WHERE role_name = role.name
+    )::jsonb AS sites
+FROM csms.role
+ORDER BY role.name
 `
 
-func (q *Queries) ListRoles(ctx context.Context) ([]CsmsRole, error) {
+type ListRolesRow struct {
+	Name        string
+	Description string
+	Permissions json.RawMessage
+	EverySite   bool
+	Sites       json.RawMessage
+}
+
+// ListRoles returns the sites of each role as a list in JSON.
+func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listRoles)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CsmsRole
+	var items []ListRolesRow
 	for rows.Next() {
-		var i CsmsRole
-		if err := rows.Scan(&i.Name, &i.Description, &i.Permissions); err != nil {
+		var i ListRolesRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Description,
+			&i.Permissions,
+			&i.EverySite,
+			&i.Sites,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -52,21 +77,55 @@ func (q *Queries) RemoveRole(ctx context.Context, name string) (int64, error) {
 }
 
 const setRole = `-- name: SetRole :exec
-INSERT INTO csms.role (name, description, permissions)
-VALUES ($1, $2, $3)
-ON CONFLICT (name) DO UPDATE
-SET
-    description = excluded.description,
-    permissions = excluded.permissions
+WITH changed AS (
+    INSERT INTO csms.role (name, description, permissions, every_site)
+    VALUES (
+        $1, $2, $3,
+        $4
+    )
+    ON CONFLICT (name) DO UPDATE
+    SET
+        description = excluded.description,
+        permissions = excluded.permissions,
+        every_site = excluded.every_site
+),
+
+wanted AS (
+    SELECT value::bigint AS site_id
+    FROM jsonb_array_elements_text($5::jsonb)
+),
+
+removed AS (
+    DELETE FROM csms.role_site
+    WHERE
+        role_name = $1
+        AND site_id NOT IN (SELECT wanted.site_id FROM wanted)
+)
+
+INSERT INTO csms.role_site (role_name, site_id)
+SELECT
+    $1,
+    wanted.site_id
+FROM wanted
+ON CONFLICT DO NOTHING
 `
 
 type SetRoleParams struct {
 	Name        string
 	Description string
 	Permissions json.RawMessage
+	EverySite   bool
+	Sites       json.RawMessage
 }
 
+// SetRole also replaces the sites of the role.
 func (q *Queries) SetRole(ctx context.Context, arg SetRoleParams) error {
-	_, err := q.db.ExecContext(ctx, setRole, arg.Name, arg.Description, arg.Permissions)
+	_, err := q.db.ExecContext(ctx, setRole,
+		arg.Name,
+		arg.Description,
+		arg.Permissions,
+		arg.EverySite,
+		arg.Sites,
+	)
 	return err
 }

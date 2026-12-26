@@ -387,6 +387,11 @@ export interface components {
             securityProfile: number;
             /** @description The password, as 32 to 40 hexadecimal digits. Without it, the engine makes one for the profiles 1 and 2. */
             authorizationKey?: string | null;
+            /**
+             * Format: int64
+             * @description The site of the station. A caller whose roles count for some sites only has to choose one of them.
+             */
+            siteId?: number | null;
             certificateSubject?:
                 components['schemas']['CertificateSubject'] | null;
         };
@@ -508,6 +513,11 @@ export interface components {
             /** @enum {string} */
             protocol: 'ocpp1.6' | 'ocpp2.0.1';
             stationId: string;
+            /**
+             * Format: int64
+             * @description The site where the station is now.
+             */
+            siteId: number | null;
             transactionId: string;
             /** Format: int32 */
             evseId: number | null;
@@ -576,10 +586,18 @@ export interface components {
             | 'users.write'
             | 'roles.write';
         RoleFields: {
+            /** @description Whether the role counts for every site, for the ones that come later, and for what belongs to no site. */
+            everySite: boolean;
+            /** @description The ids of the sites where the role counts, without everySite. Such a role can only have the permissions for stations, charging, sites and sessions. */
+            sites?: number[];
             description: string;
             permissions: components['schemas']['Permission'][];
         };
         Role: {
+            /** @description Whether the role counts for every site, for the ones that come later, and for what belongs to no site. */
+            everySite: boolean;
+            /** @description The ids of the sites where the role counts, without everySite. Such a role can only have the permissions for stations, charging, sites and sessions. */
+            sites: number[];
             name: string;
             description: string;
             permissions: components['schemas']['Permission'][];

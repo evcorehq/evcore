@@ -18,5 +18,17 @@ export const permissionWords: Record<Permission, string> = {
     'roles.write': 'Change the roles',
 };
 
+/** The permissions for what a site has. The other ones need every site. */
+export const sitePermissions: Permission[] = [
+    'stations.read',
+    'stations.write',
+    'stations.secure',
+    'stations.command',
+    'charging.control',
+    'sites.read',
+    'sites.write',
+    'sessions.read',
+];
+
 /** Every permission. */
 export const permissions = Object.keys(permissionWords) as Permission[];

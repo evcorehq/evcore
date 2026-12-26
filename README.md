@@ -80,7 +80,12 @@ without a change of the stations.
 - Nobody can give more than they may do themselves, or change a user who may do
   more.
 - Nobody can change their own account on this page. So one admin always stays.
-- A role counts for every site.
+- A role counts for every site, or only for the ones that you choose. With a role
+  for some sites, a user sees and changes only the stations and the sessions
+  there. The rest does not exist for them. A user can have several roles, for
+  example one to see every site and one to run a single site.
+- Tokens, users and the audit log belong to no site, so they need a role for
+  every site. So do adding and deleting a site, and a station without a site.
 
 The user `admin` of the install is also an administrator of Keycloak, with a
 link to its console. Only the console changes that user, the programs that call

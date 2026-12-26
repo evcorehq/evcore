@@ -79,11 +79,14 @@ all_permissions+=',"stations.command","charging.control","sites.read","sites.wri
 all_permissions+=',"tokens.read","tokens.write","sessions.read","audit.read"'
 all_permissions+=',"users.read","users.write","roles.write"'
 
-# knows prints what the web site knows about a user: the name, the permissions
-# and the page of Keycloak.
+# knows prints what the web site knows about a user with one role: the name, the
+# permissions, the page of Keycloak, and the site of the role.
 knows() {
-  printf '{"name":"%s","permissions":[%s],"managesUsers":true,"console":"%s"}' \
-    "$1" "$2" "${3:-}"
+  local everywhere=true
+  [[ -z "${4:-}" ]] || everywhere=false
+  printf '{"name":"%s","grants":[{"permissions":[%s],"sites":[%s],"everySite":%s}],' \
+    "$1" "$2" "${4:-}" "${everywhere}"
+  printf '"managesUsers":true,"console":"%s"}' "${3:-}"
 }
 
 # signs_in signs the user admin in, and compares what the web site knows.
@@ -253,29 +256,42 @@ csms() {
 admin="$(access_token -d grant_type=password -d client_id=admin-cli \
   -d username=admin -d password=Third-12345678)"
 realm="${keycloak}/admin/realms/evcore"
-client="$(as_admin -D - -o /dev/null "${realm}/clients" -d '{
-  "clientId": "billing", "secret": "billing-secret", "publicClient": false,
-  "standardFlowEnabled": false, "serviceAccountsEnabled": true}' \
-  | sed -n 's|^[Ll]ocation: .*/clients/\([^[:space:]]*\).*|\1|p')"
-account="$(as_admin "${realm}/clients/${client}/service-account-user" \
-  | sed 's/^{"id":"\([^"]*\)".*/\1/')"
-billing_token() {
-  access_token -d grant_type=client_credentials -u billing:billing-secret
+
+# give_role gives the program with this service account a role of the realm.
+give_role() {
+  as_admin "${realm}/users/$1/role-mappings/realm" \
+    -d "[$(as_admin "${realm}/roles/$2")]"
 }
 
-billing="$(billing_token)"
+# new_client adds a program, with a role if there is one, and sets account to
+# its service account.
+new_client() {
+  local client
+  client="$(as_admin -D - -o /dev/null "${realm}/clients" -d "{
+    \"clientId\": \"$1\", \"secret\": \"$1-secret\", \"publicClient\": false,
+    \"standardFlowEnabled\": false, \"serviceAccountsEnabled\": true}" \
+    | sed -n 's|^[Ll]ocation: .*/clients/\([^[:space:]]*\).*|\1|p')"
+  account="$(as_admin "${realm}/clients/${client}/service-account-user" \
+    | sed 's/^{"id":"\([^"]*\)".*/\1/')"
+  [[ -z "${2:-}" ]] || give_role "${account}" "$2"
+}
+
+program_token() {
+  access_token -d grant_type=client_credentials -u "$1:$1-secret"
+}
+
+new_client billing
+billing="$(program_token billing)"
 equal "a program without a role" \
   "$(csms -o /dev/null "${site}/tokens")" 401
-as_admin "${realm}/users/${account}/role-mappings/realm" \
-  -d "[$(as_admin "${realm}/roles/viewer")]"
-billing="$(billing_token)"
+give_role "${account}" viewer
+billing="$(program_token billing)"
 grep -q '"holder":"Ana Silva".*200$' <<<"$(csms "${site}/tokens" | tr -d '\n')" \
   || fail "a viewer cannot read the tokens"
 equal "a viewer changes nothing" \
   "$(csms -o /dev/null -X PUT "${site}/tokens/CARD-9" -d '{}')" 403
-as_admin "${realm}/users/${account}/role-mappings/realm" \
-  -d "[$(as_admin "${realm}/roles/operator")]"
-billing="$(billing_token)"
+give_role "${account}" operator
+billing="$(program_token billing)"
 equal "nobody" \
   "$(curl --silent -o /dev/null -w '%{http_code}' "${site}/stations")" 401
 equal "a token from the API" \
@@ -301,11 +317,11 @@ grep -q '"name":"service-account-billing"},"operation":"deleteStation","target":
 step "users and roles"
 equal "an operator does not see the users" \
   "$(csms -o /dev/null "${site}/users")" 403
-as_admin "${realm}/users/${account}/role-mappings/realm" \
-  -d "[$(as_admin "${realm}/roles/admin")]"
-billing="$(billing_token)"
+give_role "${account}" admin
+billing="$(program_token billing)"
 equal "a role" "$(csms -o /dev/null -X PUT "${site}/roles/night-shift" \
-  -d '{"description": "Night", "permissions": ["charging.control"]}')" 200
+  -d '{"description": "Night", "everySite": true,
+    "permissions": ["charging.control"]}')" 200
 created="$(csms "${site}/users" -d '{"name": "eva", "enabled": true,
   "email": "eva@example.org", "roles": ["night-shift"]}')"
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"${created}"; }
@@ -330,6 +346,28 @@ equal "disable a user" "$(csms -o /dev/null -X PUT "${site}/users/${eva}" \
   -d '{"enabled": false, "roles": ["viewer"]}')" 200
 equal "the sign-in of a disabled user" \
   "$(eva_signs_in -password Eva-123456789)" null
+equal "a role for one site" "$(csms -o /dev/null -X PUT "${site}/roles/depot" \
+  -d '{"description": "", "everySite": false, "sites": [1],
+    "permissions": ["stations.read"]}')" 200
+equal "a user with this role" "$(csms -o /dev/null -X PUT \
+  "${site}/users/${eva}" -d '{"enabled": true, "roles": ["depot"]}')" 200
+equal "the sign-in with this role" "$(eva_signs_in -password Eva-123456789)" \
+  "$(knows eva '"stations.read"' "" 1)"
+equal "a station at the site" "$(csms -o /dev/null "${site}/stations" \
+  -d '{"stationId": "CP004", "siteId": 1}')" 201
+new_client depot depot
+admin_token="${billing}"
+billing="$(program_token depot)"
+stations="$(csms "${site}/stations")"
+if ! grep -q '"stationId":"CP004"' <<<"${stations}" \
+  || grep -q '"stationId":"CP001"' <<<"${stations}"; then
+  fail "a role for one site lists the wrong stations: ${stations}"
+fi
+equal "a station at another site" \
+  "$(csms -o /dev/null "${site}/stations/CP001")" 404
+billing="${admin_token}"
+equal "remove the station at the site" \
+  "$(csms -X DELETE "${site}/stations/CP004")" 204
 equal "remove a role" "$(csms -X DELETE "${site}/roles/night-shift")" 204
 equal "remove a user" "$(csms -X DELETE "${site}/users/${eva}")" 204
 equal "a user that is gone" \
