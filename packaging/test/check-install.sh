@@ -5,8 +5,8 @@
 #
 # usage: check-install.sh <package file> <tools folder>
 #
-# The tools folder holds octane, engine-adapter, test-operator, octane.yml and
-# the stories.
+# The tools folder holds octane, engine-adapter, test-operator, test-sign-in,
+# octane.yml and the stories.
 set -euo pipefail
 
 package="$1"
@@ -36,7 +36,7 @@ step() { echo "--- $*"; }
 fail() {
   echo "FAILED: $*" >&2
   journalctl --no-pager -n 40 -u evcore-ocpp -u evcore-ocpp-gateway \
-    -u evcore-csms -u evcore-postgresql >&2 || true
+    -u evcore-csms -u evcore-keycloak -u evcore-postgresql >&2 || true
   exit 1
 }
 
@@ -61,10 +61,19 @@ station() {
 
 services_run() {
   for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
-    evcore-csms; do
+    evcore-keycloak evcore-csms; do
     systemctl is-active --quiet "${service}.service" \
       || fail "${service} does not run"
   done
+}
+
+# first_password prints the password in the output of evcore-setup.
+first_password() { sed -n '/as the user admin/{n;s/^ *//p}' "$1"; }
+
+# signs_in signs the user admin in, and compares what the web site knows.
+signs_in() {
+  equal "$1" "$("${tools}/test-sign-in" -password "$2" -new-password "${3:-}" 2>&1)" \
+    '{"name":"admin","role":"admin","usersPage":"/auth/admin/evcore/console/#/evcore/users"}'
 }
 
 main_pid() { systemctl show --property MainPID --value "$1.service"; }
@@ -103,7 +112,7 @@ charge() {
 
 step "install on a host without PostgreSQL"
 command -v postgres psql && fail "this host has a PostgreSQL already"
-install_package
+install_package | tee /tmp/install.log
 services_run
 equal "mode of the settings" "$(stat -c '%a %U %G' "${settings}")" "640 root evcore"
 equal "length of the token" "$(token | tr -d '\n' | wc -c)" 64
@@ -116,7 +125,7 @@ equal "an unknown station" "$(station NOPE)" 404
 
 # Only the gateway answers other hosts.
 address="$(hostname -I | awk '{print $1}')"
-for port in 8080 8081 8082; do
+for port in 8080 8081 8082 8083; do
   (exec 3<>"/dev/tcp/${address}/${port}") 2>/dev/null \
     && fail "port ${port} answers on ${address}, not only on this host"
 done
@@ -134,6 +143,13 @@ for service in evcore-ocpp-gateway evcore-csms; do
   grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid "${service}")/environ" \
     && fail "${service} has the API token"
 done
+for service in evcore-ocpp evcore-ocpp-gateway evcore-keycloak; do
+  grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' "/proc/$(main_pid "${service}")/environ" \
+    && fail "${service} has the secret of the CSMS"
+done
+runuser -u evcore -- "${programs}/psql" -h /run/evcore-postgresql evcore \
+  -c 'SELECT 1 FROM keycloak.credential' >/dev/null 2>&1 \
+  && fail "the services can read the passwords of the users"
 
 step "web site"
 grep -q '<h1>EVCore</h1>' <<<"$(curl --silent localhost:8081)" \
@@ -142,6 +158,22 @@ script="$(curl --silent localhost:8081 \
   | sed -n 's/.*href="\.\([^"]*\.js\)".*/\1/p' | head -n 1)"
 equal "a script of the page" "$(curl --silent --output /dev/null \
   --write-out '%{http_code}' "localhost:8081${script:-/none}")" 200
+
+step "sign in"
+grep -q null <<<"$("${tools}/test-sign-in" -password wrong)" \
+  || fail "a wrong password signs in"
+grep -q null <<<"$("${tools}/test-sign-in" \
+  -password "$(first_password /tmp/install.log)")" \
+  || fail "the first password still works without a new one"
+signs_in "the first sign-in" "$(first_password /tmp/install.log)" Second-1234567
+signs_in "the second sign-in" Second-1234567
+equal "the realm of the administrator of Keycloak" \
+  "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    localhost:8081/auth/realms/master)" 404
+
+step "a new password for the admin"
+evcore-setup new-admin-password | tee /tmp/password.log
+signs_in "the sign-in after it" "$(first_password /tmp/password.log)" Third-12345678
 
 step "tokens"
 evcore-csms token set -group FLEET -holder "Ana Silva" CARD-1
@@ -152,8 +184,17 @@ equal "the tokens" "$(evcore-csms token list | tr -s ' ')" \
 CARD-1 Accepted never FLEET Ana Silva"
 evcore-csms >/dev/null 2>&1 && fail "evcore-csms without a command serves"
 
-step "charge"
+step "charge, also without Keycloak"
+systemctl stop evcore-keycloak.service
 charge
+systemctl start evcore-keycloak.service
+
+step "back up"
+(cd / && runuser -u evcore-postgres -- "${programs}/pg_dump" \
+  -h /run/evcore-postgresql evcore) >/tmp/evcore.sql
+for table in csms.token keycloak.user_entity; do
+  grep -q "^COPY ${table} " /tmp/evcore.sql || fail "the backup has no ${table}"
+done
 
 step "a disabled service stays disabled"
 systemctl disable --quiet --now evcore-csms.service
@@ -175,10 +216,18 @@ as_own() { runuser -u evcore-postgres -- "$@"; }
 as_own "${programs}/initdb" -D "${own}" --auth=trust --username=evcore >/dev/null
 as_own "${programs}/pg_ctl" -D "${own}" -l /var/tmp/own.log -w \
   -o "-c listen_addresses=127.0.0.1 -c port=5433 -k /var/tmp" start >/dev/null
+"${programs}/psql" -h 127.0.0.1 -p 5433 -U evcore postgres \
+  -c 'CREATE SCHEMA keycloak' >/dev/null
 cp -p "${settings}" /root/evcore.env
 sed -i 's|^OCPP_DATABASE_URL=.*|OCPP_DATABASE_URL="postgres://evcore@127.0.0.1:5433/postgres?sslmode=disable"|' \
   "${settings}"
-evcore-setup
+cat >>"${settings}" <<'TEXT'
+KC_DB_URL="jdbc:postgresql://127.0.0.1:5433/postgres"
+KC_DB_USERNAME="evcore"
+TEXT
+evcore-setup | tee /tmp/own.log
+signs_in "the sign-in on the other database" "$(first_password /tmp/own.log)" \
+  Fourth-1234567
 systemctl is-active --quiet evcore-postgresql.service \
   && fail "the PostgreSQL of the package runs"
 equal "the tokens in the other database" "$(evcore-csms token list | wc -l)" 1
@@ -186,6 +235,19 @@ cp -p /root/evcore.env "${settings}"
 evcore-setup
 services_run
 as_own "${programs}/pg_ctl" -D "${own}" -m immediate stop >/dev/null
+signs_in "the sign-in on the first database again" Third-12345678
+
+step "a provider of your own"
+echo 'EVCORE_OIDC_ISSUER="https://provider.example"' >>"${settings}"
+evcore-setup
+systemctl is-active --quiet evcore-keycloak.service \
+  && fail "the Keycloak of the package runs"
+equal "Keycloak through the CSMS" \
+  "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    localhost:8081/auth/realms/evcore/account)" 404
+cp -p /root/evcore.env "${settings}"
+evcore-setup
+services_run
 
 step "upgrade"
 before="$(token)"
@@ -200,12 +262,13 @@ equal "the token after an upgrade" "$(token)" "${before}"
 step "start with the host"
 systemctl is-enabled --quiet evcore.target evcore-ocpp.service \
   evcore-ocpp-gateway.service evcore-csms.service evcore-postgresql.service \
+  evcore-keycloak.service \
   || fail "the services do not start with the host"
 
 step "remove"
 remove_package
 for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
-  evcore-csms; do
+  evcore-keycloak evcore-csms; do
   systemctl is-active --quiet "${service}.service" && fail "${service} runs"
 done
 equal "the token after a removal" "$(token)" "${before}"
@@ -223,6 +286,11 @@ if [[ "${package}" == *.deb ]]; then
   [[ ! -e /etc/evcore ]] || fail "the purge left /etc/evcore"
   [[ -s /var/opt/evcore/postgresql/19/PG_VERSION ]] \
     || fail "the purge deleted the database"
+
+  step "install after a purge: the users are still there"
+  install_package
+  services_run
+  signs_in "the sign-in with a new secret" Third-12345678
 fi
 
 echo "passed: ${package}"

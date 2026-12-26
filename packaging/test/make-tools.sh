@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Puts what a charge needs in a folder: Octane, which simulates the station,
 # its stories, the adapter of the conformance kit, which creates the stations
-# and the tokens, and test-operator, which gives the tokens to the CSMS.
+# and the tokens, test-operator, which gives the tokens to the CSMS, and
+# test-sign-in, which signs a user in.
 #
 # usage: packaging/test/make-tools.sh <folder>
 set -euo pipefail
@@ -32,7 +33,7 @@ CGO_ENABLED=0 GOBIN="${folder}" go install \
   "${conformance%@*}/cmd/engine-adapter@${conformance#*@}"
 
 CGO_ENABLED=0 go build -C "$(dirname "${BASH_SOURCE[0]}")/../../backend" \
-  -o "${folder}/test-operator" ./scripts/test-operator
+  -o "${folder}/" ./scripts/test-operator ./scripts/test-sign-in
 
 install -m 0644 "$(source_of "${conformance}")/rig/octane.yml" "${folder}/octane.yml"
 scenarios="$(source_of "${octane}")/scenarios"

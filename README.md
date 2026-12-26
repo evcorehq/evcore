@@ -16,12 +16,13 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | `evcore-ocpp-gateway` | [ocpp-gateway](https://github.com/evcorehq/ocpp-gateway) | Holds the WebSocket connections of the stations |
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
-| `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the other three |
+| `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
+| `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the other four |
 
-`evcore.target` starts and stops the four services together.
+`evcore.target` starts and stops the five services together.
 
-The CSMS is new. It has no operator login and no list of sessions yet, and its
-web site is one page: you manage the tokens with a command. [docs/design.md](docs/design.md)
+The CSMS is new. Users can sign in to its web site, but it has no screens and no
+list of sessions yet: you manage the tokens with a command. [docs/design.md](docs/design.md)
 lists the next steps, with OCPI and OCPP 2.1.
 
 ## Install
@@ -35,15 +36,36 @@ sudo dpkg -i evcore_*_linux_amd64.deb   # Debian, Ubuntu
 sudo rpm -i evcore_*_linux_amd64.rpm    # Red Hat, Rocky, Alma
 ```
 
-The install creates the database, makes a random API token and starts the
-services. It needs Debian 13, Ubuntu 24.04, Enterprise Linux 9, or a later
+The install creates the database, starts the services, and prints the first
+password of the user `admin`. It takes about a minute. The host needs 1 GB of
+free memory, and Debian 13, Ubuntu 24.04, Enterprise Linux 9, or a later
 version. A PostgreSQL that is on the host already stays as it is.
 
-To use a PostgreSQL 19 of your own, set `OCPP_DATABASE_URL` in
-`/etc/evcore/evcore.env`. Then run `sudo evcore-setup`, which stops the one of
-the package. Your data does not move by itself.
+You can use a PostgreSQL 19 of your own, for the engine and the CSMS, for
+Keycloak, or for both. You can also use another OpenID Connect provider in the
+place of Keycloak. Set them in `/etc/evcore/evcore.env`, then run
+`sudo evcore-setup`, which stops what you replaced. Your data does not move by
+itself.
 
 The package `ocpp` holds the same engine on the same ports. Remove it first.
+
+## Sign in
+
+Open `http://localhost:8081` on the host, or from another computer through
+`ssh -L 8081:localhost:8081 <host>`. Sign in as `admin` with the password that
+the install printed. Keycloak then asks for a new one.
+
+An admin adds the other users with the link **Manage the users**, and gives each
+one a role under **Role mapping**:
+
+| Role | What the user may do |
+| --- | --- |
+| `admin` | Everything, and manages the users |
+| `operator` | Runs the stations and the tokens |
+| `viewer` | Sees everything, and changes nothing |
+
+To open the web site to other computers, set a certificate, the listen address
+and `EVCORE_PUBLIC_URL` in the settings, or put a proxy with TLS in front.
 
 ## First charge
 
@@ -66,17 +88,18 @@ The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
 | List the tokens | `sudo evcore-csms token list` |
 | See every token command | `sudo evcore-csms help` |
 | Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
+| Give `admin` a new password | `sudo evcore-setup new-admin-password` |
 | Read the log | `journalctl -u 'evcore-*'` |
 | Turn on `wss` | Set `OCPP_TLS_CERT_FILE` and `OCPP_TLS_KEY_FILE` |
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
-| Back up the database | `sudo runuser -u evcore -- /opt/evcore/embedded/postgresql/bin/pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
+| Back up the database | `sudo runuser -u evcore-postgres -- /opt/evcore/embedded/postgresql/bin/pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The database always stays, in `/var/opt/evcore` |
 
 Only the gateway answers other hosts. The engine API (`8080`), the web site
-(`8081`) and the Decider of the CSMS (`8082`) listen on `127.0.0.1`. The site
-and the Decider have no authentication, so keep them there. PostgreSQL listens
-on a socket only.
+(`8081`), the Decider of the CSMS (`8082`) and Keycloak (`8083`) listen on
+`127.0.0.1`. The Decider has no authentication, so keep it there. PostgreSQL
+listens on a socket only.
 
 ## Build
 
@@ -97,10 +120,12 @@ npm ci
 npm run dev
 ```
 
-The first build compiles PostgreSQL and takes some minutes.
+The first build compiles PostgreSQL, downloads Keycloak and Java, and takes some
+minutes.
 
 ```sh
 packaging/postgresql/check-version.sh   # is there a later PostgreSQL 19?
+packaging/keycloak/check-version.sh     # is there a later Keycloak or Java?
 ```
 
 [AGENTS.md](AGENTS.md) has the rules for people and coding agents who change

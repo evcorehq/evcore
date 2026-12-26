@@ -1,0 +1,150 @@
+package main
+
+import (
+	"cmp"
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"time"
+
+	"github.com/evcorehq/evcore/backend/internal/signin"
+	"github.com/evcorehq/evcore/backend/internal/web"
+)
+
+const (
+	defaultWebAddress = "127.0.0.1:8081"
+	defaultWebDir     = "/usr/share/evcore/web"
+	defaultPublicURL  = "http://localhost:8081"
+	defaultClientID   = "csms"
+	// keycloakAddress is where the Keycloak of the package listens, and
+	// keycloakRealm is the path of its realm.
+	keycloakAddress = "127.0.0.1:8083"
+	keycloakRealm   = "/auth/realms/evcore"
+	// headerTimeout bounds how long a browser gets to send its headers.
+	headerTimeout = 10 * time.Second
+)
+
+var (
+	errRequired  = errors.New("it is required")
+	errPublicURL = errors.New(
+		"it must be http:// or https:// and a host, without a path",
+	)
+)
+
+// newSite returns the server of the web site.
+func newSite(
+	getenv func(string) string, logins signin.Store, logger *slog.Logger,
+) (*http.Server, error) {
+	config, err := readSignIn(getenv)
+	if err != nil {
+		return nil, err
+	}
+
+	keycloak := ""
+	if getenv(envIssuer) == "" {
+		keycloak = keycloakAddress
+	}
+
+	server := new(http.Server)
+	server.ReadHeaderTimeout = headerTimeout
+	server.Handler = web.NewHandler(
+		os.DirFS(cmp.Or(getenv(envWebDir), defaultWebDir)),
+		signin.New(config, logins, time.Now, logger), keycloak,
+	)
+
+	certFile, keyFile := getenv(envWebCertFile), getenv(envWebKeyFile)
+	if certFile == "" && keyFile == "" {
+		return server, nil
+	}
+
+	certificate, err := tls.LoadX509KeyPair(certFile, keyFile)
+	if err != nil {
+		return nil, settingError(envWebCertFile, err)
+	}
+
+	server.TLSConfig = new(tls.Config)
+	server.TLSConfig.MinVersion = tls.VersionTLS12
+	server.TLSConfig.Certificates = []tls.Certificate{certificate}
+
+	return server, nil
+}
+
+// readSignIn returns the settings of the sign-in.
+func readSignIn(getenv func(string) string) (signin.Config, error) {
+	public := cmp.Or(getenv(envPublicURL), defaultPublicURL)
+
+	parsed, err := url.Parse(public)
+	if err != nil {
+		return signin.Config{}, settingError(envPublicURL, err)
+	}
+
+	if public != parsed.Scheme+"://"+parsed.Host || parsed.Host == "" ||
+		(parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return signin.Config{}, settingError(envPublicURL, errPublicURL)
+	}
+
+	secret := getenv(envClientSecret)
+	if secret == "" {
+		return signin.Config{}, settingError(envClientSecret, errRequired)
+	}
+
+	config := signin.Config{
+		PublicURL:    public,
+		Issuer:       getenv(envIssuer),
+		DiscoveryURL: getenv(envIssuer),
+		ClientID:     cmp.Or(getenv(envClientID), defaultClientID),
+		ClientSecret: secret,
+	}
+
+	if config.Issuer == "" {
+		config.Issuer = public + keycloakRealm
+		config.DiscoveryURL = "http://" + keycloakAddress + keycloakRealm
+	}
+
+	return config, nil
+}
+
+// serveWeb answers browsers until ctx ends.
+func serveWeb(
+	ctx context.Context, listener net.Listener, server *http.Server,
+) error {
+	stopped := make(chan struct{})
+
+	go func() {
+		defer close(stopped)
+
+		<-ctx.Done()
+
+		// ctx has ended, and the calls in progress still get their time.
+		limit, cancel := context.WithTimeout(
+			context.WithoutCancel(ctx), shutdownTimeout,
+		)
+		defer cancel()
+
+		err := server.Shutdown(limit)
+		if err != nil {
+			_ = server.Close()
+		}
+	}()
+
+	var err error
+	if server.TLSConfig == nil {
+		err = server.Serve(listener)
+	} else {
+		err = server.ServeTLS(listener, "", "")
+	}
+
+	if !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("web: %w", err)
+	}
+
+	<-stopped
+
+	return nil
+}

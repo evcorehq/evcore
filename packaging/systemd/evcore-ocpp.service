@@ -12,6 +12,7 @@ Type=exec
 User=evcore
 Group=evcore
 EnvironmentFile=/etc/evcore/evcore.env
+UnsetEnvironment=EVCORE_OIDC_CLIENT_SECRET KC_DB_PASSWORD
 ExecStart=/usr/lib/evcore/ocpp
 Restart=on-failure
 RestartSec=5

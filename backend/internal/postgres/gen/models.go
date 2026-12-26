@@ -6,7 +6,18 @@ package gen
 
 import (
 	"database/sql"
+	"time"
 )
+
+type CsmsLogin struct {
+	Key          []byte
+	Subject      string
+	Name         string
+	Role         string
+	RefreshToken string
+	IDToken      string
+	CheckedUntil time.Time
+}
 
 type CsmsToken struct {
 	ID        string

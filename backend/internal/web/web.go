@@ -1,4 +1,5 @@
-// Package web serves the static files of the frontend.
+// Package web answers the browser: the files of the frontend, the JSON API,
+// the sign-in and the Keycloak of the package.
 package web
 
 import (
@@ -7,49 +8,84 @@ import (
 	"strings"
 )
 
-// immutableFolder holds the files that have a hash of their content in the
-// name.
-const immutableFolder = "/_app/immutable/"
+const (
+	// immutableFolder holds the files that have a hash of their content in
+	// the name.
+	immutableFolder = "/_app/immutable/"
+	cacheControl    = "Cache-Control"
+	alwaysAsk       = "no-cache"
+	root            = "/"
+)
 
-// NewHandler serves files, with index.html as the first page.
-func NewHandler(files fs.FS) http.Handler {
+// SignIn says who sends a request, and has the pages to sign in and out.
+type SignIn interface {
+	Users
+	Register(mux *http.ServeMux)
+}
+
+// NewHandler answers the browser. files has index.html as the first page.
+// keycloak is the address of the Keycloak of the package, or empty when
+// another provider signs the users in.
+func NewHandler(files fs.FS, signIn SignIn, keycloak string) http.Handler {
+	own := http.NewServeMux()
+	own.Handle(root, newFiles(files))
+	signIn.Register(own)
+
+	usersPage := ""
 	mux := http.NewServeMux()
+
+	if keycloak != "" {
+		usersPage = keycloakUsersPage
+
+		registerKeycloak(mux, keycloak)
+	}
+
+	own.Handle("GET /api/me", newMe(signIn, usersPage))
+	// A page of another site cannot make a change with the login of the user.
+	mux.Handle(root, http.NewCrossOriginProtection().Handler(own))
+
+	return mux
+}
+
+// newFiles serves the files of the frontend.
+func newFiles(files fs.FS) http.Handler {
 	server := http.FileServerFS(files)
 
-	mux.HandleFunc("GET /{$}", func(
+	return http.HandlerFunc(func(
 		writer http.ResponseWriter, request *http.Request,
 	) {
-		setHeaders(writer.Header(), "no-cache")
-		http.ServeFileFS(writer, request, files, "index.html")
-	})
-
-	mux.HandleFunc("GET /", func(
-		writer http.ResponseWriter, request *http.Request,
-	) {
-		// The file server lists the files of a folder.
-		if strings.HasSuffix(request.URL.Path, "/") {
-			http.NotFound(writer, request)
+		if request.Method != http.MethodGet &&
+			request.Method != http.MethodHead {
+			writer.Header().Set("Allow", "GET, HEAD")
+			writer.WriteHeader(http.StatusMethodNotAllowed)
 
 			return
 		}
 
-		cache := "no-cache"
-		if strings.HasPrefix(request.URL.Path, immutableFolder) {
-			cache = "public, max-age=31536000, immutable"
+		path := request.URL.Path
+
+		switch {
+		case path == root:
+			setHeaders(writer.Header(), alwaysAsk)
+			http.ServeFileFS(writer, request, files, "index.html")
+		// The file server lists the files of a folder.
+		case strings.HasSuffix(path, root):
+			http.NotFound(writer, request)
+		case strings.HasPrefix(path, immutableFolder):
+			setHeaders(writer.Header(), "public, max-age=31536000, immutable")
+			server.ServeHTTP(writer, request)
+		default:
+			setHeaders(writer.Header(), alwaysAsk)
+			server.ServeHTTP(writer, request)
 		}
-
-		setHeaders(writer.Header(), cache)
-		server.ServeHTTP(writer, request)
 	})
-
-	return mux
 }
 
 // setHeaders sets what the browser may do with a file. The policy for scripts
 // is in the page itself, because the build knows their hashes. A page cannot
 // say there who may frame it.
 func setHeaders(header http.Header, cache string) {
-	header.Set("Cache-Control", cache)
+	header.Set(cacheControl, cache)
 	header.Set("Content-Security-Policy", "frame-ancestors 'none'")
 	header.Set("Referrer-Policy", "same-origin")
 	header.Set("X-Content-Type-Options", "nosniff")

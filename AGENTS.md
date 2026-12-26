@@ -15,10 +15,11 @@ This file is for people and coding agents who change `evcore`.
 | `.goreleaser.yaml` | How the programs and the packages are built |
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/postgresql/` | The build of PostgreSQL, with its version |
+| `packaging/keycloak/` | The build of Keycloak and Java, with their versions, and the realm |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
 | `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
 | `packaging/test/` | The install test, on a clean host in a container |
-| `backend/scripts/test-operator` | Creates tokens for the install test |
+| `backend/scripts/test-*` | Create tokens and sign in, for the install test |
 
 What belongs to another repository: every OCPP and OCPI rule. A fix of an
 engine goes to that engine, and its new version comes here through
@@ -47,6 +48,10 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 
 - PostgreSQL gets a new version in `packaging/postgresql/build.sh`. A new major
   version also needs `pg_upgrade`: `docs/design.md` says why.
+- Keycloak and Java get a new version in `packaging/keycloak/build.sh`, with
+  the checksums.
+- `packaging/keycloak/realm.json` makes the realm of a new install only. After
+  the first release, a change also needs a step for the installs that exist.
 - [docs/testing.md](docs/testing.md) says how to test the Go code.
 - A released migration never changes. Add a new one.
 - A new setting that an operator needs goes in `packaging/evcore.env`, with

@@ -3,19 +3,17 @@ package main
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
-	"net/http"
-	"os"
 	"time"
 
 	"github.com/evcorehq/evcore/backend/internal/decider/ocpp16"
 	"github.com/evcorehq/evcore/backend/internal/decider/ocpp201"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
-	"github.com/evcorehq/evcore/backend/internal/web"
 	decider16 "github.com/evcorehq/ocppapi/ocpp16/decider"
 	decider201 "github.com/evcorehq/ocppapi/ocpp201/decider"
 	"google.golang.org/grpc"
@@ -23,10 +21,6 @@ import (
 
 const (
 	defaultDeciderAddress = "127.0.0.1:8082"
-	defaultWebAddress     = "127.0.0.1:8081"
-	defaultWebDir         = "/usr/share/evcore/web"
-	// headerTimeout bounds how long a browser gets to send its headers.
-	headerTimeout = 10 * time.Second
 	// shutdownTimeout bounds how long the calls in progress get to finish.
 	shutdownTimeout = 10 * time.Second
 )
@@ -35,38 +29,35 @@ const (
 // the two servers fails.
 func serve(
 	ctx context.Context,
-	tokens *postgres.Tokens,
+	conn *sql.DB,
 	getenv func(string) string,
 	logOut io.Writer,
 ) error {
-	var level slog.Level
-
-	err := level.UnmarshalText([]byte(cmp.Or(getenv(envLogLevel), "info")))
-	if err != nil {
-		return settingError(envLogLevel, err)
-	}
-
-	logger := slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{
-		AddSource: false, Level: level, ReplaceAttr: nil,
-	}))
-
-	decider, err := listen(
-		ctx, getenv, envDeciderAddress, defaultDeciderAddress,
-	)
+	logger, err := newLogger(getenv, logOut)
 	if err != nil {
 		return err
 	}
 
-	site, err := listen(ctx, getenv, envWebAddress, defaultWebAddress)
+	site, err := newSite(getenv, postgres.NewLogins(conn), logger)
 	if err != nil {
-		_ = decider.Close()
+		return err
+	}
+
+	engine, err := listen(ctx, getenv, envDeciderAddress, defaultDeciderAddress)
+	if err != nil {
+		return err
+	}
+
+	browsers, err := listen(ctx, getenv, envWebAddress, defaultWebAddress)
+	if err != nil {
+		_ = engine.Close()
 
 		return err
 	}
 
 	logger.InfoContext(ctx, "CSMS started",
-		slog.String("decider", decider.Addr().String()),
-		slog.String("web", site.Addr().String()))
+		slog.String("decider", engine.Addr().String()),
+		slog.String("web", browsers.Addr().String()))
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -76,12 +67,10 @@ func serve(
 	go func() {
 		defer cancel()
 
-		siteStopped <- serveWeb(
-			ctx, site, cmp.Or(getenv(envWebDir), defaultWebDir),
-		)
+		siteStopped <- serveWeb(ctx, browsers, site)
 	}()
 
-	err = serveDecider(ctx, decider, tokens)
+	err = serveDecider(ctx, engine, postgres.NewTokens(conn))
 
 	cancel()
 
@@ -93,6 +82,22 @@ func serve(
 	logger.Info("CSMS stopped")
 
 	return nil
+}
+
+// newLogger returns the log, at the level in the settings.
+func newLogger(
+	getenv func(string) string, out io.Writer,
+) (*slog.Logger, error) {
+	var level slog.Level
+
+	err := level.UnmarshalText([]byte(cmp.Or(getenv(envLogLevel), "info")))
+	if err != nil {
+		return nil, settingError(envLogLevel, err)
+	}
+
+	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{
+		AddSource: false, Level: level, ReplaceAttr: nil,
+	})), nil
 }
 
 // listen opens the address in the setting name.
@@ -137,41 +142,6 @@ func serveDecider(
 	err := server.Serve(listener)
 	if err != nil {
 		return fmt.Errorf("decider: %w", err)
-	}
-
-	<-stopped
-
-	return nil
-}
-
-// serveWeb serves the files in dir to browsers until ctx ends.
-func serveWeb(ctx context.Context, listener net.Listener, dir string) error {
-	server := new(http.Server)
-	server.Handler = web.NewHandler(os.DirFS(dir))
-	server.ReadHeaderTimeout = headerTimeout
-
-	stopped := make(chan struct{})
-
-	go func() {
-		defer close(stopped)
-
-		<-ctx.Done()
-
-		// ctx has ended, and the calls in progress still get their time.
-		limit, cancel := context.WithTimeout(
-			context.WithoutCancel(ctx), shutdownTimeout,
-		)
-		defer cancel()
-
-		err := server.Shutdown(limit)
-		if err != nil {
-			_ = server.Close()
-		}
-	}()
-
-	err := server.Serve(listener)
-	if !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("web: %w", err)
 	}
 
 	<-stopped

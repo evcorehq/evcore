@@ -11,21 +11,24 @@ settings=/etc/evcore/evcore.env
 # This file tells an upgrade from an install. The removal deletes it.
 installed=/var/lib/evcore/installed
 
-# PostgreSQL has a user of its own, so that no service reads its files.
-for user in evcore evcore-postgres; do
+# PostgreSQL and Keycloak have users of their own, so that no other service
+# reads their data.
+for user in evcore evcore-postgres evcore-keycloak; do
   if ! getent passwd "${user}" >/dev/null; then
     useradd --system --user-group --no-create-home --home-dir /nonexistent \
       --shell /usr/sbin/nologin "${user}"
   fi
 done
 
-# The settings file holds a secret, so it is made here and never replaced.
+random() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+
+# The settings file holds secrets, so it is made here and never replaced.
 if [ ! -e "${settings}" ]; then
   mkdir -p /etc/evcore
-  token="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
   (
     umask 077
-    sed "s/^OCPP_API_TOKEN=\"\"$/OCPP_API_TOKEN=\"${token}\"/" \
+    sed -e "s/^OCPP_API_TOKEN=\"\"$/OCPP_API_TOKEN=\"$(random)\"/" \
+      -e "s/^EVCORE_OIDC_CLIENT_SECRET=\"\"$/EVCORE_OIDC_CLIENT_SECRET=\"$(random)\"/" \
       /usr/share/evcore/evcore.env >"${settings}.new"
   )
   chown root:evcore "${settings}.new"

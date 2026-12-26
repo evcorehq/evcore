@@ -13,6 +13,7 @@ project_name: evcore
 before:
   hooks:
     - packaging/postgresql/build.sh
+    - packaging/keycloak/build.sh
     - npm --prefix frontend ci
     - npm --prefix frontend run build
 
@@ -78,8 +79,8 @@ nfpms:
     bindir: /usr/lib/evcore
     description: |-
       Charging Station Management System with its OCPP engine
-      The OCPP core, the OCPP gateway, a CSMS and the PostgreSQL 19 database
-      that they need, as systemd services.
+      The OCPP core, the OCPP gateway and a CSMS, with the PostgreSQL 19
+      database and the Keycloak that they need, as systemd services.
     # The package ocpp runs the same engine on the same ports.
     conflicts: [ocpp]
     contents:
@@ -88,11 +89,25 @@ nfpms:
         type: tree
       - src: packaging/postgresql/pg_hba.conf
         dst: /opt/evcore/embedded/postgresql/pg_hba.conf
+      - src: build/keycloak/server
+        dst: /opt/evcore/embedded/keycloak
+        type: tree
+      - src: build/keycloak/java/{{ .Arch }}
+        dst: /opt/evcore/embedded/java
+        type: tree
+      - src: packaging/keycloak/realm.json
+        dst: /usr/share/evcore/realm.json
+      - src: packaging/scripts/keycloak.sh
+        dst: /usr/lib/evcore/keycloak
+        file_info:
+          mode: 0755
       - src: frontend/build
         dst: /usr/share/evcore/web
         type: tree
       - src: packaging/systemd/evcore-postgresql.service
         dst: /usr/lib/systemd/system/evcore-postgresql.service
+      - src: packaging/systemd/evcore-keycloak.service
+        dst: /usr/lib/systemd/system/evcore-keycloak.service
       - src: packaging/systemd/evcore.target
         dst: /usr/lib/systemd/system/evcore.target
       - src: packaging/systemd/evcore-ocpp.service

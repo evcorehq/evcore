@@ -1,7 +1,7 @@
 name: Daily
 
-# The package holds PostgreSQL, so each of its security fixes needs a release
-# of evcore. This run fails when there is one to ship.
+# The package holds PostgreSQL, Keycloak and Java, so each of their security
+# fixes needs a release of evcore. This run fails when there is one to ship.
 on:
   schedule:
     - cron: "17 6 * * *"
@@ -21,3 +21,15 @@ jobs:
 
       - name: Compare with the latest release
         run: packaging/postgresql/check-version.sh
+
+  keycloak:
+    name: Keycloak and Java versions
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare with the latest releases
+        run: packaging/keycloak/check-version.sh

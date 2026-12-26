@@ -13,7 +13,7 @@ User=evcore
 Group=evcore
 EnvironmentFile=/etc/evcore/evcore.env
 # The CSMS does not call the engine API, so it does not need its token.
-UnsetEnvironment=OCPP_API_TOKEN
+UnsetEnvironment=OCPP_API_TOKEN KC_DB_PASSWORD
 ExecStart=/usr/lib/evcore/csms
 Restart=on-failure
 RestartSec=5
