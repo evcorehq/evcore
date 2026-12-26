@@ -5,6 +5,7 @@
 //	csms token remove ID              remove a token
 //	csms token list                   print every token
 //	csms session list                 print the last 50 charging sessions
+//	csms authority create FOLDER HOST make a certificate authority
 //
 // It serves the Decider of the OCPP engine, for OCPP 1.6 and 2.0.1: the engine
 // asks it whether a token may charge. It follows the events of the engine, to
@@ -35,6 +36,10 @@
 //	EVCORE_OIDC_CLIENT_SECRET    Required to serve. Its secret there.
 //	EVCORE_OIDC_API_AUDIENCE     The audience of the access tokens that
 //	                             other programs send. Default csms-api.
+//	EVCORE_STATION_CA_CERT_FILE  The certificate authority that signs the
+//	EVCORE_STATION_CA_KEY_FILE   certificates of the stations, and its key.
+//	                             Default none: a station that asks for a
+//	                             certificate gets none.
 //	OCPP_LOG_LEVEL               debug, info (the default), warn or error.
 package main
 
@@ -70,6 +75,8 @@ const (
 	envClientID       = "EVCORE_OIDC_CLIENT_ID"
 	envClientSecret   = "EVCORE_OIDC_CLIENT_SECRET" //nolint:gosec // a name
 	envAPIAudience    = "EVCORE_OIDC_API_AUDIENCE"
+	envStationCAFile  = "EVCORE_STATION_CA_CERT_FILE"
+	envStationCAKey   = "EVCORE_STATION_CA_KEY_FILE"
 	envLogLevel       = "OCPP_LOG_LEVEL"
 )
 
@@ -98,13 +105,17 @@ func main() {
 }
 
 // run opens the database, brings its tables up to date, and runs the command
-// in args.
+// in args. Only a new authority needs no database.
 func run(
 	ctx context.Context,
 	args []string,
 	getenv func(string) string,
 	out, logOut io.Writer,
 ) error {
+	if isAuthority(args) {
+		return createAuthority(args)
+	}
+
 	url := getenv(envDatabaseURL)
 	if url == "" {
 		return errNoDatabaseURL

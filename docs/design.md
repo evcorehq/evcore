@@ -98,6 +98,7 @@ The Go module is in `backend/`:
 | `cmd/csms` | The settings, the start, the stop and the commands |
 | `internal/token` | What a token is, and when it may charge |
 | `internal/decider` | The answers to the engine, one package for each OCPP version |
+| `internal/certificate` | The certificate authority of the stations, and the renewal |
 | `internal/session` | The charging sessions, with one adapter for each OCPP version |
 | `internal/postgres` | The migrations and the queries. sqlc generates `gen` |
 | `internal/api` | The JSON API, and its contract `openapi.yaml` |
@@ -127,6 +128,28 @@ The Go module is in `backend/`:
 - **A transaction that a station never ends stays open.**
 - **`csms` uses the package `engineapi` of `reference-csms`** for the
   connection to the engine, with its token and TLS.
+
+### Station certificates
+
+- **They are optional.** Without an authority, `csms` rejects each request of a
+  station for a certificate, and there is no port with TLS.
+- **A second gateway serves TLS**, on port 9443, because one gateway serves one
+  port. Both use the same database. So an operator moves one station at a time.
+- **The authority is a key on this host, or one of the operator.** `csms
+  authority create` makes it, valid for ten years, with the certificates of the
+  gateway: one with an ECDSA key and one with an RSA key, because stations
+  support different ones.
+- **Only `csms` reads the key of the authority.** The gateways face the network
+  and run as the same user, so the key belongs to a group that only the service
+  of `csms` has.
+- **The engine checks who a station is.** A certificate of a station has the
+  serial number and the organization that the engine has for it. `csms` signs no
+  other request. The package `renewal` of `reference-csms` does this.
+- **A certificate of a station is valid for one year.** `csms` asks the station
+  for a new request 30 days before the end, and again every six hours until it
+  comes. It keeps the end of each certificate that the station accepted.
+- **Not there yet: revocation.** The gateway and the engine read no revocation
+  list. A deleted station, or one with another subject, may not connect.
 
 ## The API
 
@@ -228,8 +251,9 @@ Each step gives a package that installs and works.
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
    done. So are the sign-in, with Keycloak in the package, the charging
-   sessions, the JSON API and the screens. Next: optional zero trust, with a
-   certificate authority for the stations.
+   sessions, the JSON API, the screens and the certificates of the stations.
+   Next: the rest of optional zero trust. That is one switch for each install, a
+   second factor for each user, and a private network between hosts.
 3. Tariffs, and a charge detail record for each finished session.
 4. The OCPI engine joins the package, and the CSMS gives it the locations,
    sessions, tariffs and records.

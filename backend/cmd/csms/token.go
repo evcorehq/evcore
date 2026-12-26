@@ -25,7 +25,10 @@ const usage = `usage:
       -blocked                  the token may not charge
   csms token remove ID          remove a token
   csms token list               print every token
-  csms session list             print the last 50 charging sessions`
+  csms session list             print the last 50 charging sessions
+  csms authority create FOLDER HOST
+                                make a certificate authority for the stations,
+                                and certificates for the gateway at HOST`
 
 // commandWords is the number of words in the name of a command.
 const commandWords = 2

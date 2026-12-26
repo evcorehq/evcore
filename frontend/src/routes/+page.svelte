@@ -10,19 +10,14 @@
     } from '#lib/api.ts';
     import DataTable from '#lib/components/DataTable.svelte';
     import Dialog from '#lib/components/Dialog.svelte';
+    import Password from '#lib/components/Password.svelte';
+    import SecurityFields, {
+        subjectIn,
+    } from '#lib/components/SecurityFields.svelte';
     import StationLink from '#lib/components/StationLink.svelte';
     import { unknown, version } from '#lib/format.ts';
     import { Listing, live } from '#lib/listing.svelte.ts';
     import { session } from '#lib/session.svelte.ts';
-
-    const profiles = [
-        'No password and no TLS',
-        'Password',
-        'Password and TLS',
-        'Certificate of the station',
-    ];
-    /** The profile that needs a certificate of the station. */
-    const withCertificate = 3;
 
     const stations = new Listing<Station>(async (pageToken) => {
         const page = dataOf(
@@ -84,10 +79,11 @@
                 body: {
                     stationId,
                     securityProfile: profile,
-                    certificateSubject:
-                        profile === withCertificate
-                            ? { serialNumber, organization }
-                            : null,
+                    certificateSubject: subjectIn(
+                        profile,
+                        serialNumber,
+                        organization,
+                    ),
                 },
             }),
         );
@@ -128,11 +124,7 @@
                 <code>/{added.id}</code> on the port for the stations.
             </p>
             {#if added.key}
-                <p>
-                    Set this password in the station now. EVCore does not show
-                    it again:
-                </p>
-                <pre><code>{added.key}</code></pre>
+                <Password password={added.key} />
             {/if}
             {#if siteProblem}<p class="problem">{siteProblem}</p>{/if}
             <button
@@ -195,44 +187,7 @@
             The last part of the address in the station, without a slash.
         </span>
     </div>
-    <fieldset>
-        <legend>Security profile</legend>
-        {#each profiles as name, number (number)}
-            <label class="check">
-                <input
-                    type="radio"
-                    name="profile"
-                    value={number}
-                    bind:group={profile}
-                />
-                {number}: {name}
-            </label>
-        {/each}
-    </fieldset>
-    {#if profile === withCertificate}
-        <div class="field">
-            <label for="serial-number">
-                Serial number, the common name (CN) of the certificate
-            </label>
-            <input
-                id="serial-number"
-                bind:value={serialNumber}
-                required
-                maxlength="64"
-            />
-        </div>
-        <div class="field">
-            <label for="organization">
-                Organization (O) of the certificate
-            </label>
-            <input
-                id="organization"
-                bind:value={organization}
-                required
-                maxlength="64"
-            />
-        </div>
-    {/if}
+    <SecurityFields bind:profile bind:serialNumber bind:organization />
     <div class="field">
         <label for="station-site">Site</label>
         <select id="station-site" bind:value={siteId}>

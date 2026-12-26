@@ -73,7 +73,7 @@ func serve(
 		siteStopped <- serveWeb(ctx, open.browsers, site)
 	}()
 
-	err = serveDecider(ctx, open.deciders, postgres.NewTokens(conn))
+	err = answerEngine(ctx, open.deciders, conn, engine, getenv, logger)
 
 	cancel()
 
@@ -144,16 +144,36 @@ func listen(
 	return listener, nil
 }
 
+// answerEngine answers the engine, and gives the stations their certificates,
+// until ctx ends.
+func answerEngine(
+	ctx context.Context, listener net.Listener, conn *sql.DB,
+	engine grpc.ClientConnInterface, getenv func(string) string,
+	logger *slog.Logger,
+) error {
+	sign, stopIssuer, err := startIssuer(ctx, getenv, conn, engine, logger)
+	if err != nil {
+		_ = listener.Close()
+
+		return err
+	}
+
+	defer stopIssuer()
+
+	return serveDecider(ctx, listener, postgres.NewTokens(conn), sign)
+}
+
 // serveDecider answers the engine until ctx ends.
 func serveDecider(
 	ctx context.Context, listener net.Listener, tokens *postgres.Tokens,
+	sign signers,
 ) error {
 	server := grpc.NewServer()
 	decider16.RegisterDeciderServiceServer(
-		server, ocpp16.NewServer(tokens, time.Now),
+		server, ocpp16.NewServer(tokens, sign.ocpp16, time.Now),
 	)
 	decider201.RegisterDeciderServiceServer(
-		server, ocpp201.NewServer(tokens, time.Now),
+		server, ocpp201.NewServer(tokens, sign.ocpp201, time.Now),
 	)
 
 	stopped := make(chan struct{})

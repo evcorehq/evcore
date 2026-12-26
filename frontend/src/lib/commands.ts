@@ -29,6 +29,19 @@ export function reset(type: string): Command {
     return { action: 'Reset', payload: { type } };
 }
 
+/** Has the station ask for a new certificate. */
+export function renewCertificate(station: Station): Command {
+    return isOcpp16(station.protocol)
+        ? {
+              action: 'ExtendedTriggerMessage',
+              payload: { requestedMessage: 'SignChargePointCertificate' },
+          }
+        : {
+              action: 'TriggerMessage',
+              payload: { requestedMessage: 'SignChargingStationCertificate' },
+          };
+}
+
 export function unlock(target: Target): Command {
     const { evseId, connectorId } = target;
     return {

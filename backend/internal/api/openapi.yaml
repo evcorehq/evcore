@@ -181,6 +181,48 @@ paths:
           $ref: "#/components/responses/Error"
         "504":
           $ref: "#/components/responses/Error"
+  /stations/{id}/security:
+    put:
+      operationId: secureStation
+      tags: [stations]
+      summary: Change how a station proves who it is
+      description: >-
+        The engine uses it from the next connection on. It does not tell the
+        station, so set the station too: by hand, or with an OCPP command before
+        this call.
+      parameters:
+        - $ref: "#/components/parameters/StationID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StationSecurity"
+      responses:
+        "200":
+          description: >-
+            The station, with its new password if the call asked for one. The API
+            tells the password only here.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SecuredStation"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        "504":
+          $ref: "#/components/responses/Error"
   /stations/{id}/commands/{action}:
     post:
       operationId: sendCommand
@@ -603,6 +645,8 @@ components:
         - securityProfile
         - boot
         - connectors
+        - certificateSubject
+        - certificateExpiresAt
       properties:
         stationId:
           type: string
@@ -629,6 +673,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Connector"
+        certificateSubject:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CertificateSubject"
+        certificateExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When the last certificate that this CSMS gave the station ends. Null
+            without one, also when another authority signs the certificates.
     Boot:
       type: object
       description: What the station said when it started.
@@ -714,6 +769,40 @@ components:
           nullable: true
           allOf:
             - $ref: "#/components/schemas/CertificateSubject"
+    StationSecurity:
+      type: object
+      additionalProperties: false
+      required:
+        - securityProfile
+      properties:
+        securityProfile:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 3
+        certificateSubject:
+          nullable: true
+          description: >-
+            Profile 3 needs one. Without it, the station keeps the one that it
+            has.
+          allOf:
+            - $ref: "#/components/schemas/CertificateSubject"
+        newPassword:
+          type: boolean
+          default: false
+          description: Makes a new password. The old one stops working.
+    SecuredStation:
+      type: object
+      required:
+        - station
+        - authorizationKey
+      properties:
+        station:
+          $ref: "#/components/schemas/Station"
+        authorizationKey:
+          type: string
+          nullable: true
+          description: The new password, or null.
     CertificateSubject:
       type: object
       description: What the certificate of a station with profile 3 has.

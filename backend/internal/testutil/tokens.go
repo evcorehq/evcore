@@ -37,6 +37,18 @@ func Now() time.Time {
 	return time.UnixMilli(noon).UTC()
 }
 
+// Signer signs the requests of the stations that are not empty.
+type Signer struct{}
+
+// SignCertificate implements the Signer of the Deciders.
+func (Signer) SignCertificate(_ context.Context, _, csr string) error {
+	if csr == "" {
+		return ErrDown
+	}
+
+	return nil
+}
+
 // Table is a token table.
 type Table struct {
 	// Down makes each call fail.

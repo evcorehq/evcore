@@ -21,17 +21,22 @@ type Server struct {
 	api.UnimplementedDeciderServiceServer
 
 	tokens decider.Tokens
+	signer decider.Signer
 	now    decider.Clock
 }
 
 var _ api.DeciderServiceServer = (*Server)(nil)
 
-// NewServer returns a Server that answers from tokens at the time of now.
-func NewServer(tokens decider.Tokens, now decider.Clock) *Server {
+// NewServer returns a Server that answers from tokens at the time of now, and
+// has signer sign the requests for certificates.
+func NewServer(
+	tokens decider.Tokens, signer decider.Signer, now decider.Clock,
+) *Server {
 	return &Server{
 		UnimplementedDeciderServiceServer: api.
 			UnimplementedDeciderServiceServer{},
 		tokens: tokens,
+		signer: signer,
 		now:    now,
 	}
 }
@@ -96,14 +101,23 @@ func (*Server) DataTransfer(
 	}, nil
 }
 
-// SignCertificate answers Rejected: the CSMS has no Certificate Authority
-// (Security Whitepaper, A02.FR.12).
-func (*Server) SignCertificate(
-	context.Context, *api.SignCertificateRequest,
+// SignCertificate answers Accepted when the CSMS signs the request, and sends
+// the certificate later (Security Whitepaper, A02.FR.11 and A02.FR.12).
+func (s *Server) SignCertificate(
+	ctx context.Context, request *api.SignCertificateRequest,
 ) (*api.SignCertificateResponse, error) {
-	return &api.SignCertificateResponse{
-		Status: api.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_REJECTED,
-	}, nil
+	answer := new(api.SignCertificateResponse)
+	answer.Status = api.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_ACCEPTED
+
+	err := s.signer.SignCertificate(
+		ctx, request.GetStationId(), request.GetCsr(),
+	)
+	if err != nil {
+		answer.Status = api.
+			GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_REJECTED
+	}
+
+	return answer, nil
 }
 
 // idTagInfo returns the idTagInfo of the idTag. OCPP 1.6 has no status for an

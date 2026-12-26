@@ -26,6 +26,12 @@ with the section names of Conventional Changelog. The project follows
 - A web site on `127.0.0.1:8081`, where users sign in. It shows the stations and
   the charging sessions live. An operator adds stations, sites and tokens, and
   sends OCPP commands. It also shows the audit log.
+- Optional certificates for the stations, for the security profiles 2 and 3.
+  `sudo evcore-setup station-certificates <host>` makes a certificate authority
+  or takes yours, and opens port 9443 with TLS. EVCore signs the certificates
+  of the stations and renews them.
+- A change of the security profile, the password and the certificate subject of
+  a station, on the web site and in the API.
 - Keycloak 26 in the package, for the users and the roles `admin`, `operator`
   and `viewer`. The install creates the first admin. Another OpenID Connect
   provider works too: set `EVCORE_OIDC_ISSUER`.

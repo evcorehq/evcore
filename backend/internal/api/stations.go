@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,6 +19,10 @@ import (
 const idParameter = "id"
 
 type stationJSON struct {
+	CertificateSubject *subjectJSON `json:"certificateSubject"`
+	// CertificateExpiresAt is null without a certificate of this CSMS.
+	CertificateExpiresAt *time.Time `json:"certificateExpiresAt"`
+
 	SiteID          *int64          `json:"siteId"`
 	Protocol        *string         `json:"protocol"`
 	Boot            *bootJSON       `json:"boot"`
@@ -56,6 +61,23 @@ type newStationJSON struct {
 type subjectJSON struct {
 	SerialNumber string `json:"serialNumber"`
 	Organization string `json:"organization"`
+}
+
+// toStation returns the subject, or nil for none.
+func (s *subjectJSON) toStation() *station.Subject {
+	if s == nil {
+		return nil
+	}
+
+	return &station.Subject{
+		SerialNumber: s.SerialNumber, Organization: s.Organization,
+	}
+}
+
+type securityJSON struct {
+	CertificateSubject *subjectJSON `json:"certificateSubject"`
+	SecurityProfile    int32        `json:"securityProfile"`
+	NewPassword        bool         `json:"newPassword"`
 }
 
 type createdStationJSON struct {
@@ -126,12 +148,7 @@ func (h *handler) createStation(request *http.Request) (answer, error) {
 	wanted.SecurityProfile = body.SecurityProfile
 	wanted.AuthorizationKey = body.AuthorizationKey
 
-	if body.CertificateSubject != nil {
-		subject := new(admin.CertificateSubject)
-		subject.SerialNumber = body.CertificateSubject.SerialNumber
-		subject.OrganizationName = body.CertificateSubject.Organization
-		wanted.CertificateSubject = subject
-	}
+	wanted.CertificateSubject = body.CertificateSubject.toStation().ToEngine()
 
 	added, key, err := h.stations.Create(request.Context(), wanted)
 	if err != nil {
@@ -141,12 +158,14 @@ func (h *handler) createStation(request *http.Request) (answer, error) {
 	// The engine tells the key only once, so nothing may fail from here on.
 	return created(createdStationJSON{
 		AuthorizationKey: known(key),
-		Station:          newStation(added, postgres.NoSite),
+		Station: newStation(added, owned{
+			siteID: postgres.NoSite, expiresAt: time.Time{},
+		}),
 	}, "/stations/"+url.PathEscape(added.ID)), nil
 }
 
-// deleteStation also forgets the site of a station that the engine does not
-// have, so a second try completes one that failed halfway.
+// deleteStation also forgets what the CSMS keeps of a station that the engine
+// does not have, so a second try completes one that failed halfway.
 func (h *handler) deleteStation(request *http.Request) (answer, error) {
 	ctx, stationID := request.Context(), request.PathValue(idParameter)
 
@@ -155,9 +174,12 @@ func (h *handler) deleteStation(request *http.Request) (answer, error) {
 		return answer{}, refused //nolint:wrapcheck // it says enough
 	}
 
-	err := h.sites.Move(ctx, stationID, postgres.NoSite)
+	err := errors.Join(
+		h.sites.Move(ctx, stationID, postgres.NoSite),
+		h.certificates.Forget(ctx, stationID),
+	)
 	if err != nil {
-		return answer{}, err //nolint:wrapcheck // it says enough
+		return answer{}, err
 	}
 
 	return done(), refused
@@ -194,24 +216,87 @@ func (h *handler) setStationSite(request *http.Request) (answer, error) {
 		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
-	return found(newStation(moved, siteID)), nil
+	after, err := h.toStation(ctx, moved)
+	if err != nil {
+		return answer{}, err
+	}
+
+	return found(after), nil
 }
 
-// toStation returns the station with its site.
+func (h *handler) secureStation(request *http.Request) (answer, error) {
+	var body securityJSON
+
+	err := decode(request, &body)
+	if err != nil {
+		return answer{}, err
+	}
+
+	stationID := request.PathValue(idParameter)
+
+	// This comes first, because nothing may fail after the new password.
+	mine, err := h.ownedOf(request.Context(), stationID)
+	if err != nil {
+		return answer{}, err
+	}
+
+	changed, key, err := h.stations.Secure(
+		request.Context(), stationID, station.Security{
+			Subject:     body.CertificateSubject.toStation(),
+			Profile:     body.SecurityProfile,
+			NewPassword: body.NewPassword,
+		},
+	)
+	if err != nil {
+		return answer{}, err //nolint:wrapcheck // it says enough
+	}
+
+	return found(createdStationJSON{
+		AuthorizationKey: known(key), Station: newStation(changed, mine),
+	}), nil
+}
+
+// owned is what the CSMS itself keeps about a station.
+type owned struct {
+	// expiresAt is when its certificate ends.
+	expiresAt time.Time
+	siteID    int64
+}
+
+func (h *handler) ownedOf(
+	ctx context.Context, stationID string,
+) (owned, error) {
+	siteID, err := h.sites.OfStation(ctx, stationID)
+	if err != nil {
+		return owned{}, err //nolint:wrapcheck // it says enough
+	}
+
+	expiresAt, err := h.certificates.ExpiryOf(ctx, stationID)
+	if err != nil {
+		return owned{}, err //nolint:wrapcheck // it says enough
+	}
+
+	return owned{expiresAt: expiresAt, siteID: siteID}, nil
+}
+
+// toStation returns the station with what the CSMS keeps about it.
 func (h *handler) toStation(
 	ctx context.Context, from station.Station,
 ) (stationJSON, error) {
-	siteID, err := h.sites.OfStation(ctx, from.ID)
+	mine, err := h.ownedOf(ctx, from.ID)
 	if err != nil {
-		return stationJSON{}, err //nolint:wrapcheck // it says enough
+		return stationJSON{}, err
 	}
 
-	return newStation(from, siteID), nil
+	return newStation(from, mine), nil
 }
 
-func newStation(from station.Station, siteID int64) stationJSON {
+func newStation(from station.Station, mine owned) stationJSON {
 	body := stationJSON{
-		SiteID: known(siteID), Protocol: known(from.Protocol), Boot: nil,
+		CertificateSubject:   nil,
+		CertificateExpiresAt: knownTime(mine.expiresAt),
+
+		SiteID: known(mine.siteID), Protocol: known(from.Protocol), Boot: nil,
 		StationID: from.ID, SecurityProfile: from.SecurityProfile,
 		Connected: from.Connected,
 		Connectors: convert(
@@ -223,6 +308,13 @@ func newStation(from station.Station, siteID int64) stationJSON {
 				}
 			},
 		),
+	}
+
+	if from.Subject != nil {
+		body.CertificateSubject = &subjectJSON{
+			SerialNumber: from.Subject.SerialNumber,
+			Organization: from.Subject.Organization,
+		}
 	}
 
 	if from.Boot != nil {

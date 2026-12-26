@@ -24,7 +24,8 @@ const (
 	listed = `{"nextPageToken": "more", "stations": [
 		{"stationId": "CP001", "subprotocol": "ocpp1.6", "connected": true},
 		{"stationId": "CS001", "subprotocol": "ocpp2.0.1",
-			"securityProfile": 1},
+			"securityProfile": 1, "certificateSubject": {
+				"serialNumber": "S2", "organizationName": "Acme"}},
 		{"stationId": "CS002", "subprotocol": "ocpp2.0.1"},
 		{"stationId": "NEW"}]}`
 	reported16 = `{"chargePoint": {
@@ -47,8 +48,12 @@ const (
 // station with security profile 1.
 const MadePassword = "0123456789abcdef0123456789abcdef"
 
-// passwordProfile is the security profile of a station with a password.
-const passwordProfile = 1
+// The security profiles of a station with a password, and of one with a
+// certificate.
+const (
+	passwordProfile    = 1
+	certificateProfile = 3
+)
 
 // withoutBoot is the station in listed that connected but did not boot.
 const withoutBoot = "CS002"
@@ -111,12 +116,54 @@ func (a administration) CreateStation(
 	answer.Station = new(admin.Station)
 	answer.Station.StationId = request.GetStationId()
 	answer.Station.SecurityProfile = request.GetSecurityProfile()
+	answer.Station.CertificateSubject = request.GetCertificateSubject()
 
 	if request.GetSecurityProfile() == passwordProfile {
 		answer.AuthorizationKey = new(MadePassword)
 	}
 
 	return answer, nil
+}
+
+func (a administration) SetCertificateSubject(
+	ctx context.Context, request *admin.SetCertificateSubjectRequest,
+) (*admin.SetCertificateSubjectResponse, error) {
+	_, err := a.GetStation(
+		ctx, &admin.GetStationRequest{StationId: request.GetStationId()},
+	)
+
+	return new(admin.SetCertificateSubjectResponse), err
+}
+
+// SetSecurityProfile refuses the profile with certificates for a station
+// without a subject.
+func (a administration) SetSecurityProfile(
+	ctx context.Context, request *admin.SetSecurityProfileRequest,
+) (*admin.SetSecurityProfileResponse, error) {
+	found, err := a.GetStation(
+		ctx, &admin.GetStationRequest{StationId: request.GetStationId()},
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	station := found.GetStation()
+	if request.GetSecurityProfile() == certificateProfile &&
+		station.GetCertificateSubject() == nil {
+		return nil, status.Error(codes.FailedPrecondition, "no subject")
+	}
+
+	station.SecurityProfile = request.GetSecurityProfile()
+
+	return &admin.SetSecurityProfileResponse{Station: station}, nil
+}
+
+func (administration) SetAuthorizationKey(
+	context.Context, *admin.SetAuthorizationKeyRequest,
+) (*admin.SetAuthorizationKeyResponse, error) {
+	return &admin.SetAuthorizationKeyResponse{
+		AuthorizationKey: new(MadePassword),
+	}, nil
 }
 
 func (a administration) DeleteStation(

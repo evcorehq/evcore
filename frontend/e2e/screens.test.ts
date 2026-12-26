@@ -195,6 +195,56 @@ test('an operator controls a station with OCPP 2.0.1', async ({ page }) => {
     });
 });
 
+test('a change of the security shows the new password', async ({ page }) => {
+    const csms = new FakeCsms(page);
+    await csms.openAs('operator', '/station?id=CP001');
+    await expect(
+        page.getByRole('button', { name: 'Renew the certificate' }),
+    ).toBeHidden();
+
+    await page.getByRole('button', { name: 'Change the security' }).click();
+    await expect(page.getByLabel('1: Password')).toBeChecked();
+    await page.getByLabel('2: Password and TLS').check();
+    await page.getByLabel(/^Serial number/).fill('S1');
+    await page.getByRole('button', { name: 'Save the security' }).click();
+    expect(csms.changes()).toEqual([]);
+    await page.getByLabel(/^Organization/).fill('Acme');
+    await page.getByLabel('Make a new password').check();
+    await page.getByRole('button', { name: 'Save the security' }).click();
+
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByText('the-only-password')).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByText('the-only-password')).toBeHidden();
+    expect(csms.changes().map(({ body }) => body)).toEqual([
+        {
+            securityProfile: 2,
+            certificateSubject: { serialNumber: 'S1', organization: 'Acme' },
+            newPassword: true,
+        },
+    ]);
+});
+
+test('an operator renews a certificate', async ({ page }) => {
+    const csms = new FakeCsms(page);
+    await csms.openAs('operator', '/station?id=CS014');
+
+    await expect(page.getByText('S14, Acme')).toBeVisible();
+    await expect(page.getByText(/May 4, 2027/)).toBeVisible();
+    await page.getByRole('button', { name: 'Change the security' }).click();
+    await expect(page.getByLabel(/^Serial number/)).toHaveValue('S14');
+    await expect(page.getByLabel('Make a new password')).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Renew the certificate' }).click();
+    await expect(page.getByRole('status')).toHaveText(
+        'TriggerMessage: Accepted',
+    );
+    expect(csms.changes()[0]?.body).toEqual({
+        requestedMessage: 'SignChargingStationCertificate',
+    });
+});
+
 test('a station that is away gives a clear error', async ({ page }) => {
     const csms = new FakeCsms(page);
     csms.on(

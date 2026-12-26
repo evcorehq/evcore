@@ -27,6 +27,8 @@ const (
 		AuthorizationStatusEnumType_AUTHORIZATION_STATUS_ENUM_TYPE_UNKNOWN
 	bootAccepted = types.
 			RegistrationStatusEnumType_REGISTRATION_STATUS_ENUM_TYPE_ACCEPTED
+	signAccepted = types.
+			GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_ACCEPTED
 	signRejected = types.
 			GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_REJECTED
 )
@@ -35,22 +37,31 @@ const (
 const unknownVendor = types.
 	DataTransferStatusEnumType_DATA_TRANSFER_STATUS_ENUM_TYPE_UNKNOWN_VENDOR_ID
 
+// v2gCertificate is for a contract between a car and a station.
+const v2gCertificate = types.
+	CertificateSigningUseEnumType_CERTIFICATE_SIGNING_USE_ENUM_TYPE_V2_G_CERTIFICATE //nolint:lll,revive // a generated name
+
 // Server is the DeciderService of OCPP 2.0.1. Build it with [NewServer].
 type Server struct {
 	api.UnimplementedDeciderServiceServer
 
 	tokens decider.Tokens
+	signer decider.Signer
 	now    decider.Clock
 }
 
 var _ api.DeciderServiceServer = (*Server)(nil)
 
-// NewServer returns a Server that answers from tokens at the time of now.
-func NewServer(tokens decider.Tokens, now decider.Clock) *Server {
+// NewServer returns a Server that answers from tokens at the time of now, and
+// has signer sign the requests for certificates.
+func NewServer(
+	tokens decider.Tokens, signer decider.Signer, now decider.Clock,
+) *Server {
 	return &Server{
 		UnimplementedDeciderServiceServer: api.
 			UnimplementedDeciderServiceServer{},
 		tokens: tokens,
+		signer: signer,
 		now:    now,
 	}
 }
@@ -112,13 +123,26 @@ func (*Server) DataTransfer(
 	return &api.DataTransferResponse{Response: answer}, nil
 }
 
-// SignCertificate answers Rejected: the CSMS has no Certificate Authority
-// (A02.FR.12).
-func (*Server) SignCertificate(
-	context.Context, *api.SignCertificateRequest,
+// SignCertificate answers Accepted when the CSMS signs the request, and sends
+// the certificate later (A02.FR.11 and A02.FR.12). It rejects a request for a
+// V2GCertificate, because the CSMS does not serve ISO 15118.
+func (s *Server) SignCertificate(
+	ctx context.Context, request *api.SignCertificateRequest,
 ) (*api.SignCertificateResponse, error) {
 	answer := new(messages.SignCertificateResponse)
 	answer.Status = signRejected
+
+	wanted := request.GetRequest()
+	if wanted.GetCertificateType() == v2gCertificate {
+		return &api.SignCertificateResponse{Response: answer}, nil
+	}
+
+	err := s.signer.SignCertificate(
+		ctx, request.GetStationId(), wanted.GetCsr(),
+	)
+	if err == nil {
+		answer.Status = signAccepted
+	}
 
 	return &api.SignCertificateResponse{Response: answer}, nil
 }

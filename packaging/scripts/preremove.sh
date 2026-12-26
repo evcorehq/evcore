@@ -7,6 +7,7 @@ case "${1:-}" in
   remove | 0)
     if [ -d /run/systemd/system ]; then
       systemctl disable --quiet --now evcore.target \
+        evcore-ocpp-gateway-tls.service \
         evcore-ocpp-gateway.service evcore-csms.service evcore-ocpp.service \
         evcore-keycloak.service \
         evcore-postgresql.service
