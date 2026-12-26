@@ -8,6 +8,7 @@ case "${1:-}" in
     if [ -d /run/systemd/system ]; then
       systemctl disable --quiet --now evcore.target \
         evcore-ocpp-gateway.service evcore-csms.service evcore-ocpp.service \
+        evcore-keycloak.service \
         evcore-postgresql.service
     fi
     rm -f /var/lib/evcore/installed

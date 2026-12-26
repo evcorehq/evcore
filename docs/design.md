@@ -24,7 +24,8 @@ the OCPP engine. This package is the full product.
 | --- | --- |
 | Stations, credentials, protocol state | OCPP engine |
 | Parties, OCPI credentials tokens, endpoints | OCPI engine |
-| Operators, sites, tokens, tariffs, sessions, charge detail records | CSMS |
+| Sites, tokens, tariffs, sessions, charge detail records | CSMS |
+| Users, passwords, roles | Keycloak |
 | Install, settings, upgrade, service control | This package |
 
 ## The package
@@ -34,18 +35,24 @@ flowchart LR
   station["Charging station"] --> gateway["evcore-ocpp-gateway"]
   gateway -- "queue in PostgreSQL" --> core["evcore-ocpp"]
   core -- "Decider" --> csms["evcore-csms"]
+  browser["Browser"] --> csms
+  csms -- "Sign-in, /auth" --> keycloak["evcore-keycloak"]
   csms -- "schema csms" --> database[("PostgreSQL")]
+  keycloak -- "schema keycloak" --> database
 ```
 
 - **One settings file.** `/etc/evcore/evcore.env` holds the settings of every
   service. The programs already read environment variables.
-- **One database.** The engine and the CSMS share the database `evcore`. The
-  CSMS keeps its tables in a schema of its own.
-- **One secret.** The install makes a random token for the engine API. Only the
-  core gets it, until the CSMS calls that API.
-- **One user.** The services run as the system user `evcore`, which signs in
-  to PostgreSQL through the local socket without a password. PostgreSQL has
-  its own user, `evcore-postgres`, so no service can read its files.
+- **One database.** The engine, the CSMS and Keycloak share the database
+  `evcore`. The CSMS and Keycloak keep their tables in schemas of their own.
+- **Two secrets.** The install makes a random token for the engine API and a
+  random secret for the CSMS at Keycloak. Each one goes only to the services
+  that need it.
+- **Three users.** The engine and the CSMS run as the system user `evcore`.
+  PostgreSQL and Keycloak have their own, `evcore-postgres` and
+  `evcore-keycloak`, so no other service can read the files of the one or the
+  password hashes of the other. Each signs in to PostgreSQL through the local
+  socket without a password.
 - **The programs are in `/usr/lib/evcore`.** They are services, not commands.
 - **It conflicts with the package `ocpp`.** Both run the same engine on the
   same ports.
@@ -80,9 +87,8 @@ flowchart LR
   2.0.1 from one token table.
 - **A failure is not an answer.** When the token table fails, the Decider
   returns an error and the engine applies the fallback of the specification.
-- **No API without a login.** The API and the screens come with users and
-  roles. Until then only the administrator of the host changes tokens, and the
-  web site is one page without data.
+- **No tokens over the API yet.** Until the JSON API comes, only the
+  administrator of the host changes tokens.
 - **Its tables are in the schema `csms`.** The migrations run at each start,
   one at a time under an advisory lock.
 
@@ -94,7 +100,9 @@ The Go module is in `backend/`:
 | `internal/token` | What a token is, and when it may charge |
 | `internal/decider` | The answers to the engine, one package for each OCPP version |
 | `internal/postgres` | The migrations and the queries. sqlc generates `gen` |
-| `internal/web` | The answers to a browser |
+| `internal/signin` | The sign-in with OpenID Connect |
+| `internal/user` | Who a user is, and the roles |
+| `internal/web` | The answers to a browser, and the way to Keycloak |
 
 ## The web site
 
@@ -106,9 +114,50 @@ The Go module is in `backend/`:
 - **The browser runs only the scripts of the build.** Each page has a content
   security policy with the hash of its inline script, and loads nothing from
   another host.
-- **It listens on `127.0.0.1:8081`** until it has a sign-in and TLS.
+- **It listens on `127.0.0.1:8081`** until the operator sets a certificate or a
+  proxy.
 - **TypeScript stays at version 6** until typescript-eslint, which checks the
   code, supports 7.
+
+## Sign-in
+
+- **`csms` does the sign-in, not the page.** It uses OpenID Connect with an
+  authorization code and PKCE. The tokens of the provider stay in the
+  database, and the browser gets a random cookie that no script can read. The
+  database has only the hash of the cookie.
+- **The provider confirms a user again every few minutes.** So a new role, or
+  a user that an admin disabled, reaches an open page.
+- **A failure of the provider is not a sign-out.** The page says that EVCore
+  does not answer, and the login stays.
+- **Charging does not need Keycloak.** The Decider answers without it.
+
+### Keycloak in the package
+
+- **The official build**, with the Eclipse Temurin runtime of Java, for
+  Keycloak only. Both have a checksum in `packaging/keycloak/build.sh`.
+- **One address for the browser.** `csms` forwards the pages of the realm
+  `evcore` under `/auth`. The realm `master` stays on the host.
+- **No administrator of all realms.** The first admin manages the realm
+  `evcore` only. `evcore-setup` creates an administrator for the short time
+  that it needs one, and deletes it.
+- **It reaches PostgreSQL through the socket**, with junixsocket, because Java
+  has no such support for database drivers. So PostgreSQL needs no port and no
+  password.
+- **Keycloak supports PostgreSQL 14 to 18**, and the engine needs 19. The
+  install test signs in, changes passwords and signs in again on 19, for each
+  change of this repository.
+
+### A provider of your own
+
+Set `EVCORE_OIDC_ISSUER`, `EVCORE_OIDC_CLIENT_ID` and
+`EVCORE_OIDC_CLIENT_SECRET`. The provider needs:
+
+- the redirect address `<EVCORE_PUBLIC_URL>/auth/csms/callback`, and
+  `<EVCORE_PUBLIC_URL>/auth/csms/signed-out` after a sign-out;
+- a claim `roles` in the ID token: a list with `admin`, `operator` or `viewer`;
+- the claim `preferred_username`, for the name on the page;
+- a refresh token. Without one, a user signs in again when the first token
+  ends.
 
 ## Next steps
 
@@ -116,8 +165,9 @@ Each step gives a package that installs and works.
 
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
-   done. So is the web site, with one page. Next: Keycloak in the package for
-   users and roles, live sessions, an API and the screens.
+   done. So is the sign-in, with Keycloak in the package. Next: live sessions, then
+   the JSON API with its audit log and the access for other programs, then the
+   screens.
 3. Tariffs, and a charge detail record for each finished session.
 4. The OCPI engine joins the package, and the CSMS gives it the locations,
    sessions, tariffs and records.

@@ -14,7 +14,7 @@ User=evcore
 Group=evcore
 EnvironmentFile=/etc/evcore/evcore.env
 # The token is for the core only.
-UnsetEnvironment=OCPP_API_TOKEN
+UnsetEnvironment=OCPP_API_TOKEN EVCORE_OIDC_CLIENT_SECRET KC_DB_PASSWORD
 ExecStart=/usr/lib/evcore/ocpp-gateway
 Restart=on-failure
 RestartSec=5

@@ -220,20 +220,23 @@ The Go module and its Makefile are in `backend/`.
 - Category: application. Coverage floor: 70%; `cmd/csms` 50%.
 - Levels: unit, functional, integration, and one end-to-end run:
   `packaging/test/test-package.sh` installs the package on a clean host and
-  charges with Octane stories, in OCPP 1.6 and 2.0.1.
-- Unit tests: `token`, and the command line of `cmd/csms`.
+  charges with Octane stories, in OCPP 1.6 and 2.0.1. It also signs in through
+  Keycloak.
+- Unit tests: `token`, `user`, and the command line of `cmd/csms`.
 - Functional tests: the Deciders of both versions, on the token table of
-  `internal/testutil`, and the files that `internal/web` serves.
+  `internal/testutil`; `internal/signin`, on an OpenID Connect provider in the
+  test; and what `internal/web` serves and forwards.
 - Integration tests, on PostgreSQL 19 from `testdb`:
-  - `internal/postgres`: the token table, and a second `Migrate`.
+  - `internal/postgres`: the token and the login tables, the renewal of one
+    login by many requests at once, and a second `Migrate`.
   - `cmd/csms`: the program serves the web site, and answers from the
     tokens that its commands change.
 - `testmain_test.go` in `cmd/csms` and `internal/postgres` builds the template
   with `postgres.Migrate`, the function the program runs on start.
 - Fuzz targets: none yet. No package here parses station input.
 - Benchmarks: none. No named hot path lives here yet.
-- The web site: `npm test` in `frontend/` loads the built page in Chromium, and
-  fails on an error in the console.
+- The web site: `npm test` in `frontend/` loads the built page in Chromium with
+  the answers of a CSMS, and fails on an error in the console.
 - Exceptions: `main` of `cmd/csms` (signal handling and exit) has no test; the
-  50% floor of `cmd/*` covers it. `backend/scripts/test-operator` is a test
-  tool, so it has no floor.
+  50% floor of `cmd/*` covers it. The programs in `backend/scripts` are
+  test tools, so they have no floor.
