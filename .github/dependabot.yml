@@ -17,6 +17,11 @@ updates:
     open-pull-requests-limit: 10
     assignees:
       - "aasanchez"
+    ignore:
+      # typescript-eslint 8 needs a TypeScript before 6.1. Remove this when it
+      # supports 7.
+      - dependency-name: "typescript"
+        versions: [">=6.1"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
