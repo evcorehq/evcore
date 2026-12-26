@@ -21,10 +21,10 @@ engines and a Charging Station Management System (CSMS) on top of them.
 
 `evcore.target` starts and stops the five services together.
 
-The CSMS is new. Users can sign in to its web site, but it has no screens yet:
-you manage the stations and the tokens with commands or through the
-[API](#use-the-api). [docs/design.md](docs/design.md) lists the next steps, with
-OCPI and OCPP 2.1.
+The CSMS is new. Its [web site](#first-charge) and its [API](#use-the-api)
+manage the stations, the sites and the tokens, and show the charging sessions.
+[docs/design.md](docs/design.md) lists the next steps, with tariffs, OCPI and
+OCPP 2.1.
 
 ## Install
 
@@ -70,16 +70,15 @@ and `EVCORE_PUBLIC_URL` in the settings, or put a proxy with TLS in front.
 
 ## First charge
 
-Create a station, and a token that may charge:
+On the web site, as an `admin` or an `operator`:
 
-```sh
-token="$(sudo sed -n 's/^OCPP_API_TOKEN="\(.*\)"/\1/p' /etc/evcore/evcore.env)"
-curl -X POST localhost:8080/v1/stations \
-    -H "Authorization: Bearer $token" -d '{"stationId":"CP001"}'
-sudo evcore-csms token set CARD-1
-```
+1. **Stations**, **Add a station**: enter an ID, for example `CP001`. The site
+   shows the password of the station once. Set it in the station.
+2. **Tokens**, **Add a token**: enter what the card sends, for example `CARD-1`.
+3. In the station, set the address `ws://<host>:9000/CP001`.
 
-The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
+The station shows as **Online**, and charges with `CARD-1`. Open the station to
+start and stop a charge, unlock a connector or send another OCPP command.
 
 ## Use the API
 
@@ -151,6 +150,10 @@ cd frontend
 npm ci
 npm run dev
 ```
+
+It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
+because the sign-in is for `localhost`. After a change of the API contract, run
+`npm run generate` for its TypeScript types.
 
 The first build compiles PostgreSQL, downloads Keycloak and Java, and takes some
 minutes.

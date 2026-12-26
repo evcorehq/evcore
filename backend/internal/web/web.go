@@ -15,6 +15,8 @@ const (
 	cacheControl    = "Cache-Control"
 	alwaysAsk       = "no-cache"
 	root            = "/"
+	// pageType ends the name of the file of a page.
+	pageType = ".html"
 )
 
 // SignIn says who sends a request, and has the pages to sign in and out.
@@ -77,11 +79,25 @@ func newFiles(files fs.FS) http.Handler {
 		case strings.HasPrefix(path, immutableFolder):
 			setHeaders(writer.Header(), "public, max-age=31536000, immutable")
 			server.ServeHTTP(writer, request)
+		case hasPage(files, path):
+			setHeaders(writer.Header(), alwaysAsk)
+
+			page := request.Clone(request.Context())
+			page.URL.Path += pageType
+			server.ServeHTTP(writer, page)
 		default:
 			setHeaders(writer.Header(), alwaysAsk)
 			server.ServeHTTP(writer, request)
 		}
 	})
+}
+
+// hasPage reports whether path is a page without the end of its file name, such
+// as /sites for sites.html.
+func hasPage(files fs.FS, path string) bool {
+	_, err := fs.Stat(files, strings.TrimPrefix(path, root)+pageType)
+
+	return err == nil
 }
 
 // setHeaders sets what the browser may do with a file. The policy for scripts

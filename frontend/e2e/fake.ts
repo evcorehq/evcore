@@ -1,0 +1,176 @@
+import type { Page, Route } from '@playwright/test';
+
+interface Call {
+    method: string;
+    path: string;
+    query: string;
+    body: unknown;
+}
+
+const station = {
+    stationId: 'CP001',
+    siteId: 1,
+    protocol: 'ocpp1.6',
+    connected: true,
+    securityProfile: 1,
+    boot: { vendor: 'Acme', model: 'One', serialNumber: 'S1', firmware: null },
+    connectors: [
+        { evseId: null, connectorId: 0, status: 'Available' },
+        { evseId: null, connectorId: 1, status: 'Charging' },
+        { evseId: null, connectorId: 2, status: 'Available' },
+    ].map((item) => ({ ...item, reportedAt: '2026-05-04T10:00:00Z' })),
+};
+
+const newStation = {
+    stationId: 'CS014',
+    siteId: null,
+    protocol: 'ocpp2.0.1',
+    connected: false,
+    securityProfile: 1,
+    boot: null,
+    connectors: [
+        {
+            evseId: 1,
+            connectorId: 2,
+            status: 'Available',
+            reportedAt: '2026-05-04T10:00:00Z',
+        },
+    ],
+};
+
+const site = {
+    id: 1,
+    name: 'North lot',
+    address: 'Main Street 1',
+    postalCode: '28001',
+    city: 'Madrid',
+    country: 'ESP',
+    latitude: 40.4,
+    longitude: -3.7,
+    timeZone: 'Europe/Madrid',
+};
+
+const tokens = [
+    {
+        id: 'CARD-A',
+        groupId: 'fleet',
+        holder: 'Ana',
+        blocked: false,
+        expiresAt: '2030-01-02T03:04:56Z',
+        status: 'Accepted',
+    },
+    {
+        id: 'CARD/B',
+        groupId: '',
+        holder: '',
+        blocked: true,
+        expiresAt: null,
+        status: 'Blocked',
+    },
+];
+
+const openCharge = {
+    id: 7,
+    protocol: 'ocpp1.6',
+    stationId: 'CP001',
+    transactionId: '42',
+    evseId: null,
+    connectorId: 1,
+    token: 'CARD-A',
+    startedAt: '2026-05-04T10:00:00Z',
+    endedAt: null,
+    stopReason: null,
+    energyWh: 1500,
+};
+
+const entry = {
+    id: 3,
+    at: '2026-05-04T10:00:00Z',
+    user: { subject: 'u1', name: 'ana' },
+    operation: 'sendCommand',
+    target: '/api/v1/stations/CP%20001/commands/Reset',
+    status: 502,
+};
+
+const answers: Record<string, unknown> = {
+    'GET /stations': { stations: [station, newStation], nextPageToken: '' },
+    'POST /stations': {
+        station: { ...newStation, stationId: 'CP/ñ?' },
+        authorizationKey: 'the-only-password',
+    },
+    'GET /stations/CP001': station,
+    'GET /stations/CS014': newStation,
+    'PUT /stations/CP001/site': { ...station, siteId: null },
+    'GET /sites': { sites: [site], nextPageToken: '' },
+    'POST /sites': site,
+    'GET /tokens': { tokens, nextPageToken: '' },
+    'GET /tokens/CARD-A': tokens[0],
+    'GET /sessions': { sessions: [openCharge], nextPageToken: '' },
+    'GET /audit': { entries: [entry], nextPageToken: '' },
+};
+
+/** The answers of a CSMS, because none runs in these tests. */
+export class FakeCsms {
+    /** Every call to the API, in order. */
+    readonly calls: Call[] = [];
+    /** The errors on the console of the browser. */
+    readonly errors: string[] = [];
+    readonly #page: Page;
+    readonly #special = new Map<string, (route: Route) => Promise<void>>();
+
+    constructor(page: Page) {
+        this.#page = page;
+        // The content security policy blocks a script or a style that it does
+        // not know, and the browser reports that on the console.
+        page.on('console', (message) => {
+            if (message.type() === 'error') this.errors.push(message.text());
+        });
+        page.on('pageerror', (error) => this.errors.push(error.message));
+    }
+
+    /** Opens a page for a user. */
+    async open(path: string, me: unknown, status = 200): Promise<void> {
+        await this.#page.route('/api/me', (route) =>
+            route.fulfill({ status, json: me }),
+        );
+        await this.#page.route('/api/v1/**', (route) => this.#answer(route));
+        await this.#page.goto(path, { waitUntil: 'networkidle' });
+    }
+
+    openAs(role: 'operator' | 'viewer', path: string): Promise<void> {
+        return this.open(path, { name: 'ana', role, usersPage: '' });
+    }
+
+    /** Gives another answer to a call, such as "GET /tokens". */
+    on(call: string, json: unknown, status = 200): void {
+        this.#special.set(call, (route) => route.fulfill({ status, json }));
+    }
+
+    /** Returns the calls that change something. */
+    changes(): Call[] {
+        return this.calls.filter(({ method }) => method !== 'GET');
+    }
+
+    async #answer(route: Route): Promise<void> {
+        const request = route.request();
+        const url = new URL(request.url());
+        const path = url.pathname.replace('/api/v1', '');
+        const method = request.method();
+        const body: unknown = request.postDataJSON();
+        this.calls.push({ method, path, query: url.search, body });
+
+        const call = `${method} ${path}`;
+        const special = this.#special.get(call);
+        if (special) return special(route);
+        if (path.includes('/commands/')) {
+            return route.fulfill({ json: { status: 'Accepted' } });
+        }
+        if (method === 'DELETE') return route.fulfill({ status: 204 });
+        if (method === 'PUT' && !(call in answers)) {
+            return route.fulfill({ json: {} });
+        }
+        return call in answers
+            ? route.fulfill({ json: answers[call] })
+            : route.fulfill({ status: 404, json: { error: 'Not found' } });
+    }
+}

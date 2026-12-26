@@ -242,8 +242,9 @@ The Go module and its Makefile are in `backend/`.
   start.
 - Fuzz targets: `internal/session`, the reading that a station sends as text.
 - Benchmarks: none. No named hot path lives here yet.
-- The web site: `npm test` in `frontend/` loads the built page in Chromium with
-  the answers of a CSMS, and fails on an error in the console.
+- The web site: `npm test` in `frontend/` opens each screen of the built site in
+  Chromium, with the answers of a CSMS (`e2e/fake.ts`). It checks the calls that
+  each button sends, a viewer, a narrow window and the console.
 - Exceptions: `main` of `cmd/csms` (signal handling and exit) has no test; the
   50% floor of `cmd/*` covers it. The programs in `backend/scripts` are
   test tools, so they have no floor.

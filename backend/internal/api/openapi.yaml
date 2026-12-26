@@ -754,6 +754,7 @@ components:
           description: Null takes the station out of its site.
     Payload:
       type: object
+      additionalProperties: true
       description: The payload of an OCPP message.
     SiteFields:
       type: object
