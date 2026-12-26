@@ -14,7 +14,7 @@ const (
 	RoleNone     Role = ""
 )
 
-// User is a person that signed in.
+// User is a person that signed in, or a program with an access token.
 type User struct {
 	// Subject identifies the user at the OpenID Connect provider. It stays
 	// the same when the name changes.
@@ -22,6 +22,11 @@ type User struct {
 	// Name is the name that the user signs in with.
 	Name string
 	Role Role
+}
+
+// May reports whether the role may do what the role needed may do.
+func (r Role) May(needed Role) bool {
+	return HighestRole([]string{string(r), string(needed)}) == r
 }
 
 // HighestRole returns the role in names that may do the most, or [RoleNone].

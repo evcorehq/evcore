@@ -47,17 +47,18 @@ func TestReadSignIn(t *testing.T) {
 				Issuer:       "https://csms.example/auth/realms/evcore",
 				DiscoveryURL: "http://127.0.0.1:8083/auth/realms/evcore",
 				ClientID:     defaultClientID, ClientSecret: secret,
+				APIAudience: defaultAPIAudience,
 			},
 		},
 		"another provider": {
 			values: map[string]string{
 				envIssuer: provider, envClientID: "evcore",
-				envClientSecret: secret,
+				envClientSecret: secret, envAPIAudience: "evcore-api",
 			},
 			want: signin.Config{
 				PublicURL: defaultPublicURL, Issuer: provider,
 				DiscoveryURL: provider, ClientID: "evcore",
-				ClientSecret: secret,
+				ClientSecret: secret, APIAudience: "evcore-api",
 			},
 		},
 	} {
@@ -86,6 +87,14 @@ func TestReadSignIn_Refuses(t *testing.T) {
 	_, err := readSignIn(environment(nil))
 	if !errors.Is(err, errRequired) {
 		t.Errorf("without a secret: error = %v", err)
+	}
+
+	// An ID token must not open the API.
+	_, err = readSignIn(environment(map[string]string{
+		envClientSecret: secret, envAPIAudience: defaultClientID,
+	}))
+	if !errors.Is(err, errAudience) {
+		t.Errorf("with the audience of ID tokens: error = %v", err)
 	}
 }
 
@@ -138,7 +147,7 @@ func TestServeWeb_WithTLS(t *testing.T) {
 		envWebKeyFile:   filepath.Join(dir, keyName),
 	}
 
-	server, err := newSite(environment(values), nil, slog.Default())
+	server, err := newSite(environment(values), nil, nil, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +196,7 @@ func TestNewSite_NeedsTheKeyOfACertificate(t *testing.T) {
 
 	_, err := newSite(environment(map[string]string{
 		envClientSecret: secret, envWebCertFile: certName,
-	}), nil, slog.Default())
+	}), nil, nil, slog.Default())
 	if err == nil || !strings.Contains(err.Error(), envWebCertFile) {
 		t.Errorf("error = %v", err)
 	}

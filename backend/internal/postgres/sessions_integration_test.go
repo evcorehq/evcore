@@ -20,6 +20,7 @@ const (
 	eventID     = "event-1"
 	connectorID = 2
 	noSessions  = 0
+	firstID     = 1
 )
 
 // at returns a reading that a station took some minutes after the start.
@@ -34,6 +35,14 @@ func at(minutes, wattHours int64) *session.Reading {
 		At:        time.Unix(start+minutes*perMinute, noNanos).UTC(),
 		WattHours: wattHours,
 	}
+}
+
+func newFilter() session.Filter {
+	var filter session.Filter
+
+	filter.Maximum = maxSessions
+
+	return filter
 }
 
 func newUpdate() *session.Update {
@@ -69,7 +78,7 @@ func charge() ([]*session.Update, session.Session) {
 	end.Last = at(early, lastEnergy)
 	end.EndedAt = end.Last.At
 
-	want := session.Session{Facts: start.Facts, Key: start.Key}
+	want := session.Session{Facts: start.Facts, Key: start.Key, ID: firstID}
 	want.EndedAt, want.StopReason, want.Last = end.EndedAt, end.StopReason,
 		end.Last
 
@@ -92,7 +101,7 @@ func apply(t *testing.T, updates ...*session.Update) []session.Session {
 		}
 	}
 
-	found, err := sessions.List(t.Context(), maxSessions)
+	found, err := sessions.List(t.Context(), newFilter())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -38,33 +38,31 @@ func serve(
 		return err
 	}
 
-	site, err := newSite(getenv, postgres.NewLogins(conn), logger)
+	engine, err := dialEngine(getenv)
 	if err != nil {
 		return err
 	}
 
-	engine, err := listen(ctx, getenv, envDeciderAddress, defaultDeciderAddress)
+	defer func() { _ = engine.Close() }()
+
+	site, err := newSite(getenv, conn, engine, logger)
 	if err != nil {
 		return err
 	}
 
-	browsers, err := listen(ctx, getenv, envWebAddress, defaultWebAddress)
+	open, err := listenAll(ctx, getenv)
 	if err != nil {
-		_ = engine.Close()
-
 		return err
 	}
 
 	logger.InfoContext(ctx, "CSMS started",
-		slog.Any("decider", engine.Addr()), slog.Any("web", browsers.Addr()))
+		slog.Any("decider", open.deciders.Addr()),
+		slog.Any("web", open.browsers.Addr()))
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	waitForSessions, err := followSessions(ctx, conn, getenv, logger)
-	if err != nil {
-		return errors.Join(err, engine.Close(), browsers.Close())
-	}
+	waitForSessions := followSessions(ctx, conn, engine, logger)
 	defer waitForSessions()
 
 	siteStopped := make(chan error)
@@ -72,10 +70,10 @@ func serve(
 	go func() {
 		defer cancel()
 
-		siteStopped <- serveWeb(ctx, browsers, site)
+		siteStopped <- serveWeb(ctx, open.browsers, site)
 	}()
 
-	err = serveDecider(ctx, engine, postgres.NewTokens(conn))
+	err = serveDecider(ctx, open.deciders, postgres.NewTokens(conn))
 
 	cancel()
 
@@ -103,6 +101,33 @@ func newLogger(
 	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{
 		AddSource: false, Level: level, ReplaceAttr: nil,
 	})), nil
+}
+
+// listeners are where the program listens.
+type listeners struct {
+	deciders net.Listener
+	browsers net.Listener
+}
+
+// listenAll opens the addresses for the engine and for the browsers.
+func listenAll(
+	ctx context.Context, getenv func(string) string,
+) (listeners, error) {
+	deciders, err := listen(
+		ctx, getenv, envDeciderAddress, defaultDeciderAddress,
+	)
+	if err != nil {
+		return listeners{}, err
+	}
+
+	browsers, err := listen(ctx, getenv, envWebAddress, defaultWebAddress)
+	if err != nil {
+		_ = deciders.Close()
+
+		return listeners{}, err
+	}
+
+	return listeners{deciders: deciders, browsers: browsers}, nil
 }
 
 // listen opens the address in the setting name.

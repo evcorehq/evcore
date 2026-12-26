@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -129,7 +130,7 @@ func onlyID(args []string) (token.ID, error) {
 
 // listTokens writes the tokens as a table.
 func listTokens(ctx context.Context, conn *sql.DB, out io.Writer) error {
-	tokens, err := postgres.NewTokens(conn).List(ctx)
+	tokens, err := postgres.NewTokens(conn).List(ctx, "", math.MaxInt32)
 	if err != nil {
 		return err //nolint:wrapcheck // it says enough
 	}

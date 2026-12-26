@@ -207,10 +207,81 @@ systemctl restart evcore-csms.service
 sleep 2
 equal "the sessions after a restart" "$(evcore-csms session list)" "${sessions}"
 
+step "API"
+keycloak=localhost:8081/auth
+site=localhost:8081/api/v1
+answers 200 "${keycloak}/realms/evcore/.well-known/openid-configuration"
+
+# access_token prints the token that Keycloak gives for a form.
+access_token() {
+  curl --silent "${keycloak}/realms/evcore/protocol/openid-connect/token" "$@" \
+    | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'
+}
+
+# as_admin calls the administration of the realm, as the user admin.
+as_admin() {
+  curl --silent --show-error --fail -H "Authorization: Bearer ${admin}" \
+    -H 'Content-Type: application/json' "$@"
+}
+
+# csms prints the status and the body of a call as the program billing.
+csms() {
+  curl --silent --write-out '%{http_code}' \
+    -H "Authorization: Bearer ${billing}" "$@"
+}
+
+admin="$(access_token -d grant_type=password -d client_id=admin-cli \
+  -d username=admin -d password=Third-12345678)"
+realm="${keycloak}/admin/realms/evcore"
+client="$(as_admin -D - -o /dev/null "${realm}/clients" -d '{
+  "clientId": "billing", "secret": "billing-secret", "publicClient": false,
+  "standardFlowEnabled": false, "serviceAccountsEnabled": true}' \
+  | sed -n 's|^[Ll]ocation: .*/clients/\([^[:space:]]*\).*|\1|p')"
+account="$(as_admin "${realm}/clients/${client}/service-account-user" \
+  | sed 's/^{"id":"\([^"]*\)".*/\1/')"
+billing_token() {
+  access_token -d grant_type=client_credentials -u billing:billing-secret
+}
+
+billing="$(billing_token)"
+equal "a program without a role" \
+  "$(csms -o /dev/null "${site}/tokens")" 401
+as_admin "${realm}/users/${account}/role-mappings/realm" \
+  -d "[$(as_admin "${realm}/roles/viewer")]"
+billing="$(billing_token)"
+grep -q '"holder":"Ana Silva".*200$' <<<"$(csms "${site}/tokens" | tr -d '\n')" \
+  || fail "a viewer cannot read the tokens"
+equal "a viewer changes nothing" \
+  "$(csms -o /dev/null -X PUT "${site}/tokens/CARD-9" -d '{}')" 403
+as_admin "${realm}/users/${account}/role-mappings/realm" \
+  -d "[$(as_admin "${realm}/roles/operator")]"
+billing="$(billing_token)"
+equal "nobody" \
+  "$(curl --silent -o /dev/null -w '%{http_code}' "${site}/stations")" 401
+equal "a token from the API" \
+  "$(csms -o /dev/null -X PUT "${site}/tokens/CARD-9" -d '{"holder":"Ana"}')" 200
+grep -q '^CARD-9 .*Ana' <<<"$(evcore-csms token list)" \
+  || fail "the token of the API is not in the table"
+equal "remove the token" "$(csms -X DELETE "${site}/tokens/CARD-9")" 204
+equal "a site" "$(csms -o /dev/null "${site}/sites" -d '{"name": "Depot",
+  "address": "Calle Mayor 1", "city": "Madrid", "country": "ESP",
+  "latitude": 40.4, "longitude": -3.7, "timeZone": "Europe/Madrid"}')" 201
+equal "a station from the API" "$(csms -o /dev/null "${site}/stations" \
+  -d '{"stationId": "CP002", "securityProfile": 1}')" 201
+equal "the site of the station" "$(csms -o /dev/null -X PUT \
+  "${site}/stations/CP002/site" -d '{"siteId": 1}')" 200
+grep -q '"siteId":1' <<<"$(csms "${site}/stations/CP002")" \
+  || fail "the station is not in its site"
+equal "remove the station" "$(csms -X DELETE "${site}/stations/CP002")" 204
+grep -q '"energyWh":150,' <<<"$(csms "${site}/sessions")" \
+  || fail "the API does not list the sessions"
+grep -q '"name":"service-account-billing"},"operation":"deleteStation","target":"/stations/CP002"' \
+  <<<"$(csms "${site}/audit")" || fail "the audit log misses a change"
+
 step "back up"
 (cd / && runuser -u evcore-postgres -- "${programs}/pg_dump" \
   -h /run/evcore-postgresql evcore) >/tmp/evcore.sql
-for table in csms.token csms.session keycloak.user_entity; do
+for table in csms.token csms.session csms.audit keycloak.user_entity; do
   grep -q "^COPY ${table} " /tmp/evcore.sql || fail "the backup has no ${table}"
 done
 

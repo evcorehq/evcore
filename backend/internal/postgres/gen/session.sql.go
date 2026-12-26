@@ -24,14 +24,33 @@ func (q *Queries) GetLastEvent(ctx context.Context, protocol string) (string, er
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT protocol, station_id, transaction_id, evse_id, connector_id, token, started_at, ended_at, stop_reason, first_reading, first_reading_at, last_reading, last_reading_at, created_at
+SELECT protocol, station_id, transaction_id, evse_id, connector_id, token, started_at, ended_at, stop_reason, first_reading, first_reading_at, last_reading, last_reading_at, created_at, id
 FROM csms.session
-ORDER BY created_at DESC, station_id, transaction_id DESC
-LIMIT $1
+WHERE
+    id < $1
+    AND (
+        $2::text = ''
+        OR lower(station_id) = lower($2::text)
+    )
+    AND (NOT $3::boolean OR ended_at IS NULL)
+ORDER BY id DESC
+LIMIT $4
 `
 
-func (q *Queries) ListSessions(ctx context.Context, maximum int32) ([]CsmsSession, error) {
-	rows, err := q.db.QueryContext(ctx, listSessions, maximum)
+type ListSessionsParams struct {
+	Before    int64
+	StationID string
+	OnlyOpen  bool
+	Maximum   int32
+}
+
+func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]CsmsSession, error) {
+	rows, err := q.db.QueryContext(ctx, listSessions,
+		arg.Before,
+		arg.StationID,
+		arg.OnlyOpen,
+		arg.Maximum,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -54,6 +73,7 @@ func (q *Queries) ListSessions(ctx context.Context, maximum int32) ([]CsmsSessio
 			&i.LastReading,
 			&i.LastReadingAt,
 			&i.CreatedAt,
+			&i.ID,
 		); err != nil {
 			return nil, err
 		}

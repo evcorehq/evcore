@@ -80,7 +80,7 @@ func TestTokens_List(t *testing.T) {
 		}
 	}
 
-	got, err := tokens.List(t.Context())
+	got, err := tokens.List(t.Context(), "", pageSize)
 	if err != nil || !slices.EqualFunc(got, want, same) {
 		t.Errorf("List = %+v, %v; want %+v", got, err, want)
 	}

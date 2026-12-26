@@ -1,10 +1,12 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -73,11 +75,14 @@ func (s *Sessions) Apply(
 	return nil
 }
 
-// List returns the newest sessions, at most maximum of them.
+// List returns the sessions that the filter selects, the newest first.
 func (s *Sessions) List(
-	ctx context.Context, maximum int32,
+	ctx context.Context, filter session.Filter,
 ) ([]session.Session, error) {
-	rows, err := s.queries.ListSessions(ctx, maximum)
+	rows, err := s.queries.ListSessions(ctx, gen.ListSessionsParams{
+		Before: cmp.Or(filter.Before, math.MaxInt64), Maximum: filter.Maximum,
+		StationID: filter.StationID, OnlyOpen: filter.OnlyOpen,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list sessions: %w", err)
 	}
@@ -128,6 +133,7 @@ func toSessionRow(update *session.Update) gen.UpdateSessionParams {
 
 func fromSessionRow(row gen.CsmsSession) session.Session {
 	return session.Session{
+		ID: row.ID,
 		Facts: session.Facts{
 			StartedAt:   row.StartedAt.Time,
 			EndedAt:     row.EndedAt.Time,

@@ -1,0 +1,1051 @@
+openapi: 3.0.3
+info:
+  title: EVCore API
+  version: "1"
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+  description: >-
+    The API of the EVCore CSMS. The web site uses it, and so can other
+    programs. A call that reads needs the role viewer, and a call that changes
+    something needs the role operator. Every change is in the audit log.
+servers:
+  - url: /api/v1
+security:
+  - accessToken: []
+  - browser: []
+tags:
+  - name: stations
+    description: The charging stations.
+  - name: sites
+    description: The places where the stations are.
+  - name: tokens
+    description: What drivers present to charge.
+  - name: sessions
+    description: The charges.
+  - name: audit
+    description: Who changed what.
+paths:
+  /stations:
+    get:
+      operationId: listStations
+      tags: [stations]
+      summary: List the stations, ordered by their ids
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: A page of the stations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stations"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        "504":
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createStation
+      tags: [stations]
+      summary: Add a station, so that it may connect
+      description: >-
+        The answer has the password of the station when the engine made one. No
+        other call returns it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewStation"
+      responses:
+        "201":
+          description: The new station.
+          headers:
+            Location:
+              description: The path of what the call made.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedStation"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        "504":
+          $ref: "#/components/responses/Error"
+  /stations/{id}:
+    get:
+      operationId: getStation
+      tags: [stations]
+      summary: Get a station
+      parameters:
+        - $ref: "#/components/parameters/StationID"
+      responses:
+        "200":
+          description: The station.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Station"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        "504":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteStation
+      tags: [stations]
+      summary: Remove a station
+      description: >-
+        Closes the connection of the station. The engine removes the personal
+        data of its past transactions, and the charging sessions of this API
+        stay. This cannot be undone.
+      parameters:
+        - $ref: "#/components/parameters/StationID"
+      responses:
+        "204":
+          description: The station is gone.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        "504":
+          $ref: "#/components/responses/Error"
+  /stations/{id}/site:
+    put:
+      operationId: setStationSite
+      tags: [stations]
+      summary: Put a station in a site, or in none
+      parameters:
+        - $ref: "#/components/parameters/StationID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StationSite"
+      responses:
+        "200":
+          description: The station.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Station"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        "504":
+          $ref: "#/components/responses/Error"
+  /stations/{id}/commands/{action}:
+    post:
+      operationId: sendCommand
+      tags: [stations]
+      summary: Send an OCPP operation to a station
+      description: >-
+        The body is the payload of the request in the OCPP version of the
+        station, as the specification writes it, and the answer is the payload
+        that the station sent. Reset, for example, takes {"type": "Soft"} in
+        OCPP 1.6.
+      parameters:
+        - $ref: "#/components/parameters/StationID"
+        - $ref: "#/components/parameters/Action"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Payload"
+      responses:
+        "200":
+          description: The answer of the station.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payload"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "405":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+        "500":
+          $ref: "#/components/responses/Error"
+        "502":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+        "504":
+          $ref: "#/components/responses/Error"
+  /sites:
+    get:
+      operationId: listSites
+      tags: [sites]
+      summary: List the sites, the oldest first
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: A page of the sites.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sites"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createSite
+      tags: [sites]
+      summary: Add a site
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteFields"
+      responses:
+        "201":
+          description: The new site.
+          headers:
+            Location:
+              description: The path of what the call made.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /sites/{id}:
+    get:
+      operationId: getSite
+      tags: [sites]
+      summary: Get a site
+      parameters:
+        - $ref: "#/components/parameters/SiteID"
+      responses:
+        "200":
+          description: The site.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceSite
+      tags: [sites]
+      summary: Change every field of a site
+      parameters:
+        - $ref: "#/components/parameters/SiteID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteFields"
+      responses:
+        "200":
+          description: The site.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Site"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteSite
+      tags: [sites]
+      summary: Remove a site
+      description: >-
+        Its stations stay, without a site.
+      parameters:
+        - $ref: "#/components/parameters/SiteID"
+      responses:
+        "204":
+          description: The site is gone.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /tokens:
+    get:
+      operationId: listTokens
+      tags: [tokens]
+      summary: List the tokens, ordered by their ids
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: A page of the tokens.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tokens"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /tokens/{id}:
+    get:
+      operationId: getToken
+      tags: [tokens]
+      summary: Get a token
+      parameters:
+        - $ref: "#/components/parameters/TokenID"
+      responses:
+        "200":
+          description: The token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Token"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: setToken
+      tags: [tokens]
+      summary: Add a token, or replace it
+      parameters:
+        - $ref: "#/components/parameters/TokenID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenFields"
+      responses:
+        "200":
+          description: The token.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Token"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteToken
+      tags: [tokens]
+      summary: Remove a token
+      parameters:
+        - $ref: "#/components/parameters/TokenID"
+      responses:
+        "204":
+          description: The token is gone.
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List the charging sessions, the newest first
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+        - $ref: "#/components/parameters/StationFilter"
+        - $ref: "#/components/parameters/OpenFilter"
+      responses:
+        "200":
+          description: A page of the sessions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Sessions"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /audit:
+    get:
+      operationId: listAudit
+      tags: [audit]
+      summary: List the changes, the newest first
+      description: >-
+        The log has no request bodies, because they can hold passwords. It does
+        not have the commands that an administrator runs on the host.
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: A page of the changes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Audit"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    accessToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        An access token of the OpenID Connect provider with the audience
+        csms-api and a role.
+    browser:
+      type: apiKey
+      in: cookie
+      name: __Host-evcore_login
+      description: >-
+        The login of the web site. Without TLS, its name is evcore_login.
+  parameters:
+    PageSize:
+      name: pageSize
+      in: query
+      description: The most items that the answer may have.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    PageToken:
+      name: pageToken
+      in: query
+      description: The nextPageToken of the page before.
+      schema:
+        type: string
+    StationID:
+      name: id
+      in: path
+      required: true
+      description: The identity of the station. It is case insensitive.
+      schema:
+        type: string
+    Action:
+      name: action
+      in: path
+      required: true
+      description: The name of the operation, such as Reset.
+      schema:
+        type: string
+    SiteID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    TokenID:
+      name: id
+      in: path
+      required: true
+      description: The identifier of the token. It is case insensitive.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+    StationFilter:
+      name: stationId
+      in: query
+      description: Only the sessions of this station.
+      schema:
+        type: string
+    OpenFilter:
+      name: open
+      in: query
+      description: Only the sessions that did not end.
+      schema:
+        type: boolean
+        default: false
+  responses:
+    Error:
+      description: The call failed, and changed nothing unless it says so.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: What is wrong.
+    Station:
+      type: object
+      required:
+        - stationId
+        - siteId
+        - protocol
+        - connected
+        - securityProfile
+        - boot
+        - connectors
+      properties:
+        stationId:
+          type: string
+        siteId:
+          type: integer
+          format: int64
+          nullable: true
+        protocol:
+          type: string
+          nullable: true
+          description: The OCPP version of the last connection, such as ocpp1.6.
+        connected:
+          type: boolean
+        securityProfile:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 3
+        boot:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Boot"
+        connectors:
+          type: array
+          items:
+            $ref: "#/components/schemas/Connector"
+    Boot:
+      type: object
+      description: What the station said when it started.
+      required:
+        - vendor
+        - model
+        - serialNumber
+        - firmware
+      properties:
+        vendor:
+          type: string
+        model:
+          type: string
+        serialNumber:
+          type: string
+          nullable: true
+        firmware:
+          type: string
+          nullable: true
+    Connector:
+      type: object
+      description: The last status of a connector.
+      required:
+        - evseId
+        - connectorId
+        - status
+        - reportedAt
+      properties:
+        evseId:
+          type: integer
+          format: int32
+          nullable: true
+          description: Null in OCPP 1.6, which has connectors only.
+        connectorId:
+          type: integer
+          format: int32
+          description: In OCPP 1.6, 0 is the whole station.
+        status:
+          type: string
+          description: The status in the words of the OCPP version.
+        reportedAt:
+          type: string
+          format: date-time
+    Stations:
+      type: object
+      required:
+        - stations
+        - nextPageToken
+      properties:
+        stations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Station"
+        nextPageToken:
+          type: string
+          description: The pageToken of the next page. Empty on the last one.
+    NewStation:
+      type: object
+      additionalProperties: false
+      required:
+        - stationId
+      properties:
+        stationId:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: >-
+            The last part of the address that the station connects to.
+        securityProfile:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 3
+          default: 0
+          description: The OCPP security profile. 0 has no password and no TLS.
+        authorizationKey:
+          type: string
+          nullable: true
+          description: >-
+            The password, as 32 to 40 hexadecimal digits. Without it, the engine
+            makes one for the profiles 1 and 2.
+        certificateSubject:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/CertificateSubject"
+    CertificateSubject:
+      type: object
+      description: What the certificate of a station with profile 3 has.
+      additionalProperties: false
+      required:
+        - serialNumber
+        - organization
+      properties:
+        serialNumber:
+          type: string
+          description: The common name (CN).
+        organization:
+          type: string
+          description: The organization (O).
+    CreatedStation:
+      type: object
+      required:
+        - station
+        - authorizationKey
+      properties:
+        station:
+          $ref: "#/components/schemas/Station"
+        authorizationKey:
+          type: string
+          nullable: true
+          description: >-
+            The password that the engine made. Null when it made none.
+    StationSite:
+      type: object
+      additionalProperties: false
+      required:
+        - siteId
+      properties:
+        siteId:
+          type: integer
+          format: int64
+          nullable: true
+          description: Null takes the station out of its site.
+    Payload:
+      type: object
+      description: The payload of an OCPP message.
+    SiteFields:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - address
+        - city
+        - country
+        - latitude
+        - longitude
+        - timeZone
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        address:
+          type: string
+          minLength: 1
+          maxLength: 255
+        postalCode:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          minLength: 1
+          maxLength: 255
+        country:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: In ISO 3166-1 alpha-3, such as ESP.
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        timeZone:
+          type: string
+          description: >-
+            A name of the IANA time zone database, such as Europe/Madrid.
+    Site:
+      type: object
+      required:
+        - id
+        - name
+        - address
+        - postalCode
+        - city
+        - country
+        - latitude
+        - longitude
+        - timeZone
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        address:
+          type: string
+          minLength: 1
+          maxLength: 255
+        postalCode:
+          type: string
+          maxLength: 255
+        city:
+          type: string
+          minLength: 1
+          maxLength: 255
+        country:
+          type: string
+          pattern: ^[A-Z]{3}$
+          description: In ISO 3166-1 alpha-3, such as ESP.
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        timeZone:
+          type: string
+          description: >-
+            A name of the IANA time zone database, such as Europe/Madrid.
+    Sites:
+      type: object
+      required:
+        - sites
+        - nextPageToken
+      properties:
+        sites:
+          type: array
+          items:
+            $ref: "#/components/schemas/Site"
+        nextPageToken:
+          type: string
+          description: The pageToken of the next page. Empty on the last one.
+    TokenFields:
+      type: object
+      description: A field that is missing is empty.
+      additionalProperties: false
+      properties:
+        groupId:
+          type: string
+          maxLength: 255
+          description: >-
+            A token can stop a charge of its group. Empty means no group.
+        holder:
+          type: string
+          description: Who has the token.
+        blocked:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null means never.
+    Token:
+      type: object
+      required:
+        - id
+        - status
+        - groupId
+        - holder
+        - blocked
+        - expiresAt
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [Accepted, Blocked, Expired]
+          description: Whether the token may charge now.
+        groupId:
+          type: string
+          maxLength: 255
+          description: >-
+            A token can stop a charge of its group. Empty means no group.
+        holder:
+          type: string
+          description: Who has the token.
+        blocked:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null means never.
+    Tokens:
+      type: object
+      required:
+        - tokens
+        - nextPageToken
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/Token"
+        nextPageToken:
+          type: string
+          description: The pageToken of the next page. Empty on the last one.
+    Session:
+      type: object
+      description: A charge. What no event told is null.
+      required:
+        - id
+        - protocol
+        - stationId
+        - transactionId
+        - evseId
+        - connectorId
+        - token
+        - startedAt
+        - endedAt
+        - stopReason
+        - energyWh
+      properties:
+        id:
+          type: integer
+          format: int64
+        protocol:
+          type: string
+          enum: [ocpp1.6, ocpp2.0.1]
+        stationId:
+          type: string
+        transactionId:
+          type: string
+        evseId:
+          type: integer
+          format: int32
+          nullable: true
+        connectorId:
+          type: integer
+          format: int32
+          nullable: true
+        token:
+          type: string
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+        stopReason:
+          type: string
+          nullable: true
+          description: The reason in the words of the OCPP version.
+        energyWh:
+          type: integer
+          format: int64
+          nullable: true
+          description: The energy so far, in Wh.
+    Sessions:
+      type: object
+      required:
+        - sessions
+        - nextPageToken
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Session"
+        nextPageToken:
+          type: string
+          description: The pageToken of the next page. Empty on the last one.
+    Entry:
+      type: object
+      description: A change.
+      required:
+        - id
+        - at
+        - user
+        - operation
+        - target
+        - status
+      properties:
+        id:
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/Caller"
+        operation:
+          type: string
+          description: The operationId of the call.
+        target:
+          type: string
+          description: The path of what changed.
+        status:
+          type: integer
+          nullable: true
+          description: >-
+            The HTTP status of the answer. Null while the change runs, and when
+            the CSMS stopped before the answer.
+    Caller:
+      type: object
+      description: A person or a program.
+      required:
+        - subject
+        - name
+      properties:
+        subject:
+          type: string
+          description: The id at the OpenID Connect provider.
+        name:
+          type: string
+    Audit:
+      type: object
+      required:
+        - entries
+        - nextPageToken
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entry"
+        nextPageToken:
+          type: string
+          description: The pageToken of the next page. Empty on the last one.
