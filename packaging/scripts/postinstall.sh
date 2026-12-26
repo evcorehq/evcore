@@ -11,10 +11,13 @@ settings=/etc/evcore/evcore.env
 # This file tells an upgrade from an install. The removal deletes it.
 installed=/var/lib/evcore/installed
 
-if ! getent passwd evcore >/dev/null; then
-  useradd --system --user-group --no-create-home --home-dir /nonexistent \
-    --shell /usr/sbin/nologin evcore
-fi
+# PostgreSQL has a user of its own, so that no service reads its files.
+for user in evcore evcore-postgres; do
+  if ! getent passwd "${user}" >/dev/null; then
+    useradd --system --user-group --no-create-home --home-dir /nonexistent \
+      --shell /usr/sbin/nologin "${user}"
+  fi
+done
 
 # The settings file holds a secret, so it is made here and never replaced.
 if [ ! -e "${settings}" ]; then
@@ -41,6 +44,6 @@ fi
 mkdir -p /var/lib/evcore
 : >"${installed}"
 
-# A host without PostgreSQL is not a failed install: evcore-setup says what to
-# do next.
+# A service that does not start is not a failed install: evcore-setup says
+# what to do next.
 evcore-setup || true

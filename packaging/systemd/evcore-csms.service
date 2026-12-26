@@ -2,7 +2,7 @@
 Description=EVCore: CSMS
 Documentation=https://github.com/evcorehq/evcore
 Wants=network-online.target
-After=network-online.target postgresql.service postgresql-19.service evcore-ocpp.service
+After=network-online.target evcore-postgresql.service evcore-ocpp.service
 # Keep trying while the database is away.
 PartOf=evcore.target
 StartLimitIntervalSec=0

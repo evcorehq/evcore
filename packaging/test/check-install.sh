@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Installs, upgrades and removes the package on this host, and charges with a
 # simulated station. test-package.sh runs it in a container: it deletes the
-# database and the settings of EVCore, so never run it on a host you need.
+# settings of EVCore, so never run it on a host you need.
 #
-# usage: check-install.sh <package file> <PostgreSQL service> <tools folder>
+# usage: check-install.sh <package file> <tools folder>
 #
 # The tools folder holds octane, engine-adapter, test-operator, octane.yml and
 # the stories.
 set -euo pipefail
 
 package="$1"
-postgresql="$2"
-tools="$3"
+tools="$2"
 settings=/etc/evcore/evcore.env
+programs=/opt/evcore/embedded/postgresql/bin
 
 case "${package}" in
   *.deb)
@@ -36,7 +36,7 @@ step() { echo "--- $*"; }
 fail() {
   echo "FAILED: $*" >&2
   journalctl --no-pager -n 40 -u evcore-ocpp -u evcore-ocpp-gateway \
-    -u evcore-csms >&2 || true
+    -u evcore-csms -u evcore-postgresql >&2 || true
   exit 1
 }
 
@@ -60,7 +60,8 @@ station() {
 }
 
 services_run() {
-  for service in evcore-ocpp evcore-ocpp-gateway evcore-csms; do
+  for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
+    evcore-csms; do
     systemctl is-active --quiet "${service}.service" \
       || fail "${service} does not run"
   done
@@ -100,23 +101,8 @@ charge() {
   [[ "${status}" -eq 0 ]] || { cat /tmp/adapter.log /tmp/operator.log >&2; fail "a charge"; }
 }
 
-step "install without a running PostgreSQL"
-systemctl stop "${postgresql}"
-output="$(install_package 2>&1)" || fail "install: ${output}"
-[[ "${output}" == *"no PostgreSQL answers on this host"* ]] \
-  || fail "the install does not say that PostgreSQL is missing: ${output}"
-systemctl is-active --quiet evcore-ocpp.service && fail "the core runs"
-
-step "evcore-setup after PostgreSQL starts"
-systemctl start "${postgresql}"
-evcore-setup
-services_run
-
-step "remove, then install with a running PostgreSQL"
-remove_package
-rm -rf "${settings}"
-runuser -u postgres -- psql -d postgres -c 'DROP DATABASE evcore' \
-  -c 'DROP ROLE evcore'
+step "install on a host without PostgreSQL"
+command -v postgres psql && fail "this host has a PostgreSQL already"
 install_package
 services_run
 equal "mode of the settings" "$(stat -c '%a %U %G' "${settings}")" "640 root evcore"
@@ -136,6 +122,13 @@ for port in 8080 8082; do
 done
 (exec 3<>"/dev/tcp/${address}/9000") 2>/dev/null \
   || fail "the gateway does not answer on ${address}"
+(exec 3<>/dev/tcp/127.0.0.1/5432) 2>/dev/null \
+  && fail "PostgreSQL listens on a port, not only on its socket"
+runuser -u nobody -- "${programs}/psql" -h /run/evcore-postgresql -U evcore \
+  -d evcore -c 'SELECT 1' >/dev/null 2>&1 \
+  && fail "another system user can sign in to PostgreSQL"
+equal "mode of the data" \
+  "$(stat -c '%a %U' /var/opt/evcore/postgresql/19)" "700 evcore-postgres"
 
 for service in evcore-ocpp-gateway evcore-csms; do
   grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid "${service}")/environ" \
@@ -168,6 +161,24 @@ services_run
 [[ "$(main_pid evcore-ocpp)" != "${core}" ]] \
   || fail "the target did not restart the core"
 
+step "a PostgreSQL of your own"
+own=/var/tmp/own
+as_own() { runuser -u evcore-postgres -- "$@"; }
+as_own "${programs}/initdb" -D "${own}" --auth=trust --username=evcore >/dev/null
+as_own "${programs}/pg_ctl" -D "${own}" -l /var/tmp/own.log -w \
+  -o "-c listen_addresses=127.0.0.1 -c port=5433 -k /var/tmp" start >/dev/null
+cp -p "${settings}" /root/evcore.env
+sed -i 's|^OCPP_DATABASE_URL=.*|OCPP_DATABASE_URL="postgres://evcore@127.0.0.1:5433/postgres?sslmode=disable"|' \
+  "${settings}"
+evcore-setup
+systemctl is-active --quiet evcore-postgresql.service \
+  && fail "the PostgreSQL of the package runs"
+equal "the tokens in the other database" "$(evcore-csms token list | wc -l)" 1
+cp -p /root/evcore.env "${settings}"
+evcore-setup
+services_run
+as_own "${programs}/pg_ctl" -D "${own}" -m immediate stop >/dev/null
+
 step "upgrade"
 before="$(token)"
 core="$(main_pid evcore-ocpp)"
@@ -180,12 +191,13 @@ equal "the token after an upgrade" "$(token)" "${before}"
 
 step "start with the host"
 systemctl is-enabled --quiet evcore.target evcore-ocpp.service \
-  evcore-ocpp-gateway.service evcore-csms.service \
+  evcore-ocpp-gateway.service evcore-csms.service evcore-postgresql.service \
   || fail "the services do not start with the host"
 
 step "remove"
 remove_package
-for service in evcore-ocpp evcore-ocpp-gateway evcore-csms; do
+for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
+  evcore-csms; do
   systemctl is-active --quiet "${service}.service" && fail "${service} runs"
 done
 equal "the token after a removal" "$(token)" "${before}"
@@ -201,8 +213,8 @@ if [[ "${package}" == *.deb ]]; then
   step "purge"
   dpkg --purge evcore
   [[ ! -e /etc/evcore ]] || fail "the purge left /etc/evcore"
-  equal "the database after a purge" "$(runuser -u postgres -- psql -d postgres \
-    -XtAc "SELECT count(*) FROM pg_database WHERE datname = 'evcore'")" 1
+  [[ -s /var/opt/evcore/postgresql/19/PG_VERSION ]] \
+    || fail "the purge deleted the database"
 fi
 
 echo "passed: ${package}"

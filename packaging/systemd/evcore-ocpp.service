@@ -2,7 +2,7 @@
 Description=EVCore: OCPP core
 Documentation=https://github.com/evcorehq/ocpp
 Wants=network-online.target
-After=network-online.target postgresql.service postgresql-19.service
+After=network-online.target evcore-postgresql.service
 # Keep trying while the database is away.
 PartOf=evcore.target
 StartLimitIntervalSec=0
