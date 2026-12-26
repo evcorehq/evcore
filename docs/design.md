@@ -13,7 +13,7 @@ the OCPP engine. This package is the full product.
 - This repository imports no engine package in its own code. A program here
   talks to the engines through their public APIs.
 - Each engine is its own product and runs without `evcore`.
-- `go.mod` pins the version of each engine program in the package, with a
+- `backend/go.mod` pins the version of each engine program in the package, with a
   `tool` line. To ship a new version, change it there.
 - The package holds everything it needs, as GitLab's does. Each component can
   be replaced by one of the operator.
@@ -80,10 +80,13 @@ flowchart LR
   2.0.1 from one token table.
 - **A failure is not an answer.** When the token table fails, the Decider
   returns an error and the engine applies the fallback of the specification.
-- **No API without a login.** The API and the web UI come with users and
-  roles. Until then only the administrator of the host changes tokens.
+- **No API without a login.** The API and the screens come with users and
+  roles. Until then only the administrator of the host changes tokens, and the
+  web site is one page without data.
 - **Its tables are in the schema `csms`.** The migrations run at each start,
   one at a time under an advisory lock.
+
+The Go module is in `backend/`:
 
 | Package | What it holds |
 | --- | --- |
@@ -91,6 +94,21 @@ flowchart LR
 | `internal/token` | What a token is, and when it may charge |
 | `internal/decider` | The answers to the engine, one package for each OCPP version |
 | `internal/postgres` | The migrations and the queries. sqlc generates `gen` |
+| `internal/web` | The answers to a browser |
+
+## The web site
+
+- **SvelteKit in strict TypeScript, in `frontend/`.** The build turns each
+  page into static files. `csms` serves them from `/usr/share/evcore/web`, so
+  the host needs no Node.
+- **The files are apart from the program.** The Go code compiles and tests
+  without Node, and the frontend without Go.
+- **The browser runs only the scripts of the build.** Each page has a content
+  security policy with the hash of its inline script, and loads nothing from
+  another host.
+- **It listens on `127.0.0.1:8081`** until it has a sign-in and TLS.
+- **TypeScript stays at version 6** until typescript-eslint, which checks the
+  code, supports 7.
 
 ## Next steps
 
@@ -98,9 +116,8 @@ Each step gives a package that installs and works.
 
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
-   done. Next: a Go backend and a Svelte frontend in directories of their own,
-   Keycloak in the package for users and roles, live sessions, an API and a
-   web UI.
+   done. So is the web site, with one page. Next: Keycloak in the package for
+   users and roles, live sessions, an API and the screens.
 3. Tariffs, and a charge detail record for each finished session.
 4. The OCPI engine joins the package, and the CSMS gives it the locations,
    sessions, tariffs and records.

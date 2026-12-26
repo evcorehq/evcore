@@ -12,7 +12,7 @@ Type=exec
 User=evcore
 Group=evcore
 EnvironmentFile=/etc/evcore/evcore.env
-# The CSMS only answers the engine, so it does not need the engine API token.
+# The CSMS does not call the engine API, so it does not need its token.
 UnsetEnvironment=OCPP_API_TOKEN
 ExecStart=/usr/lib/evcore/csms
 Restart=on-failure

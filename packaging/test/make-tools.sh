@@ -31,7 +31,7 @@ CGO_ENABLED=0 GOBIN="${folder}" go install "${octane%@*}/cmd/octane@${octane#*@}
 CGO_ENABLED=0 GOBIN="${folder}" go install \
   "${conformance%@*}/cmd/engine-adapter@${conformance#*@}"
 
-CGO_ENABLED=0 go build -C "$(dirname "${BASH_SOURCE[0]}")/../.." \
+CGO_ENABLED=0 go build -C "$(dirname "${BASH_SOURCE[0]}")/../../backend" \
   -o "${folder}/test-operator" ./scripts/test-operator
 
 install -m 0644 "$(source_of "${conformance}")/rig/octane.yml" "${folder}/octane.yml"

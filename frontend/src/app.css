@@ -1,0 +1,26 @@
+:root {
+    --text-light: #1a2421;
+    --text-dark: #e6eeeb;
+    --surface-light: #ffffff;
+    --surface-dark: #121a17;
+    --code-light: #eaf1ee;
+    --code-dark: #22302b;
+
+    --text: light-dark(var(--text-light), var(--text-dark));
+    --surface: light-dark(var(--surface-light), var(--surface-dark));
+    --code: light-dark(var(--code-light), var(--code-dark));
+
+    color-scheme: light dark;
+    font-family: system-ui, sans-serif;
+    line-height: 1.5;
+}
+
+body {
+    margin: 0;
+    color: var(--text);
+    background-color: var(--surface);
+}
+
+.app {
+    display: contents;
+}
