@@ -221,22 +221,25 @@ The Go module and its Makefile are in `backend/`.
 - Levels: unit, functional, integration, and one end-to-end run:
   `packaging/test/test-package.sh` installs the package on a clean host and
   charges with Octane stories, in OCPP 1.6 and 2.0.1. It also signs in through
-  Keycloak, and calls the API as another program. A station gets a certificate
+  Keycloak, and calls the API as another program. It adds a role and a user,
+  signs in as that user, and disables them. A station gets a certificate
   and connects with it.
 - Unit tests: `token`, `user`, `site`, the names in the API contract, the
   readings of `session`, and the command line of `cmd/csms`.
 - Functional tests: the Deciders of both versions, on the token table of
   `internal/testutil`; `internal/signin`, on an OpenID Connect provider in the
   test; `internal/station`, on the engine of `internal/testutil`;
-  `internal/certificate`, on the same engine; `internal/session`, with an
-  Events API of each version in the test; and
-  what `internal/web` serves and forwards.
+  `internal/certificate`, on the same engine; `internal/keycloak`, on the
+  Keycloak of `internal/testutil`; `internal/access`, with roles in the test;
+  `internal/session`, with an Events API of each version in the test; and what
+  `internal/web` serves and forwards.
 - Integration tests, on PostgreSQL 19 from `testdb`:
   - `internal/postgres`: the token and the login tables, the renewal of one
     login by many requests at once, the updates of a session in any order,
     the certificates that end soon, and a second `Migrate`.
-  - `internal/api`: every call, on the engine of `internal/testutil`. Each
-    answer is compared with `openapi.yaml`.
+  - `internal/api`: every call, on the engine and the Keycloak of
+    `internal/testutil`. Each answer is compared with `openapi.yaml`. One test
+    tries to get more rights in each way that the rules forbid.
   - `cmd/csms`: the program serves the web site, and answers from the
     tokens that its commands change. It restarts in the middle of a charge. It makes
     a certificate authority, and signs with it.

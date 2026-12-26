@@ -32,8 +32,11 @@ with the section names of Conventional Changelog. The project follows
   of the stations and renews them.
 - A change of the security profile, the password and the certificate subject of
   a station, on the web site and in the API.
-- Keycloak 26 in the package, for the users and the roles `admin`, `operator`
-  and `viewer`. The install creates the first admin. Another OpenID Connect
+- Users, roles and permissions, on the web site and in the API. An admin adds
+  users, gives them roles, and defines new roles from 14 permissions. EVCore
+  checks one permission for each call.
+- Keycloak 26 in the package, which keeps the users and their passwords. The
+  install creates the first admin. Another OpenID Connect
   provider works too: set `EVCORE_OIDC_ISSUER`.
 
 [Unreleased]: https://github.com/evcorehq/evcore/commits/main

@@ -3,6 +3,7 @@
 package api
 
 import (
+	"fmt"
 	"maps"
 	"net/http"
 	"testing"
@@ -10,7 +11,8 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 )
 
-// Each call is in the contract with the same name, and the other way round.
+// Each call is in the contract with the same name and permission, and the other
+// way round.
 func TestContract_HasEveryCall(t *testing.T) {
 	t.Parallel()
 
@@ -28,13 +30,14 @@ func TestContract_HasEveryCall(t *testing.T) {
 
 	for path, item := range document.Paths.Map() {
 		for method, described := range item.Operations() {
-			promised[method+" "+path] = described.OperationID
+			promised[method+" "+path] = described.OperationID +
+				fmt.Sprint(described.Extensions["x-permission"])
 		}
 	}
 
 	served := map[string]string{}
 	for _, called := range new(handler).operations() {
-		served[called.route] = called.name
+		served[called.route] = called.name + string(called.permission)
 	}
 
 	if !maps.Equal(served, promised) {

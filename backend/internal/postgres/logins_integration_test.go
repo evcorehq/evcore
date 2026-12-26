@@ -5,6 +5,7 @@ package postgres_test
 import (
 	"crypto/sha256"
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,8 @@ import (
 	"github.com/evcorehq/evcore/backend/internal/user"
 	"github.com/evcorehq/testkit/testdb"
 )
+
+const cookie = "cookie"
 
 var errProvider = errors.New("the provider is away")
 
@@ -28,7 +31,8 @@ func newLogin() signin.Login {
 	return signin.Login{
 		CheckedUntil: time.Now().Truncate(time.Second),
 		User: user.User{
-			Subject: "7f3a", Name: "ana", Role: user.RoleOperator,
+			Subject: "7f3a", Name: "ana", Permissions: nil,
+			Roles: []string{user.RoleOperator, "offline_access"},
 		},
 		RefreshToken: "refresh", IDToken: "id",
 	}
@@ -40,14 +44,14 @@ func sameLogin(got, want signin.Login) bool {
 	equalTime := got.CheckedUntil.Equal(want.CheckedUntil)
 	got.CheckedUntil, want.CheckedUntil = time.Time{}, time.Time{}
 
-	return equalTime && got == want
+	return equalTime && reflect.DeepEqual(got, want)
 }
 
 // addLogin returns a login table with one login, and its key.
 func addLogin(t *testing.T) (*postgres.Logins, signin.Key) {
 	t.Helper()
 
-	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey("cookie")
+	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey(cookie)
 
 	err := logins.Add(t.Context(), key, newLogin())
 	if err != nil {
@@ -60,7 +64,7 @@ func addLogin(t *testing.T) (*postgres.Logins, signin.Key) {
 func TestLogins_GetAndRemove(t *testing.T) {
 	t.Parallel()
 
-	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey("cookie")
+	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey(cookie)
 	want := newLogin()
 
 	err := logins.Add(t.Context(), key, want)
@@ -114,7 +118,7 @@ func TestLogins_Renew(t *testing.T) {
 	t.Parallel()
 
 	want := newLogin()
-	want.User.Role = user.RoleViewer
+	want.User.Roles = []string{user.RoleViewer}
 	logins, key := addLogin(t)
 
 	// A provider that is away changes nothing.
@@ -129,6 +133,35 @@ func TestLogins_Renew(t *testing.T) {
 	got, err := logins.Get(t.Context(), key)
 	if err != nil || !sameLogin(got, want) {
 		t.Errorf("Get = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+// After a change of a user, the provider has to say again who they are.
+func TestLogins_Recheck(t *testing.T) {
+	t.Parallel()
+
+	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey(cookie)
+	login := newLogin()
+	login.CheckedUntil = login.CheckedUntil.Add(time.Hour)
+
+	err := logins.Add(t.Context(), key, login)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		subject string
+		due     bool
+	}{{"another", false}, {login.User.Subject, true}} {
+		err := logins.Recheck(t.Context(), test.subject)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got, err := logins.Get(t.Context(), key)
+		if err != nil || got.CheckedUntil.Before(time.Now()) != test.due {
+			t.Errorf("after %s: %v, %v", test.subject, got.CheckedUntil, err)
+		}
 	}
 }
 

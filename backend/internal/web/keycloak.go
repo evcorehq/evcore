@@ -6,8 +6,9 @@ import (
 	"net/url"
 )
 
-// keycloakUsersPage is where an admin manages the users.
-const keycloakUsersPage = "/auth/admin/evcore/console/#/evcore/users"
+// keycloakConsole is where an administrator of Keycloak manages the programs
+// and the sign-in.
+const keycloakConsole = "/auth/admin/evcore/console/"
 
 // keycloakPaths are the parts of Keycloak that a browser needs: the pages and
 // the administration of the realm evcore. The realm master stays on the host.

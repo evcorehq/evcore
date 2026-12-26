@@ -9,16 +9,24 @@
     const { children }: LayoutProps = $props();
 
     const pages = [
-        { path: '/', name: 'Stations' },
-        { path: '/sessions', name: 'Sessions' },
-        { path: '/tokens', name: 'Tokens' },
-        { path: '/sites', name: 'Sites' },
-        { path: '/audit', name: 'Audit log' },
+        { path: '/', name: 'Stations', needs: 'stations.read' },
+        { path: '/sessions', name: 'Sessions', needs: 'sessions.read' },
+        { path: '/tokens', name: 'Tokens', needs: 'tokens.read' },
+        { path: '/sites', name: 'Sites', needs: 'sites.read' },
+        { path: '/audit', name: 'Audit log', needs: 'audit.read' },
+        { path: '/users', name: 'Users', needs: 'users.read' },
+        { path: '/roles', name: 'Roles', needs: 'users.read' },
     ] as const;
+
+    const allowed = $derived(pages.filter(({ needs }) => session.may(needs)));
 
     /** Whether the user may see the page. Else, the layout says why not. */
     const welcome = $derived(
-        session.view === 'signedIn' && Boolean(session.user?.role),
+        page.route.id === '/station'
+            ? session.may('stations.read')
+            : allowed.some(({ path }) => path === page.route.id) ||
+                  // An address that does not exist has its own message.
+                  (session.view === 'signedIn' && page.route.id === null),
     );
 
     onMount(() => session.load());
@@ -36,10 +44,10 @@
     <header>
         <a class="skip" href="#content">Skip to the content</a>
         <strong>EVCore</strong>
-        {#if session.user.role}
+        {#if allowed.length > 0}
             <nav aria-label="Pages">
                 <ul>
-                    {#each pages as { path, name } (path)}
+                    {#each allowed as { path, name } (path)}
                         <li>
                             <a
                                 href={resolve(path)}
@@ -55,14 +63,9 @@
             </nav>
         {/if}
         <div class="user">
-            <span>
-                {session.user.name}
-                {#if session.user.role}({session.user.role}){/if}
-            </span>
-            {#if session.user.usersPage}
-                <a href={session.user.usersPage} rel="external">
-                    Manage the users
-                </a>
+            <span>{session.user.name}</span>
+            {#if session.user.console}
+                <a href={session.user.console} rel="external">Keycloak</a>
             {/if}
             <button
                 class="button quiet"
@@ -88,6 +91,8 @@
                         Sign in
                     </a>
                 </p>
+            {:else if session.view === 'signedIn' && allowed.length > 0}
+                <p>You may not see this page. Choose another one above.</p>
             {:else if session.view === 'signedIn'}
                 <p>You have no role yet. Ask an admin for one.</p>
             {:else if session.view === 'failed'}

@@ -6,6 +6,7 @@ package gen
 
 import (
 	"database/sql"
+	"encoding/json"
 	"time"
 )
 
@@ -34,10 +35,16 @@ type CsmsLogin struct {
 	Key          []byte
 	Subject      string
 	Name         string
-	Role         string
 	RefreshToken string
 	IDToken      string
 	CheckedUntil time.Time
+	Roles        json.RawMessage
+}
+
+type CsmsRole struct {
+	Name        string
+	Description string
+	Permissions json.RawMessage
 }
 
 type CsmsSession struct {

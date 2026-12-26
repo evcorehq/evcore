@@ -279,10 +279,9 @@ func userOf(checked *oidc.IDToken) (user.User, error) {
 	}
 
 	return user.User{
-		Subject: checked.Subject,
-		Name:    cmp.Or(claims.Name, checked.Subject),
-		Role: user.HighestRole(
-			slices.Concat(claims.Roles, claims.Realm.Roles),
-		),
+		Subject:     checked.Subject,
+		Name:        cmp.Or(claims.Name, checked.Subject),
+		Roles:       slices.Concat(claims.Roles, claims.Realm.Roles),
+		Permissions: nil,
 	}, nil
 }

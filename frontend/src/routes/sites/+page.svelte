@@ -84,7 +84,7 @@
 
 <div class="heading">
     <h1>Sites</h1>
-    {#if session.mayChange}
+    {#if session.may('sites.write')}
         <button class="button" type="button" onclick={() => edit(null)}>
             Add a site
         </button>
@@ -98,7 +98,7 @@
         'Address',
         'Coordinates',
         'Time zone',
-        ...(session.mayChange ? ['Changes'] : []),
+        ...(session.may('sites.write') ? ['Changes'] : []),
     ]}
     listing={sites}
     key={(site) => site.id}
@@ -112,7 +112,7 @@
         </td>
         <td data-label="Coordinates">{site.latitude}, {site.longitude}</td>
         <td data-label="Time zone">{site.timeZone}</td>
-        {#if session.mayChange}
+        {#if session.may('sites.write')}
             <td>
                 <div class="actions">
                     <button

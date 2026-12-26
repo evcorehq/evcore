@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -138,7 +139,9 @@ func TestSites_Move(t *testing.T) {
 func newChange() audit.Change {
 	return audit.Change{
 		Operation: "createStation", Target: "/stations",
-		User: user.User{Subject: "7f3a", Name: "ana", Role: user.RoleNone},
+		User: user.User{
+			Subject: "7f3a", Name: "ana", Roles: nil, Permissions: nil,
+		},
 	}
 }
 
@@ -197,12 +200,12 @@ func TestAudit(t *testing.T) {
 	}
 
 	got := listAudit(t, log, fromFirst)
-	if !slices.Equal(got, []audit.Entry{newest, oldest}) {
+	if !reflect.DeepEqual(got, []audit.Entry{newest, oldest}) {
 		t.Errorf("List = %+v, want %+v and %+v", got, newest, oldest)
 	}
 
 	got = listAudit(t, log, second)
-	if !slices.Equal(got, []audit.Entry{oldest}) {
+	if !reflect.DeepEqual(got, []audit.Entry{oldest}) {
 		t.Errorf("before the second: %+v, want %+v", got, oldest)
 	}
 }

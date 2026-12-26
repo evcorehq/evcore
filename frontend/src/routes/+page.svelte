@@ -29,7 +29,9 @@
     let sites = $state.raw<Site[]>([]);
 
     function siteName(station: Station): string {
-        if (station.siteId === null) return unknown;
+        if (station.siteId === null || !session.may('sites.read')) {
+            return unknown;
+        }
         return sites.find(({ id }) => id === station.siteId)?.name ?? '…';
     }
 
@@ -109,7 +111,7 @@
 
 <div class="heading">
     <h1>Stations</h1>
-    {#if session.mayChange}
+    {#if session.may('stations.write')}
         <button class="button" type="button" onclick={askForStation}>
             Add a station
         </button>
@@ -124,7 +126,9 @@
                 <code>/{added.id}</code> on the port for the stations.
             </p>
             {#if added.key}
-                <Password password={added.key} />
+                <Password password={added.key}>
+                    Set this password in the station now.
+                </Password>
             {/if}
             {#if siteProblem}<p class="problem">{siteProblem}</p>{/if}
             <button

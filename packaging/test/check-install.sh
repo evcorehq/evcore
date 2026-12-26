@@ -74,10 +74,22 @@ services_run() {
 # first_password prints the password in the output of evcore-setup.
 first_password() { sed -n '/as the user admin/{n;s/^ *//p}' "$1"; }
 
+all_permissions='"stations.read","stations.write","stations.secure"'
+all_permissions+=',"stations.command","charging.control","sites.read","sites.write"'
+all_permissions+=',"tokens.read","tokens.write","sessions.read","audit.read"'
+all_permissions+=',"users.read","users.write","roles.write"'
+
+# knows prints what the web site knows about a user: the name, the permissions
+# and the page of Keycloak.
+knows() {
+  printf '{"name":"%s","permissions":[%s],"managesUsers":true,"console":"%s"}' \
+    "$1" "$2" "${3:-}"
+}
+
 # signs_in signs the user admin in, and compares what the web site knows.
 signs_in() {
   equal "$1" "$("${tools}/test-sign-in" -password "$2" -new-password "${3:-}" 2>&1)" \
-    '{"name":"admin","role":"admin","usersPage":"/auth/admin/evcore/console/#/evcore/users"}'
+    "$(knows admin "${all_permissions}" /auth/admin/evcore/console/)"
 }
 
 main_pid() { systemctl show --property MainPID --value "$1.service"; }
@@ -160,7 +172,7 @@ script="$(curl --silent localhost:8081 \
   | sed -n 's/.*href="\.\([^"]*\.js\)".*/\1/p' | head -n 1)"
 equal "a script of the page" "$(curl --silent --output /dev/null \
   --write-out '%{http_code}' "localhost:8081${script:-/none}")" 200
-for page in station sites tokens sessions audit; do
+for page in station sites tokens sessions audit users roles; do
   equal "the page /${page}" "$(curl --silent --output /dev/null \
     --write-out '%{http_code}' "localhost:8081/${page}")" 200
 done
@@ -285,6 +297,43 @@ grep -q '"energyWh":150,' <<<"$(csms "${site}/sessions")" \
   || fail "the API does not list the sessions"
 grep -q '"name":"service-account-billing"},"operation":"deleteStation","target":"/stations/CP002"' \
   <<<"$(csms "${site}/audit")" || fail "the audit log misses a change"
+
+step "users and roles"
+equal "an operator does not see the users" \
+  "$(csms -o /dev/null "${site}/users")" 403
+as_admin "${realm}/users/${account}/role-mappings/realm" \
+  -d "[$(as_admin "${realm}/roles/admin")]"
+billing="$(billing_token)"
+equal "a role" "$(csms -o /dev/null -X PUT "${site}/roles/night-shift" \
+  -d '{"description": "Night", "permissions": ["charging.control"]}')" 200
+created="$(csms "${site}/users" -d '{"name": "eva", "enabled": true,
+  "email": "eva@example.org", "roles": ["night-shift"]}')"
+field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"${created}"; }
+eva="$(field id)"
+eva_signs_in() { "${tools}/test-sign-in" -user eva "$@" 2>&1; }
+equal "the first sign-in of a user" "$(eva_signs_in \
+  -password "$(field password)" -new-password Eva-123456789)" \
+  "$(knows eva '"stations.read","charging.control"')"
+equal "another role" "$(csms -o /dev/null -X PUT "${site}/users/${eva}" \
+  -d '{"enabled": true, "email": "eva@example.org", "roles": ["viewer"]}')" 200
+equal "the sign-in with another role" \
+  "$(eva_signs_in -password Eva-123456789)" "$(knows eva \
+    '"stations.read","sites.read","tokens.read","sessions.read","audit.read"')"
+# A program that is an admin is no administrator of Keycloak.
+boss="$(as_admin "${realm}/users?username=admin&exact=true" \
+  | sed 's/^\[{"id":"\([^"]*\)".*/\1/')"
+equal "a new password for an administrator of Keycloak" \
+  "$(csms -o /dev/null -X POST "${site}/users/${boss}/password")" 409
+grep -q '"name":"eva".*200$' <<<"$(csms "${site}/users?search=eva" \
+  | tr -d '\n')" || fail "the search does not find a user"
+equal "disable a user" "$(csms -o /dev/null -X PUT "${site}/users/${eva}" \
+  -d '{"enabled": false, "roles": ["viewer"]}')" 200
+equal "the sign-in of a disabled user" \
+  "$(eva_signs_in -password Eva-123456789)" null
+equal "remove a role" "$(csms -X DELETE "${site}/roles/night-shift")" 204
+equal "remove a user" "$(csms -X DELETE "${site}/users/${eva}")" 204
+equal "a user that is gone" \
+  "$(csms -o /dev/null "${site}/users/${eva}")" 404
 
 step "station certificates"
 certificates=/etc/evcore/certificates

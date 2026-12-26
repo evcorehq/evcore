@@ -7,11 +7,12 @@ package gen
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
 const getLogin = `-- name: GetLogin :one
-SELECT key, subject, name, role, refresh_token, id_token, checked_until FROM csms.login
+SELECT key, subject, name, refresh_token, id_token, checked_until, roles FROM csms.login
 WHERE key = $1
 `
 
@@ -22,16 +23,16 @@ func (q *Queries) GetLogin(ctx context.Context, key []byte) (CsmsLogin, error) {
 		&i.Key,
 		&i.Subject,
 		&i.Name,
-		&i.Role,
 		&i.RefreshToken,
 		&i.IDToken,
 		&i.CheckedUntil,
+		&i.Roles,
 	)
 	return i, err
 }
 
 const lockLogin = `-- name: LockLogin :one
-SELECT key, subject, name, role, refresh_token, id_token, checked_until FROM csms.login
+SELECT key, subject, name, refresh_token, id_token, checked_until, roles FROM csms.login
 WHERE key = $1
 FOR UPDATE
 `
@@ -43,18 +44,29 @@ func (q *Queries) LockLogin(ctx context.Context, key []byte) (CsmsLogin, error) 
 		&i.Key,
 		&i.Subject,
 		&i.Name,
-		&i.Role,
 		&i.RefreshToken,
 		&i.IDToken,
 		&i.CheckedUntil,
+		&i.Roles,
 	)
 	return i, err
+}
+
+const recheckLogins = `-- name: RecheckLogins :exec
+UPDATE csms.login
+SET checked_until = now()
+WHERE subject = $1 AND checked_until > now()
+`
+
+func (q *Queries) RecheckLogins(ctx context.Context, subject string) error {
+	_, err := q.db.ExecContext(ctx, recheckLogins, subject)
+	return err
 }
 
 const removeLogin = `-- name: RemoveLogin :one
 DELETE FROM csms.login
 WHERE key = $1
-RETURNING key, subject, name, role, refresh_token, id_token, checked_until
+RETURNING key, subject, name, refresh_token, id_token, checked_until, roles
 `
 
 func (q *Queries) RemoveLogin(ctx context.Context, key []byte) (CsmsLogin, error) {
@@ -64,10 +76,10 @@ func (q *Queries) RemoveLogin(ctx context.Context, key []byte) (CsmsLogin, error
 		&i.Key,
 		&i.Subject,
 		&i.Name,
-		&i.Role,
 		&i.RefreshToken,
 		&i.IDToken,
 		&i.CheckedUntil,
+		&i.Roles,
 	)
 	return i, err
 }
@@ -84,7 +96,7 @@ func (q *Queries) RemoveUnusedLogins(ctx context.Context) error {
 
 const setLogin = `-- name: SetLogin :exec
 INSERT INTO csms.login (
-    key, subject, name, role, refresh_token, id_token, checked_until
+    key, subject, name, roles, refresh_token, id_token, checked_until
 )
 VALUES (
     $1, $2, $3, $4,
@@ -94,7 +106,7 @@ ON CONFLICT (key) DO UPDATE
 SET
     subject = excluded.subject,
     name = excluded.name,
-    role = excluded.role,
+    roles = excluded.roles,
     refresh_token = excluded.refresh_token,
     id_token = excluded.id_token,
     checked_until = excluded.checked_until
@@ -104,7 +116,7 @@ type SetLoginParams struct {
 	Key          []byte
 	Subject      string
 	Name         string
-	Role         string
+	Roles        json.RawMessage
 	RefreshToken string
 	IDToken      string
 	CheckedUntil time.Time
@@ -115,7 +127,7 @@ func (q *Queries) SetLogin(ctx context.Context, arg SetLoginParams) error {
 		arg.Key,
 		arg.Subject,
 		arg.Name,
-		arg.Role,
+		arg.Roles,
 		arg.RefreshToken,
 		arg.IDToken,
 		arg.CheckedUntil,

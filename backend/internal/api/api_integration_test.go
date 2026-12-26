@@ -16,8 +16,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evcorehq/evcore/backend/internal/access"
 	"github.com/evcorehq/evcore/backend/internal/api"
 	"github.com/evcorehq/evcore/backend/internal/certificate"
+	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/session"
 	"github.com/evcorehq/evcore/backend/internal/signin"
@@ -28,6 +30,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
+	"google.golang.org/grpc"
 )
 
 const (
@@ -38,6 +41,7 @@ const (
 		"postalCode": "", "city": "Madrid", "country": "ESP",
 		"latitude": 40.4, "longitude": -3.7, "timeZone": "Europe/Madrid"}`
 	noBody = ""
+	noRole = ""
 	none   = 0
 )
 
@@ -69,18 +73,28 @@ const (
 	away     = http.StatusServiceUnavailable
 )
 
-// caller signs every request in as one user.
+// The subject of the caller in most tests.
+const callerID = "7f3a"
+
+// caller signs every request in as one user. Without a role, nobody is signed
+// in.
 type caller struct {
-	role user.Role
+	subject string
+	role    string
 }
 
-func (c caller) User(*http.Request) (user.User, error) {
-	if c.role == user.RoleNone {
+func (c *caller) User(*http.Request) (user.User, error) {
+	if c.role == noRole {
 		return user.User{}, signin.ErrSignedOut
 	}
 
-	return user.User{Subject: "7f3a", Name: "ana", Role: c.role}, nil
+	return user.User{
+		Subject: c.subject, Name: "ana", Roles: []string{c.role},
+		Permissions: nil,
+	}, nil
 }
+
+func (*caller) Register(*http.ServeMux) {}
 
 // client calls the API, and checks each answer against the contract.
 type client struct {
@@ -88,6 +102,7 @@ type client struct {
 	contract routers.Router
 	conn     *sql.DB
 	users    *caller
+	keycloak *testutil.Keycloak
 	handler  http.Handler
 }
 
@@ -109,15 +124,28 @@ func newClient(t *testing.T) *client {
 		t.Fatal(err)
 	}
 
-	conn, users := testdb.Pool(t), &caller{role: user.RoleOperator}
-
-	return &client{
-		t: t, contract: contract, conn: conn, users: users,
-		handler: api.NewHandler(
-			users, conn, testutil.DialEngine(t),
-			slog.New(slog.NewTextHandler(t.Output(), nil)),
-		),
+	tested := &client{
+		t: t, contract: contract, conn: testdb.Pool(t),
+		users:    &caller{subject: callerID, role: user.RoleOperator},
+		keycloak: testutil.NewKeycloak(t), handler: nil,
 	}
+	tested.handler = tested.newHandler(
+		keycloak.New(tested.keycloak.Address, "csms", "secret"),
+		testutil.DialEngine(t),
+	)
+
+	return tested
+}
+
+func (c *client) newHandler(
+	directory *keycloak.Directory, engine grpc.ClientConnInterface,
+) http.Handler {
+	c.t.Helper()
+
+	return api.NewHandler(
+		access.New(c.users, postgres.NewRoles(c.conn)), directory, c.conn,
+		engine, slog.New(slog.NewTextHandler(c.t.Output(), nil)),
+	)
 }
 
 // send makes the call that line names, such as sites.
@@ -596,35 +624,52 @@ func TestAPI_ChangesNothingWithoutTheAuditLog(t *testing.T) {
 	})
 }
 
-func TestAPI_ChecksTheRole(t *testing.T) {
+func TestAPI_ChecksThePermission(t *testing.T) {
 	t.Parallel()
 
-	const guest = "guest" // a role that a provider made up
+	const (
+		guest  = "guest" // a role that a provider made up
+		helper = "helper"
+		start  = "POST /stations/CP001/commands/RemoteStartTransaction"
+	)
 
 	reads := []string{stations, "GET /audit"}
 	changes := []string{
 		addSite, "PUT /tokens/CARD-1", "DELETE /stations/CP001", resetOne,
 	}
+	people := []string{"GET /users", "GET /roles", "POST /users"}
 	tested := newClient(t)
 
+	tested.users.role = user.RoleAdmin
+	tested.run([]step{{
+		"PUT /roles/" + helper,
+		`{"description": "", "permissions": ["charging.control"]}`,
+		`{"name": "helper", "description": "", "builtIn": false,
+			"permissions": ["stations.read", "charging.control"]}`, okay,
+	}})
+
 	for _, test := range []struct {
-		role   user.Role
+		role   string
 		lines  []string
 		status int
 	}{
-		{user.RoleNone, reads, http.StatusUnauthorized},
-		{user.RoleNone, changes, http.StatusUnauthorized},
+		{noRole, reads, http.StatusUnauthorized},
+		{noRole, changes, http.StatusUnauthorized},
 		{guest, reads, http.StatusForbidden},
 		{user.RoleViewer, reads, okay},
 		{user.RoleViewer, changes, http.StatusForbidden},
+		{user.RoleOperator, people, http.StatusForbidden},
+		{helper, []string{stations}, okay},
+		{helper, []string{start}, wrong}, // the body is no such command
+		{helper, changes, http.StatusForbidden},
 	} {
 		tested.users.role = test.role
 
 		for _, line := range test.lines {
 			answer := tested.send(line, siteBody)
 			if answer.Code != test.status {
-				t.Errorf("%q: %s: %d, want %d",
-					test.role, line, answer.Code, test.status)
+				t.Errorf("%q: %s: %d %s, want %d", test.role, line,
+					answer.Code, answer.Body, test.status)
 			}
 		}
 	}
@@ -676,10 +721,7 @@ func TestAPI_SaysThatTheEngineIsAway(t *testing.T) {
 
 	tested := newClient(t)
 	// Nothing listens there.
-	tested.handler = api.NewHandler(
-		tested.users, tested.conn, testutil.Dial(t, "127.0.0.1:1"),
-		slog.New(slog.NewTextHandler(t.Output(), nil)),
-	)
+	tested.handler = tested.newHandler(nil, testutil.Dial(t, "127.0.0.1:1"))
 
 	tested.run([]step{
 		{stations, noBody, "the engine is away", away},
@@ -691,7 +733,7 @@ func TestAPI_WithoutASignIn(t *testing.T) {
 	t.Parallel()
 
 	tested := newClient(t)
-	tested.users.role = user.RoleNone
+	tested.users.role = noRole
 
 	for path, want := range map[string]string{
 		"/openapi.yaml": "openapi: 3.0.3",

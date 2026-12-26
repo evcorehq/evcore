@@ -36,16 +36,13 @@ func NewHandler(
 	own.Handle("/api/v1/", api)
 	signIn.Register(own)
 
-	usersPage := ""
 	mux := http.NewServeMux()
 
 	if keycloak != "" {
-		usersPage = keycloakUsersPage
-
 		registerKeycloak(mux, keycloak)
 	}
 
-	own.Handle("GET /api/me", newMe(signIn, usersPage))
+	own.Handle("GET /api/me", newMe(signIn, keycloak))
 	// A page of another site cannot make a change with the login of the user.
 	mux.Handle(root, http.NewCrossOriginProtection().Handler(own))
 

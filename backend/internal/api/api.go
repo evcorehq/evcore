@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/evcore/backend/internal/audit"
+	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/station"
 	"github.com/evcorehq/evcore/backend/internal/user"
@@ -31,31 +32,9 @@ var contract []byte
 
 // Users says who sends a request.
 type Users interface {
-	// User returns the user, or [signin.ErrSignedOut].
+	// User returns the user with their permissions, or
+	// [signin.ErrSignedOut].
 	User(request *http.Request) (user.User, error)
-}
-
-// operation is one call of the API.
-type operation struct {
-	handler http.Handler
-	// name is the operationId in the contract. The audit log has it too.
-	name string
-	// route is the method and the path after [Prefix].
-	route string
-}
-
-// changes reports whether the operation changes something.
-func (o operation) changes() bool {
-	return !strings.HasPrefix(o.route, http.MethodGet)
-}
-
-// role returns what a user needs to call the operation.
-func (o operation) role() user.Role {
-	if o.changes() {
-		return user.RoleOperator
-	}
-
-	return user.RoleViewer
 }
 
 type handler struct {
@@ -66,15 +45,20 @@ type handler struct {
 	sessions     *postgres.Sessions
 	audit        *postgres.Audit
 	certificates *postgres.Certificates
-	commands     http.Handler
-	logger       *slog.Logger
+	roles        *postgres.Roles
+	logins       *postgres.Logins
+	// directory is nil when another provider signs the users in.
+	directory *keycloak.Directory
+	commands  http.Handler
+	logger    *slog.Logger
 }
 
 // NewHandler answers the paths under [Prefix]. It keeps its data in conn, and
-// reaches the OCPP engine through engine.
+// reaches the OCPP engine through engine. directory is nil when another
+// provider signs the users in: then the calls for the users only say so.
 func NewHandler(
-	users Users, conn *sql.DB, engine grpc.ClientConnInterface,
-	logger *slog.Logger,
+	users Users, directory *keycloak.Directory, conn *sql.DB,
+	engine grpc.ClientConnInterface, logger *slog.Logger,
 ) http.Handler {
 	calls := &handler{
 		users:        users,
@@ -84,6 +68,9 @@ func NewHandler(
 		sessions:     postgres.NewSessions(conn),
 		audit:        postgres.NewAudit(conn),
 		certificates: postgres.NewCertificates(conn),
+		roles:        postgres.NewRoles(conn),
+		logins:       postgres.NewLogins(conn),
+		directory:    directory,
 		commands:     http.StripPrefix(Prefix, commandapi.NewHandler(engine)),
 		logger:       logger,
 	}
@@ -102,38 +89,6 @@ func NewHandler(
 	return mux
 }
 
-// operations returns every call of the API.
-func (h *handler) operations() []operation {
-	return []operation{
-		{h.answer(h.listStations), "listStations", "GET /stations"},
-		{h.answer(h.createStation), "createStation", "POST /stations"},
-		{h.answer(h.getStation), "getStation", "GET /stations/{id}"},
-		{h.answer(h.deleteStation), "deleteStation", "DELETE /stations/{id}"},
-		{
-			h.answer(h.setStationSite),
-			"setStationSite",
-			"PUT /stations/{id}/site",
-		},
-		{
-			h.answer(h.secureStation),
-			"secureStation",
-			"PUT /stations/{id}/security",
-		},
-		{h.commands, "sendCommand", "POST /stations/{id}/commands/{action}"},
-		{h.answer(h.listSites), "listSites", "GET /sites"},
-		{h.answer(h.createSite), "createSite", "POST /sites"},
-		{h.answer(h.getSite), "getSite", "GET /sites/{id}"},
-		{h.answer(h.replaceSite), "replaceSite", "PUT /sites/{id}"},
-		{h.answer(h.deleteSite), "deleteSite", "DELETE /sites/{id}"},
-		{h.answer(h.listTokens), "listTokens", "GET /tokens"},
-		{h.answer(h.getToken), "getToken", "GET /tokens/{id}"},
-		{h.answer(h.setToken), "setToken", "PUT /tokens/{id}"},
-		{h.answer(h.deleteToken), "deleteToken", "DELETE /tokens/{id}"},
-		{h.answer(h.listSessions), "listSessions", "GET /sessions"},
-		{h.answer(h.listAudit), "listAudit", "GET /audit"},
-	}
-}
-
 // allow runs the operation for a user that may do it.
 func (h *handler) allow(called operation) http.Handler {
 	return http.HandlerFunc(func(
@@ -148,12 +103,15 @@ func (h *handler) allow(called operation) http.Handler {
 			return
 		}
 
-		if !found.Role.May(called.role()) {
+		needed := called.needs(request)
+		if !found.Permissions.Include(needed) {
 			writeError(writer, http.StatusForbidden,
-				"this needs the role "+string(called.role()))
+				"this needs the permission "+string(needed))
 
 			return
 		}
+
+		request = withCaller(request, found)
 
 		if !called.changes() {
 			called.handler.ServeHTTP(writer, request)

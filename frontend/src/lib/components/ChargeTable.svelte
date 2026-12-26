@@ -52,7 +52,7 @@
         <td data-label="End">
             {#if charge.endedAt !== null}
                 {moment(charge.endedAt)}
-            {:else if session.mayChange}
+            {:else if session.may('charging.control')}
                 <button
                     class="button quiet"
                     type="button"

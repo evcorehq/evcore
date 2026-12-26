@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { FakeCsms } from './fake.ts';
+import { FakeCsms, roles } from './fake.ts';
 
 test('a visitor can sign in', async ({ page }) => {
     const csms = new FakeCsms(page);
@@ -15,15 +15,21 @@ test('a visitor can sign in', async ({ page }) => {
     expect(csms.errors).toEqual([]);
 });
 
-test('an admin sees the page of the users, and signs out', async ({ page }) => {
+test('an administrator opens Keycloak, and signs out', async ({ page }) => {
     const csms = new FakeCsms(page);
-    const usersPage = '/auth/admin/evcore/console/#/evcore/users';
-    await csms.open('/', { name: 'ana', role: 'admin', usersPage });
+    const console = '/auth/admin/evcore/console/';
+    await csms.open('/', {
+        name: 'ana',
+        permissions: roles.admin,
+        managesUsers: true,
+        console,
+    });
 
-    await expect(page.getByText('ana (admin)')).toBeVisible();
-    await expect(
-        page.getByRole('link', { name: 'Manage the users' }),
-    ).toHaveAttribute('href', usersPage);
+    await expect(page.getByText('ana', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Keycloak' })).toHaveAttribute(
+        'href',
+        console,
+    );
     expect(csms.errors).toEqual([]);
 
     await page.route('/auth/csms/sign-out', (route) => {
@@ -36,13 +42,23 @@ test('an admin sees the page of the users, and signs out', async ({ page }) => {
 
 test('a user without a role knows what to do', async ({ page }) => {
     const csms = new FakeCsms(page);
-    await csms.open('/', { name: 'ben', role: '', usersPage: '' });
+    await csms.openAs('nobody', '/');
 
     await expect(page.getByText('Ask an admin for one')).toBeVisible();
     await expect(page.getByRole('navigation')).toBeHidden();
-    await expect(
-        page.getByRole('link', { name: 'Manage the users' }),
-    ).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Keycloak' })).toBeHidden();
+    expect(csms.calls).toEqual([]);
+});
+
+test('a user finds only the pages that they may see', async ({ page }) => {
+    const csms = new FakeCsms(page);
+    await csms.openAs('manager', '/');
+
+    await expect(page.getByText('You may not see this page')).toBeVisible();
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveText([
+        'Users',
+        'Roles',
+    ]);
     expect(csms.calls).toEqual([]);
 });
 

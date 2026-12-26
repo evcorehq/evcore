@@ -1,0 +1,191 @@
+package api
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/evcorehq/evcore/backend/internal/user"
+)
+
+// operation is one call of the API.
+type operation struct {
+	handler http.Handler
+	// name is the operationId in the contract. The audit log has it too.
+	name string
+	// route is the method and the path after [Prefix].
+	route string
+	// permission is what a user needs to make the call. The contract has it as
+	// x-permission.
+	permission user.Permission
+}
+
+// changes reports whether the operation changes something.
+func (o operation) changes() bool {
+	return !strings.HasPrefix(o.route, http.MethodGet)
+}
+
+// needs returns what a user needs for this request. Some OCPP commands need
+// less than the others.
+func (o operation) needs(request *http.Request) user.Permission {
+	if o.permission == user.CommandStations && slices.Contains(
+		chargingCommands(), request.PathValue(actionParameter),
+	) {
+		return user.ControlCharging
+	}
+
+	return o.permission
+}
+
+const actionParameter = "action"
+
+// chargingCommands returns the OCPP commands that a user with the permission
+// [user.ControlCharging] may send.
+func chargingCommands() []string {
+	return []string{
+		"RemoteStartTransaction", "RemoteStopTransaction",
+		"RequestStartTransaction", "RequestStopTransaction",
+		"UnlockConnector",
+	}
+}
+
+// callerKey finds the caller in a context.
+type callerKey struct{}
+
+func withCaller(request *http.Request, caller user.User) *http.Request {
+	return request.WithContext(
+		context.WithValue(request.Context(), callerKey{}, caller),
+	)
+}
+
+// callerOf returns who made the call. It is nobody, without a permission, for
+// a context without a caller.
+func callerOf(ctx context.Context) user.User {
+	caller, found := ctx.Value(callerKey{}).(user.User)
+	if !found {
+		return user.User{
+			Subject: "", Name: "", Roles: nil, Permissions: nil,
+		}
+	}
+
+	return caller
+}
+
+// operations returns every call of the API.
+func (h *handler) operations() []operation {
+	return slices.Concat(
+		h.stationCalls(), h.siteAndTokenCalls(), h.recordCalls(),
+		h.userCalls(),
+	)
+}
+
+func (h *handler) stationCalls() []operation {
+	return []operation{
+		{
+			h.answer(h.listStations), "listStations", "GET /stations",
+			user.ReadStations,
+		},
+		{
+			h.answer(h.createStation), "createStation", "POST /stations",
+			user.WriteStations,
+		},
+		{
+			h.answer(h.getStation), "getStation", "GET /stations/{id}",
+			user.ReadStations,
+		},
+		{
+			h.answer(h.deleteStation), "deleteStation",
+			"DELETE /stations/{id}", user.WriteStations,
+		},
+		{
+			h.answer(h.setStationSite), "setStationSite",
+			"PUT /stations/{id}/site", user.WriteStations,
+		},
+		{
+			h.answer(h.secureStation), "secureStation",
+			"PUT /stations/{id}/security", user.SecureStations,
+		},
+		{
+			h.commands, "sendCommand",
+			"POST /stations/{id}/commands/{action}", user.CommandStations,
+		},
+	}
+}
+
+func (h *handler) siteAndTokenCalls() []operation {
+	return []operation{
+		{h.answer(h.listSites), "listSites", "GET /sites", user.ReadSites},
+		{h.answer(h.createSite), "createSite", "POST /sites", user.WriteSites},
+		{h.answer(h.getSite), "getSite", "GET /sites/{id}", user.ReadSites},
+		{
+			h.answer(h.replaceSite), "replaceSite", "PUT /sites/{id}",
+			user.WriteSites,
+		},
+		{
+			h.answer(h.deleteSite), "deleteSite", "DELETE /sites/{id}",
+			user.WriteSites,
+		},
+		{h.answer(h.listTokens), "listTokens", "GET /tokens", user.ReadTokens},
+		{
+			h.answer(h.getToken), "getToken", "GET /tokens/{id}",
+			user.ReadTokens,
+		},
+		{
+			h.answer(h.setToken), "setToken", "PUT /tokens/{id}",
+			user.WriteTokens,
+		},
+		{
+			h.answer(h.deleteToken), "deleteToken", "DELETE /tokens/{id}",
+			user.WriteTokens,
+		},
+	}
+}
+
+func (h *handler) recordCalls() []operation {
+	return []operation{
+		{
+			h.answer(h.listSessions), "listSessions", "GET /sessions",
+			user.ReadSessions,
+		},
+		{h.answer(h.listAudit), "listAudit", "GET /audit", user.ReadAudit},
+	}
+}
+
+func (h *handler) userCalls() []operation {
+	return []operation{
+		{
+			h.withUsers(h.listUsers), "listUsers", "GET /users",
+			user.ReadUsers,
+		},
+		{
+			h.withUsers(h.createUser), "createUser", "POST /users",
+			user.WriteUsers,
+		},
+		{
+			h.withUsers(h.getUser), "getUser", "GET /users/{id}",
+			user.ReadUsers,
+		},
+		{
+			h.withUsers(h.replaceUser), "replaceUser", "PUT /users/{id}",
+			user.WriteUsers,
+		},
+		{
+			h.withUsers(h.deleteUser), "deleteUser", "DELETE /users/{id}",
+			user.WriteUsers,
+		},
+		{
+			h.withUsers(h.resetPassword), "resetPassword",
+			"POST /users/{id}/password", user.WriteUsers,
+		},
+		{h.answer(h.listRoles), "listRoles", "GET /roles", user.ReadUsers},
+		{
+			h.answer(h.setRole), "setRole", "PUT /roles/{name}",
+			user.WriteRoles,
+		},
+		{
+			h.answer(h.deleteRole), "deleteRole", "DELETE /roles/{name}",
+			user.WriteRoles,
+		},
+	}
+}

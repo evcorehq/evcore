@@ -14,7 +14,9 @@ import (
 	"os"
 	"time"
 
+	"github.com/evcorehq/evcore/backend/internal/access"
 	"github.com/evcorehq/evcore/backend/internal/api"
+	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/signin"
 	"github.com/evcorehq/evcore/backend/internal/web"
@@ -54,17 +56,27 @@ func newSite(
 		return nil, err
 	}
 
-	keycloak := ""
+	address := ""
+
+	var directory *keycloak.Directory
+
 	if getenv(envIssuer) == "" {
-		keycloak = keycloakAddress
+		address = keycloakAddress
+		directory = keycloak.New(
+			"http://"+keycloakAddress+"/auth", config.ClientID,
+			config.ClientSecret,
+		)
 	}
 
 	server := new(http.Server)
 	server.ReadHeaderTimeout = headerTimeout
-	users := signin.New(config, postgres.NewLogins(conn), time.Now, logger)
+	users := access.New(
+		signin.New(config, postgres.NewLogins(conn), time.Now, logger),
+		postgres.NewRoles(conn),
+	)
 	server.Handler = web.NewHandler(
 		os.DirFS(cmp.Or(getenv(envWebDir), defaultWebDir)), users,
-		api.NewHandler(users, conn, engine, logger), keycloak,
+		api.NewHandler(users, directory, conn, engine, logger), address,
 	)
 
 	certFile, keyFile := getenv(envWebCertFile), getenv(envWebKeyFile)

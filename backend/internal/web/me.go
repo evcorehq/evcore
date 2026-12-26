@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/evcorehq/evcore/backend/internal/signin"
 	"github.com/evcorehq/evcore/backend/internal/user"
@@ -17,15 +18,17 @@ type Users interface {
 
 // me is the user in the JSON API.
 type me struct {
-	Name string    `json:"name"`
-	Role user.Role `json:"role"`
-	// UsersPage is where an admin manages the users. It is empty for the
-	// other roles, and when this program does not know the page.
-	UsersPage string `json:"usersPage"`
+	Name        string           `json:"name"`
+	Permissions user.Permissions `json:"permissions"`
+	// ManagesUsers is false when another provider signs the users in.
+	ManagesUsers bool `json:"managesUsers"`
+	// Console is the page of Keycloak for its administrators. It is empty for
+	// the other users.
+	Console string `json:"console"`
 }
 
 // newMe tells the page who is signed in: null when nobody is.
-func newMe(users Users, usersPage string) http.Handler {
+func newMe(users Users, keycloak string) http.Handler {
 	return http.HandlerFunc(func(
 		writer http.ResponseWriter, request *http.Request,
 	) {
@@ -39,9 +42,13 @@ func newMe(users Users, usersPage string) http.Handler {
 		case err != nil:
 			writer.WriteHeader(http.StatusServiceUnavailable)
 		default:
-			answer := me{Name: found.Name, Role: found.Role, UsersPage: ""}
-			if found.Role == user.RoleAdmin {
-				answer.UsersPage = usersPage
+			answer := me{
+				Name: found.Name, Permissions: found.Permissions,
+				ManagesUsers: keycloak != "", Console: "",
+			}
+			if answer.ManagesUsers &&
+				slices.Contains(found.Roles, user.RoleKeycloakAdmin) {
+				answer.Console = keycloakConsole
 			}
 
 			writeJSON(writer, &answer)

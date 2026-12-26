@@ -112,7 +112,7 @@
 
 <div class="heading">
     <h1>Tokens</h1>
-    {#if session.mayChange}
+    {#if session.may('tokens.write')}
         <button class="button" type="button" onclick={() => edit(null)}>
             Add a token
         </button>
@@ -129,7 +129,7 @@
         'Group',
         'Status',
         'Expires',
-        ...(session.mayChange ? ['Changes'] : []),
+        ...(session.may('tokens.write') ? ['Changes'] : []),
     ]}
     listing={tokens}
     key={(token) => token.id}
@@ -149,7 +149,7 @@
         <td data-label="Expires">
             {token.expiresAt === null ? 'Never' : moment(token.expiresAt)}
         </td>
-        {#if session.mayChange}
+        {#if session.may('tokens.write')}
             <td>
                 <div class="actions">
                     <button
