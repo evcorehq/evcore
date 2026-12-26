@@ -40,8 +40,15 @@ func (q *Queries) GetToken(ctx context.Context, id string) (GetTokenRow, error) 
 const listTokens = `-- name: ListTokens :many
 SELECT id, group_id, holder, blocked, expires_at
 FROM csms.token
+WHERE id_key > lower($1::text)
 ORDER BY id_key
+LIMIT $2
 `
+
+type ListTokensParams struct {
+	After   string
+	Maximum int32
+}
 
 type ListTokensRow struct {
 	ID        string
@@ -51,8 +58,8 @@ type ListTokensRow struct {
 	ExpiresAt sql.NullTime
 }
 
-func (q *Queries) ListTokens(ctx context.Context) ([]ListTokensRow, error) {
-	rows, err := q.db.QueryContext(ctx, listTokens)
+func (q *Queries) ListTokens(ctx context.Context, arg ListTokensParams) ([]ListTokensRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTokens, arg.After, arg.Maximum)
 	if err != nil {
 		return nil, err
 	}

@@ -18,6 +18,7 @@ import (
 	events16 "github.com/evcorehq/ocppapi/ocpp16/events"
 	events201 "github.com/evcorehq/ocppapi/ocpp201/events"
 	"github.com/evcorehq/reference-csms/engineapi"
+	"google.golang.org/grpc"
 )
 
 const (
@@ -29,14 +30,9 @@ const (
 	decimal = 10
 )
 
-// followSessions keeps the sessions up to date until ctx ends. The function
-// that it returns waits for the end.
-func followSessions(
-	ctx context.Context,
-	conn *sql.DB,
-	getenv func(string) string,
-	logger *slog.Logger,
-) (func(), error) {
+// dialEngine returns a connection to the engine API. It connects at the first
+// call.
+func dialEngine(getenv func(string) string) (*grpc.ClientConn, error) {
 	if getenv(envAPIToken) == "" {
 		return nil, settingError(envAPIToken, errRequired)
 	}
@@ -53,6 +49,15 @@ func followSessions(
 		return nil, fmt.Errorf("connect to the engine: %w", err)
 	}
 
+	return engine, nil
+}
+
+// followSessions keeps the sessions up to date until ctx ends. The function
+// that it returns waits for the end.
+func followSessions(
+	ctx context.Context, conn *sql.DB, engine grpc.ClientConnInterface,
+	logger *slog.Logger,
+) func() {
 	store := postgres.NewSessions(conn)
 
 	var group sync.WaitGroup
@@ -66,16 +71,16 @@ func followSessions(
 		})
 	}
 
-	return func() {
-		group.Wait()
-
-		_ = engine.Close()
-	}, nil
+	return group.Wait
 }
 
 // listSessions writes the newest sessions as a table.
 func listSessions(ctx context.Context, conn *sql.DB, out io.Writer) error {
-	sessions, err := postgres.NewSessions(conn).List(ctx, maxSessions)
+	var newest session.Filter
+
+	newest.Maximum = maxSessions
+
+	sessions, err := postgres.NewSessions(conn).List(ctx, newest)
 	if err != nil {
 		return err //nolint:wrapcheck // it says enough
 	}

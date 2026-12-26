@@ -1,5 +1,5 @@
-// Package testutil has a token table in memory, for the tests of the
-// Deciders.
+// Package testutil has a token table in memory and an OCPP engine, for the
+// tests.
 package testutil
 
 import (

@@ -221,21 +221,25 @@ The Go module and its Makefile are in `backend/`.
 - Levels: unit, functional, integration, and one end-to-end run:
   `packaging/test/test-package.sh` installs the package on a clean host and
   charges with Octane stories, in OCPP 1.6 and 2.0.1. It also signs in through
-  Keycloak.
-- Unit tests: `token`, `user`, the readings of `session`, and the command line of
-  `cmd/csms`.
+  Keycloak, and calls the API as another program.
+- Unit tests: `token`, `user`, `site`, the names in the API contract, the
+  readings of `session`, and the command line of `cmd/csms`.
 - Functional tests: the Deciders of both versions, on the token table of
   `internal/testutil`; `internal/signin`, on an OpenID Connect provider in the
-  test; `internal/session`, with an Events API of each version in the test; and
+  test; `internal/station`, on the engine of `internal/testutil`;
+  `internal/session`, with an Events API of each version in the test; and
   what `internal/web` serves and forwards.
 - Integration tests, on PostgreSQL 19 from `testdb`:
   - `internal/postgres`: the token and the login tables, the renewal of one
     login by many requests at once, the updates of a session in any order,
     and a second `Migrate`.
+  - `internal/api`: every call, on the engine of `internal/testutil`. Each
+    answer is compared with `openapi.yaml`.
   - `cmd/csms`: the program serves the web site, and answers from the
     tokens that its commands change. It restarts in the middle of a charge.
-- `testmain_test.go` in `cmd/csms` and `internal/postgres` builds the template
-  with `postgres.Migrate`, the function the program runs on start.
+- `testmain_test.go` in `cmd/csms`, `internal/api` and `internal/postgres`
+  builds the template with `postgres.Migrate`, the function the program runs on
+  start.
 - Fuzz targets: `internal/session`, the reading that a station sends as text.
 - Benchmarks: none. No named hot path lives here yet.
 - The web site: `npm test` in `frontend/` loads the built page in Chromium with

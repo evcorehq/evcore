@@ -57,7 +57,9 @@ func get(t *testing.T, method, path string) *httptest.ResponseRecorder {
 	}
 
 	recorder := httptest.NewRecorder()
-	web.NewHandler(files, newVisitor(user.RoleNone, nil), "").ServeHTTP(
+	web.NewHandler(
+		files, newVisitor(user.RoleNone, nil), http.NotFoundHandler(), "",
+	).ServeHTTP(
 		recorder, httptest.NewRequestWithContext(
 			t.Context(), method, path, http.NoBody,
 		),
@@ -158,7 +160,10 @@ func TestNewHandler_SaysWhoIsSignedIn(t *testing.T) {
 		},
 	} {
 		recorder := httptest.NewRecorder()
-		web.NewHandler(fstest.MapFS{}, test.visitor, test.keycloak).ServeHTTP(
+		web.NewHandler(
+			fstest.MapFS{}, test.visitor, http.NotFoundHandler(),
+			test.keycloak,
+		).ServeHTTP(
 			recorder, httptest.NewRequestWithContext(
 				t.Context(), http.MethodGet, "/api/me", http.NoBody,
 			),
@@ -184,6 +189,7 @@ func TestNewHandler_ForwardsToKeycloak(t *testing.T) {
 
 	handler := web.NewHandler(
 		fstest.MapFS{}, newVisitor(user.RoleNone, nil),
+		http.NotFoundHandler(),
 		strings.TrimPrefix(keycloak.URL, "http://"),
 	)
 
@@ -226,8 +232,10 @@ func TestNewHandler_RefusesAnotherSite(t *testing.T) {
 	request.Header.Set("Sec-Fetch-Site", "cross-site")
 
 	recorder := httptest.NewRecorder()
-	web.NewHandler(fstest.MapFS{}, newVisitor(user.RoleNone, nil), "").
-		ServeHTTP(recorder, request)
+	web.NewHandler(
+		fstest.MapFS{}, newVisitor(user.RoleNone, nil),
+		http.NotFoundHandler(), "",
+	).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusForbidden {
 		t.Errorf("status = %d", recorder.Code)

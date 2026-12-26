@@ -28,3 +28,23 @@ func TestHighestRole(t *testing.T) {
 		}
 	}
 }
+
+func TestRole_May(t *testing.T) {
+	t.Parallel()
+
+	roles := []user.Role{
+		user.RoleNone, user.RoleViewer, user.RoleOperator, user.RoleAdmin,
+	}
+
+	for has, role := range roles {
+		for needs, needed := range roles {
+			if got := role.May(needed); got != (has >= needs) {
+				t.Errorf("%q may do what %q may: %v", role, needed, got)
+			}
+		}
+	}
+
+	if user.Role("guest").May(user.RoleViewer) {
+		t.Error("an unknown role may do something")
+	}
+}

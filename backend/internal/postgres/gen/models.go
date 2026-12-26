@@ -9,6 +9,16 @@ import (
 	"time"
 )
 
+type CsmsAudit struct {
+	ID          int64
+	CreatedAt   time.Time
+	UserSubject string
+	UserName    string
+	Operation   string
+	Target      string
+	Status      sql.NullInt32
+}
+
 type CsmsLastEvent struct {
 	Protocol string
 	EventID  string
@@ -39,6 +49,24 @@ type CsmsSession struct {
 	LastReading    sql.NullInt64
 	LastReadingAt  sql.NullTime
 	CreatedAt      time.Time
+	ID             int64
+}
+
+type CsmsSite struct {
+	ID         int64
+	Name       string
+	Address    string
+	PostalCode string
+	City       string
+	Country    string
+	Latitude   float64
+	Longitude  float64
+	TimeZone   string
+}
+
+type CsmsStationSite struct {
+	StationKey string
+	SiteID     int64
 }
 
 type CsmsToken struct {

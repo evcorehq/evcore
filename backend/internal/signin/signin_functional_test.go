@@ -118,6 +118,7 @@ func newBrowser(t *testing.T, address string) *browser {
 			PublicURL: address, Issuer: client.provider.address,
 			DiscoveryURL: client.provider.address,
 			ClientID:     clientID, ClientSecret: clientSecret,
+			APIAudience: audience,
 		},
 		client.store,
 		func() time.Time { return client.now },

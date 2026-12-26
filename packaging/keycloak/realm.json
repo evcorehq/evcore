@@ -18,21 +18,57 @@
           "client": {
             "realm-management": [
               "realm-admin"
+            ],
+            "csms-api": [
+              "use"
             ]
           }
         }
       },
       {
         "name": "operator",
-        "description": "Runs the stations and the tokens"
+        "description": "Runs the stations and the tokens",
+        "composite": true,
+        "composites": {
+          "client": {
+            "csms-api": [
+              "use"
+            ]
+          }
+        }
       },
       {
         "name": "viewer",
-        "description": "Sees everything, and changes nothing"
+        "description": "Sees everything, and changes nothing",
+        "composite": true,
+        "composites": {
+          "client": {
+            "csms-api": [
+              "use"
+            ]
+          }
+        }
       }
-    ]
+    ],
+    "client": {
+      "csms-api": [
+        {
+          "name": "use",
+          "description": "Puts csms-api in the audience of an access token"
+        }
+      ]
+    }
   },
   "clients": [
+    {
+      "clientId": "csms-api",
+      "name": "EVCore API",
+      "description": "Not a program: the audience of the tokens for the API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": true
+    },
     {
       "clientId": "csms",
       "name": "EVCore",

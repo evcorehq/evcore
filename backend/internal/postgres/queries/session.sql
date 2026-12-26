@@ -69,5 +69,12 @@ SET
 -- name: ListSessions :many
 SELECT *
 FROM csms.session
-ORDER BY created_at DESC, station_id, transaction_id DESC
+WHERE
+    id < sqlc.arg(before)
+    AND (
+        sqlc.arg(station_id)::text = ''
+        OR lower(station_id) = lower(sqlc.arg(station_id)::text)
+    )
+    AND (NOT sqlc.arg(only_open)::boolean OR ended_at IS NULL)
+ORDER BY id DESC
 LIMIT sqlc.arg(maximum);

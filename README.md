@@ -22,8 +22,9 @@ engines and a Charging Station Management System (CSMS) on top of them.
 `evcore.target` starts and stops the five services together.
 
 The CSMS is new. Users can sign in to its web site, but it has no screens yet:
-you manage the tokens and list the charging sessions with a command. [docs/design.md](docs/design.md)
-lists the next steps, with OCPI and OCPP 2.1.
+you manage the stations and the tokens with commands or through the
+[API](#use-the-api). [docs/design.md](docs/design.md) lists the next steps, with
+OCPI and OCPP 2.1.
 
 ## Install
 
@@ -80,6 +81,35 @@ sudo evcore-csms token set CARD-1
 
 The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
 
+## Use the API
+
+The CSMS has a JSON API for stations, sites, tokens, charging sessions, OCPP
+commands and the audit log. Its OpenAPI contract is at
+`http://localhost:8081/api/v1/openapi.yaml`, and in
+[openapi.yaml](backend/internal/api/openapi.yaml).
+
+Each program that calls the API is a client in Keycloak, with a role of its
+own. To add one, open **Manage the users** as an admin, then:
+
+1. Under **Clients**, create a client, for example `billing`. Turn on **Client
+   authentication** and **Service account roles**, and turn off **Standard
+   flow**.
+2. Under **Service account roles**, assign the realm role `viewer` or
+   `operator`.
+3. Copy the secret under **Credentials**.
+
+The program asks for an access token, which is valid for five minutes, and
+sends it with each call:
+
+```sh
+token="$(curl -s -u "billing:<secret>" -d grant_type=client_credentials \
+    localhost:8081/auth/realms/evcore/protocol/openid-connect/token \
+    | sed 's/.*"access_token":"\([^"]*\)".*/\1/')"
+curl -H "Authorization: Bearer $token" localhost:8081/api/v1/stations
+curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
+    localhost:8081/api/v1/stations/CP001/commands/Reset
+```
+
 ## Operate
 
 | To | Do |
@@ -87,6 +117,7 @@ The station connects to `ws://<host>:9000/CP001` and charges with `CARD-1`.
 | Block a token | `sudo evcore-csms token set -blocked CARD-1` |
 | List the tokens | `sudo evcore-csms token list` |
 | List the last charging sessions | `sudo evcore-csms session list` |
+| See who changed what | `GET /api/v1/audit` of the [API](#use-the-api) |
 | See every command | `sudo evcore-csms help` |
 | Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
 | Give `admin` a new password | `sudo evcore-setup new-admin-password` |

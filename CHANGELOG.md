@@ -20,6 +20,9 @@ with the section names of Conventional Changelog. The project follows
   removes them.
 - Charging sessions from the stations of OCPP 1.6 and 2.0.1, with their energy.
   `sudo evcore-csms session list` prints the last ones.
+- A JSON API for stations, sites, tokens, charging sessions and OCPP commands,
+  with an OpenAPI contract. Other programs call it with an access token of
+  Keycloak. The audit log keeps who changed what.
 - A web site on `127.0.0.1:8081`, where users sign in. It has one page for now.
 - Keycloak 26 in the package, for the users and the roles `admin`, `operator`
   and `viewer`. The install creates the first admin. Another OpenID Connect

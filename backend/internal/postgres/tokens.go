@@ -70,9 +70,14 @@ func (t *Tokens) Remove(ctx context.Context, id token.ID) error {
 	return nil
 }
 
-// List returns every token, ordered by its ID in lower case.
-func (t *Tokens) List(ctx context.Context) ([]token.Token, error) {
-	rows, err := t.queries.ListTokens(ctx)
+// List returns at most maximum tokens after the one with the given ID, which
+// may be empty. It orders them by the ID in lower case.
+func (t *Tokens) List(
+	ctx context.Context, after token.ID, maximum int32,
+) ([]token.Token, error) {
+	rows, err := t.queries.ListTokens(
+		ctx, gen.ListTokensParams{After: string(after), Maximum: maximum},
+	)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list tokens: %w", err)
 	}

@@ -24,11 +24,14 @@ type SignIn interface {
 }
 
 // NewHandler answers the browser. files has index.html as the first page.
-// keycloak is the address of the Keycloak of the package, or empty when
-// another provider signs the users in.
-func NewHandler(files fs.FS, signIn SignIn, keycloak string) http.Handler {
+// api answers the paths under /api/v1. keycloak is the address of the Keycloak
+// of the package, or empty when another provider signs the users in.
+func NewHandler(
+	files fs.FS, signIn SignIn, api http.Handler, keycloak string,
+) http.Handler {
 	own := http.NewServeMux()
 	own.Handle(root, newFiles(files))
+	own.Handle("/api/v1/", api)
 	signIn.Register(own)
 
 	usersPage := ""

@@ -3,14 +3,15 @@
 package ocpp201
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
+	"github.com/evcorehq/evcore/backend/internal/enumtext"
 	"github.com/evcorehq/evcore/backend/internal/session"
 	"github.com/evcorehq/ocppapi/ocpp201/events"
 	"github.com/evcorehq/ocppapi/ocpp201/messages"
 	"github.com/evcorehq/ocppapi/ocpp201/types"
-	"google.golang.org/protobuf/proto"
 )
 
 // Source is the Events API of OCPP 2.0.1. Build it with [NewSource].
@@ -159,17 +160,8 @@ func wattHours(sample *types.SampledValueType) (int64, bool) {
 // out only the reason Local (TransactionType).
 func reasonText(reason types.ReasonEnumType) string {
 	if reason == types.ReasonEnumType_REASON_ENUM_TYPE_UNSPECIFIED {
-		reason = types.ReasonEnumType_REASON_ENUM_TYPE_LOCAL
+		return "Local"
 	}
 
-	value := reason.Descriptor().Values().ByNumber(reason.Number())
-	if value != nil {
-		text, ok := proto.
-			GetExtension(value.Options(), types.E_SpecValue).(string)
-		if ok {
-			return text
-		}
-	}
-
-	return "Other"
+	return cmp.Or(enumtext.Of(reason), "Other")
 }

@@ -8,8 +8,8 @@
 //
 // It serves the Decider of the OCPP engine, for OCPP 1.6 and 2.0.1: the engine
 // asks it whether a token may charge. It follows the events of the engine, to
-// keep the charging sessions. It also serves the web site. It reads its
-// settings from the environment:
+// keep the charging sessions. It also serves the web site and the JSON API. It
+// reads its settings from the environment:
 //
 //	OCPP_DATABASE_URL            Required. The PostgreSQL 19 database.
 //	OCPP_DECIDER_LISTEN_ADDRESS  Where the Decider listens. Default
@@ -33,6 +33,8 @@
 //	                             users in. Default the Keycloak on this host.
 //	EVCORE_OIDC_CLIENT_ID        The name of this program there. Default csms.
 //	EVCORE_OIDC_CLIENT_SECRET    Required to serve. Its secret there.
+//	EVCORE_OIDC_API_AUDIENCE     The audience of the access tokens that
+//	                             other programs send. Default csms-api.
 //	OCPP_LOG_LEVEL               debug, info (the default), warn or error.
 package main
 
@@ -45,6 +47,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata" // a host can have no time zones
 
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	_ "github.com/jackc/pgx/v5/stdlib" // the driver "pgx"
@@ -66,6 +69,7 @@ const (
 	envIssuer         = "EVCORE_OIDC_ISSUER"
 	envClientID       = "EVCORE_OIDC_CLIENT_ID"
 	envClientSecret   = "EVCORE_OIDC_CLIENT_SECRET" //nolint:gosec // a name
+	envAPIAudience    = "EVCORE_OIDC_API_AUDIENCE"
 	envLogLevel       = "OCPP_LOG_LEVEL"
 )
 

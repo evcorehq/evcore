@@ -88,8 +88,6 @@ flowchart LR
   2.0.1 from one token table.
 - **A failure is not an answer.** When the token table fails, the Decider
   returns an error and the engine applies the fallback of the specification.
-- **No tokens over the API yet.** Until the JSON API comes, only the
-  administrator of the host changes tokens.
 - **Its tables are in the schema `csms`.** The migrations run at each start,
   one at a time under an advisory lock.
 
@@ -102,6 +100,11 @@ The Go module is in `backend/`:
 | `internal/decider` | The answers to the engine, one package for each OCPP version |
 | `internal/session` | The charging sessions, with one adapter for each OCPP version |
 | `internal/postgres` | The migrations and the queries. sqlc generates `gen` |
+| `internal/api` | The JSON API, and its contract `openapi.yaml` |
+| `internal/station` | The stations of the engine, in one form for every OCPP version |
+| `internal/site` | What a site is |
+| `internal/audit` | What the audit log holds |
+| `internal/enumtext` | The words of OCPP 2.0.1 for its enumerations |
 | `internal/signin` | The sign-in with OpenID Connect |
 | `internal/user` | Who a user is, and the roles |
 | `internal/web` | The answers to a browser, and the way to Keycloak |
@@ -124,6 +127,36 @@ The Go module is in `backend/`:
 - **A transaction that a station never ends stays open.**
 - **`csms` uses the package `engineapi` of `reference-csms`** for the
   connection to the engine, with its token and TLS.
+
+## The API
+
+- **One API for the web site and for other programs**, under `/api/v1`. The
+  contract comes first: `openapi.yaml` in `internal/api`. A test compares every
+  call and every answer with it.
+- **The engine owns the stations.** The CSMS reads them there at each call, and
+  adds only the site.
+- **An OCPP command keeps the words of its version.** The payload is the one of
+  the specification, so the API needs no change for a new command. The package
+  `commandapi` of `reference-csms` does this.
+- **A call that reads needs the role `viewer`, and a change needs `operator`.**
+- **Every change is in the audit log**, also one that fails. `csms` writes the
+  entry before the change and adds the status after it. Without the entry,
+  there is no change. An entry without a status is a change that `csms` did not
+  finish.
+- **The audit log has no request bodies**, because they can hold passwords. It
+  does not have the commands of the administrator of the host, `evcore-csms`.
+- **The password of a new station is in one answer only.** The engine keeps a
+  hash.
+- **Other programs send an access token** of the OpenID Connect provider, with
+  the audience `csms-api`. `csms` checks it without a call to the provider, so a
+  token of a program that an admin removed works until it ends, after five
+  minutes at most.
+- **An ID token does not open the API.** It has the audience `csms`, and it
+  passes through the browser at a sign-out.
+- **In Keycloak, a role gives the audience.** The client `csms-api` is not a
+  program. Each role of the realm includes a role of it, and Keycloak then
+  adds it to the audience of the access tokens. So an admin gives a program a
+  role, and nothing else.
 
 ## The web site
 
@@ -178,7 +211,9 @@ Set `EVCORE_OIDC_ISSUER`, `EVCORE_OIDC_CLIENT_ID` and
 - a claim `roles` in the ID token: a list with `admin`, `operator` or `viewer`;
 - the claim `preferred_username`, for the name on the page;
 - a refresh token. Without one, a user signs in again when the first token
-  ends.
+  ends;
+- for other programs, access tokens that are signed JWTs, with the audience in
+  `EVCORE_OIDC_API_AUDIENCE` and the same claim `roles`.
 
 ## Next steps
 
@@ -186,9 +221,8 @@ Each step gives a package that installs and works.
 
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
-   done. So are the sign-in, with Keycloak in the package, and the charging
-   sessions. Next: the JSON API with its audit log and the access for other
-   programs, then the screens.
+   done. So are the sign-in, with Keycloak in the package, the charging
+   sessions and the JSON API. Next: the screens.
 3. Tariffs, and a charge detail record for each finished session.
 4. The OCPI engine joins the package, and the CSMS gives it the locations,
    sessions, tariffs and records.

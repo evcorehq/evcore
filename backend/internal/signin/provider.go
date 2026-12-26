@@ -1,10 +1,12 @@
 package signin
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -34,7 +36,9 @@ type provider struct {
 // endpoints is what the provider says about itself.
 type endpoints struct {
 	verifier *oidc.IDTokenVerifier
-	oauth    oauth2.Config
+	// access checks the access tokens for the API.
+	access *oidc.IDTokenVerifier
+	oauth  oauth2.Config
 	// signOutURL is empty when the provider has no page to sign out.
 	signOutURL string
 }
@@ -89,6 +93,10 @@ func (p *provider) endpoints(ctx context.Context) (*endpoints, error) {
 	verify := new(oidc.Config)
 	verify.ClientID = p.config.ClientID
 	found.verifier = discovered.Verifier(verify)
+
+	verifyAccess := new(oidc.Config)
+	verifyAccess.ClientID = p.config.APIAudience
+	found.access = discovered.Verifier(verifyAccess)
 	p.found = found
 
 	return found, nil
@@ -178,6 +186,26 @@ func (e *endpoints) confirm(
 	return renewed, nil
 }
 
+// bearer returns the user of an access token for the API. It returns
+// [ErrSignedOut] with the reason when the token is not valid.
+func (p *provider) bearer(
+	ctx context.Context, accessToken string,
+) (user.User, error) {
+	found, err := p.endpoints(ctx)
+	if err != nil {
+		return user.User{}, err
+	}
+
+	// The check is the one of an ID token: the signature, the issuer, the
+	// audience and the expiry.
+	checked, err := found.access.Verify(p.context(ctx), accessToken)
+	if err != nil {
+		return user.User{}, fmt.Errorf("%w: %w", ErrSignedOut, err)
+	}
+
+	return userOf(checked)
+}
+
 // signOutURL returns the page of the provider that signs the user out, or an
 // empty text when it has none.
 func (p *provider) signOutURL(
@@ -217,25 +245,44 @@ func (e *endpoints) read(
 		return Login{}, "", fmt.Errorf("check the ID token: %w", err)
 	}
 
-	//nolint:tagliatelle // the name in the standard
-	var claims struct {
-		Name  string   `json:"preferred_username"`
-		Roles []string `json:"roles"`
-	}
-
-	err = idToken.Claims(&claims)
+	found, err := userOf(idToken)
 	if err != nil {
-		return Login{}, "", fmt.Errorf("read the ID token: %w", err)
+		return Login{}, "", err
 	}
 
 	return Login{
 		CheckedUntil: tokens.Expiry,
-		User: user.User{
-			Subject: idToken.Subject,
-			Name:    claims.Name,
-			Role:    user.HighestRole(claims.Roles),
-		},
+		User:         found,
 		RefreshToken: tokens.RefreshToken,
 		IDToken:      text,
 	}, idToken.Nonce, nil
+}
+
+// userOf returns the user of a token that is checked. The roles are in the
+// claim roles, or in realm_access, where Keycloak puts them in access tokens.
+func userOf(checked *oidc.IDToken) (user.User, error) {
+	type rolesClaim struct {
+		Roles []string `json:"roles"`
+	}
+
+	//nolint:tagliatelle // the names in the standard and in Keycloak
+	var claims struct {
+		rolesClaim
+
+		Name  string     `json:"preferred_username"`
+		Realm rolesClaim `json:"realm_access"`
+	}
+
+	err := checked.Claims(&claims)
+	if err != nil {
+		return user.User{}, fmt.Errorf("read the token: %w", err)
+	}
+
+	return user.User{
+		Subject: checked.Subject,
+		Name:    cmp.Or(claims.Name, checked.Subject),
+		Role: user.HighestRole(
+			slices.Concat(claims.Roles, claims.Realm.Roles),
+		),
+	}, nil
 }

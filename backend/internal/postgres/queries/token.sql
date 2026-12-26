@@ -24,4 +24,6 @@ WHERE id_key = lower(sqlc.arg(id)::text);
 -- name: ListTokens :many
 SELECT id, group_id, holder, blocked, expires_at
 FROM csms.token
-ORDER BY id_key;
+WHERE id_key > lower(sqlc.arg(after)::text)
+ORDER BY id_key
+LIMIT sqlc.arg(maximum);

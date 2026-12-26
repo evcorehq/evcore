@@ -7,6 +7,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -19,6 +20,7 @@ import (
 const (
 	clientID     = "csms"
 	clientSecret = "secret"
+	audience     = "csms-api"
 	keyID        = "key"
 	subject      = "7f3a"
 	goodCode     = "good"
@@ -117,16 +119,25 @@ func (p *provider) token(writer http.ResponseWriter, request *http.Request) {
 }
 
 func (p *provider) idToken() string {
-	claims, err := json.Marshal(map[string]any{
-		"iss": p.address, "aud": clientID, "sub": p.subject,
-		"exp":   time.Now().Add(time.Hour).Unix(),
+	return p.sign(map[string]any{
 		"nonce": p.nonce, "preferred_username": "ana", "roles": p.roles,
 	})
+}
+
+// sign returns a token with claims. They replace the ones of an ID token.
+func (p *provider) sign(claims map[string]any) string {
+	all := map[string]any{
+		"iss": p.address, "aud": clientID, "sub": p.subject,
+		"exp": time.Now().Add(time.Hour).Unix(),
+	}
+	maps.Copy(all, claims)
+
+	text, err := json.Marshal(all)
 	if err != nil {
 		return err.Error()
 	}
 
-	return oidctest.SignIDToken(p.key, keyID, oidc.ES256, string(claims))
+	return oidctest.SignIDToken(p.key, keyID, oidc.ES256, string(text))
 }
 
 func writeJSON(writer http.ResponseWriter, value map[string]any) {

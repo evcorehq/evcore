@@ -95,6 +95,9 @@ linters:
             # Only engineapi: the connection to the engine APIs, with its
             # token and TLS.
             - github.com/evcorehq/reference-csms/engineapi
+            # Only commandapi: the operator commands over HTTP, in the words
+            # of each OCPP version.
+            - github.com/evcorehq/reference-csms/commandapi
             # The sign-in with OpenID Connect: checking the signature of a
             # token is not a job for code of our own.
             - github.com/coreos/go-oidc/v3
@@ -104,6 +107,8 @@ linters:
             # testdb for the integration tests: PostgreSQL 19 in
             # Testcontainers (docs/testing.md section 5).
             - github.com/evcorehq/testkit
+            # Tests only: every answer of the API against its contract.
+            - github.com/getkin/kin-openapi
   exclusions:
     # Generated code (sqlc, buf, protoc) is not linted.
     generated: lax

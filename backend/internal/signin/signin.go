@@ -60,6 +60,10 @@ type Config struct {
 	DiscoveryURL string
 	ClientID     string
 	ClientSecret string
+	// APIAudience is the audience of the access tokens that other programs
+	// send. It must not be ClientID: the ID tokens have that one, and they
+	// pass through the browser.
+	APIAudience string
 }
 
 // Service signs users in and out. Build it with [New]. It is safe for
@@ -99,9 +103,33 @@ func (s *Service) Register(mux *http.ServeMux) {
 	))
 }
 
-// User returns who sent the request, or [ErrSignedOut]. The provider confirms
-// the user every few minutes, so a change of a role reaches an open page.
+// User returns who sent the request, or [ErrSignedOut]. A browser sends the
+// cookie of its login, and another program an access token of the provider. A
+// request with both counts as one of a program.
 func (s *Service) User(request *http.Request) (user.User, error) {
+	authorization := request.Header.Get("Authorization")
+	if authorization == "" {
+		return s.browserUser(request)
+	}
+
+	scheme, accessToken, _ := strings.Cut(authorization, " ")
+	if !strings.EqualFold(scheme, "Bearer") {
+		return user.User{}, ErrSignedOut
+	}
+
+	found, err := s.provider.bearer(request.Context(), accessToken)
+	if errors.Is(err, ErrSignedOut) {
+		s.logger.InfoContext(request.Context(), "an access token was refused",
+			slog.Any(errorField, err))
+	}
+
+	return found, err
+}
+
+// browserUser returns the user of the login in the cookie. The provider
+// confirms the user every few minutes, so a change of a role reaches an open
+// page.
+func (s *Service) browserUser(request *http.Request) (user.User, error) {
 	cookie, err := request.Cookie(s.cookieName(loginCookie))
 	if err != nil {
 		return user.User{}, ErrSignedOut

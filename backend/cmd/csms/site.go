@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/tls"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -13,8 +14,11 @@ import (
 	"os"
 	"time"
 
+	"github.com/evcorehq/evcore/backend/internal/api"
+	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/signin"
 	"github.com/evcorehq/evcore/backend/internal/web"
+	"google.golang.org/grpc"
 )
 
 const (
@@ -22,6 +26,8 @@ const (
 	defaultWebDir     = "/usr/share/evcore/web"
 	defaultPublicURL  = "http://localhost:8081"
 	defaultClientID   = "csms"
+	// defaultAPIAudience is a client of the realm that is no program.
+	defaultAPIAudience = "csms-api"
 	// keycloakAddress is where the Keycloak of the package listens, and
 	// keycloakRealm is the path of its realm.
 	keycloakAddress = "127.0.0.1:8083"
@@ -32,6 +38,7 @@ const (
 
 var (
 	errRequired  = errors.New("it is required")
+	errAudience  = errors.New("it must differ from " + envClientID)
 	errPublicURL = errors.New(
 		"it must be http:// or https:// and a host, without a path",
 	)
@@ -39,7 +46,8 @@ var (
 
 // newSite returns the server of the web site.
 func newSite(
-	getenv func(string) string, logins signin.Store, logger *slog.Logger,
+	getenv func(string) string, conn *sql.DB, engine grpc.ClientConnInterface,
+	logger *slog.Logger,
 ) (*http.Server, error) {
 	config, err := readSignIn(getenv)
 	if err != nil {
@@ -53,9 +61,10 @@ func newSite(
 
 	server := new(http.Server)
 	server.ReadHeaderTimeout = headerTimeout
+	users := signin.New(config, postgres.NewLogins(conn), time.Now, logger)
 	server.Handler = web.NewHandler(
-		os.DirFS(cmp.Or(getenv(envWebDir), defaultWebDir)),
-		signin.New(config, logins, time.Now, logger), keycloak,
+		os.DirFS(cmp.Or(getenv(envWebDir), defaultWebDir)), users,
+		api.NewHandler(users, conn, engine, logger), keycloak,
 	)
 
 	certFile, keyFile := getenv(envWebCertFile), getenv(envWebKeyFile)
@@ -100,6 +109,11 @@ func readSignIn(getenv func(string) string) (signin.Config, error) {
 		DiscoveryURL: getenv(envIssuer),
 		ClientID:     cmp.Or(getenv(envClientID), defaultClientID),
 		ClientSecret: secret,
+		APIAudience:  cmp.Or(getenv(envAPIAudience), defaultAPIAudience),
+	}
+
+	if config.APIAudience == config.ClientID {
+		return signin.Config{}, settingError(envAPIAudience, errAudience)
 	}
 
 	if config.Issuer == "" {
