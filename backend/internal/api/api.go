@@ -59,14 +59,15 @@ func (o operation) role() user.Role {
 }
 
 type handler struct {
-	users    Users
-	stations *station.Directory
-	sites    *postgres.Sites
-	tokens   *postgres.Tokens
-	sessions *postgres.Sessions
-	audit    *postgres.Audit
-	commands http.Handler
-	logger   *slog.Logger
+	users        Users
+	stations     *station.Directory
+	sites        *postgres.Sites
+	tokens       *postgres.Tokens
+	sessions     *postgres.Sessions
+	audit        *postgres.Audit
+	certificates *postgres.Certificates
+	commands     http.Handler
+	logger       *slog.Logger
 }
 
 // NewHandler answers the paths under [Prefix]. It keeps its data in conn, and
@@ -76,14 +77,15 @@ func NewHandler(
 	logger *slog.Logger,
 ) http.Handler {
 	calls := &handler{
-		users:    users,
-		stations: station.NewDirectory(engine),
-		sites:    postgres.NewSites(conn),
-		tokens:   postgres.NewTokens(conn),
-		sessions: postgres.NewSessions(conn),
-		audit:    postgres.NewAudit(conn),
-		commands: http.StripPrefix(Prefix, commandapi.NewHandler(engine)),
-		logger:   logger,
+		users:        users,
+		stations:     station.NewDirectory(engine),
+		sites:        postgres.NewSites(conn),
+		tokens:       postgres.NewTokens(conn),
+		sessions:     postgres.NewSessions(conn),
+		audit:        postgres.NewAudit(conn),
+		certificates: postgres.NewCertificates(conn),
+		commands:     http.StripPrefix(Prefix, commandapi.NewHandler(engine)),
+		logger:       logger,
 	}
 	mux := http.NewServeMux()
 
@@ -111,6 +113,11 @@ func (h *handler) operations() []operation {
 			h.answer(h.setStationSite),
 			"setStationSite",
 			"PUT /stations/{id}/site",
+		},
+		{
+			h.answer(h.secureStation),
+			"secureStation",
+			"PUT /stations/{id}/security",
 		},
 		{h.commands, "sendCommand", "POST /stations/{id}/commands/{action}"},
 		{h.answer(h.listSites), "listSites", "GET /sites"},

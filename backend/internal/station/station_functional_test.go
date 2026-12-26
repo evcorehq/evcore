@@ -16,6 +16,7 @@ import (
 
 const (
 	nobody   = "nobody"
+	vendor   = "Acme"
 	pageSize = 10
 
 	withoutPassword, withPassword   = 0, 1
@@ -40,8 +41,9 @@ func TestDirectory_List(t *testing.T) {
 	first := station.Station{
 		ID: "CP001", Protocol: "ocpp1.6", Connected: true,
 		SecurityProfile: withoutPassword, Boot: &station.Boot{
-			Vendor: "Acme", Model: "One", SerialNumber: "S1", Firmware: "",
+			Vendor: vendor, Model: "One", SerialNumber: "S1", Firmware: "",
 		},
+		Subject: nil,
 		Connectors: []station.Connector{{
 			ReportedAt: moment, Status: "SuspendedEV", EVSEID: noEVSE,
 			ConnectorID: firstConnector,
@@ -51,8 +53,9 @@ func TestDirectory_List(t *testing.T) {
 	second := station.Station{
 		ID: "CS001", Protocol: "ocpp2.0.1", Connected: false,
 		SecurityProfile: withPassword, Boot: &station.Boot{
-			Vendor: "Acme", Model: "Two", SerialNumber: "", Firmware: "1.2",
+			Vendor: vendor, Model: "Two", SerialNumber: "", Firmware: "1.2",
 		},
+		Subject: &station.Subject{SerialNumber: "S2", Organization: vendor},
 		Connectors: []station.Connector{{
 			ReportedAt: moment, Status: "Occupied", EVSEID: firstEVSE,
 			ConnectorID: secondConnector,

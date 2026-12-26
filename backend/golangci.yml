@@ -95,6 +95,10 @@ linters:
             # Only engineapi: the connection to the engine APIs, with its
             # token and TLS.
             - github.com/evcorehq/reference-csms/engineapi
+            # Only renewal: signing the certificates of the stations.
+            - github.com/evcorehq/reference-csms/renewal
+            # The test programs in scripts are stations.
+            - github.com/coder/websocket
             # Only commandapi: the operator commands over HTTP, in the words
             # of each OCPP version.
             - github.com/evcorehq/reference-csms/commandapi

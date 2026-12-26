@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/evcorehq/evcore/backend/internal/api"
+	"github.com/evcorehq/evcore/backend/internal/certificate"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/session"
 	"github.com/evcorehq/evcore/backend/internal/signin"
@@ -258,6 +260,7 @@ func TestAPI_Stations(t *testing.T) {
 
 	const (
 		first = `{"stationId": "CP001", "siteId": null,
+			"certificateSubject": null, "certificateExpiresAt": null,
 			"protocol": "ocpp1.6", "connected": true, "securityProfile": 0,
 			"boot": {"vendor": "Acme", "model": "One", "serialNumber": "S1",
 				"firmware": null},
@@ -265,6 +268,8 @@ func TestAPI_Stations(t *testing.T) {
 				"status": "SuspendedEV",
 				"reportedAt": "2026-12-26T10:00:00Z"}]}`
 		second = `{"stationId": "CS001", "siteId": null,
+			"certificateSubject": {"serialNumber": "S2",
+				"organization": "Acme"}, "certificateExpiresAt": null,
 			"protocol": "ocpp2.0.1", "connected": false, "securityProfile": 1,
 			"boot": {"vendor": "Acme", "model": "Two", "serialNumber": null,
 				"firmware": "1.2"},
@@ -272,9 +277,11 @@ func TestAPI_Stations(t *testing.T) {
 				"status": "Occupied",
 				"reportedAt": "2026-12-26T10:00:00Z"}]}`
 		third = `{"stationId": "CS002", "siteId": null,
+			"certificateSubject": null, "certificateExpiresAt": null,
 			"protocol": "ocpp2.0.1", "connected": false, "securityProfile": 0,
 			"boot": null, "connectors": []}`
 		last = `{"stationId": "NEW", "siteId": null, "protocol": null,
+			"certificateSubject": null, "certificateExpiresAt": null,
 			"connected": false, "securityProfile": 0, "boot": null,
 			"connectors": []}`
 	)
@@ -302,18 +309,78 @@ func TestAPI_Stations(t *testing.T) {
 	})
 }
 
+func TestAPI_SecureStation(t *testing.T) {
+	t.Parallel()
+
+	const (
+		secured = `{"authorizationKey": %s, "station": {
+			"stationId": "CS001", "siteId": null, "protocol": "ocpp2.0.1",
+			"certificateSubject": {"serialNumber": "S2",
+				"organization": "Acme"},
+			"certificateExpiresAt": "2027-12-26T10:00:00Z",
+			"connected": false, "securityProfile": %d,
+			"boot": {"vendor": "Acme", "model": "Two", "serialNumber": null,
+				"firmware": "1.2"},
+			"connectors": [{"evseId": 1, "connectorId": 2,
+				"status": "Occupied",
+				"reportedAt": "2026-12-26T10:00:00Z"}]}}`
+		withPassword, withCertificate = 1, 3
+	)
+
+	tested := newClient(t)
+
+	issued := new(certificate.Certificate)
+	issued.StationID = "cs001"
+
+	err := issued.ExpiresAt.UnmarshalText([]byte("2027-12-26T10:00:00Z"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = postgres.NewCertificates(tested.conn).Set(t.Context(), *issued)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tested.run([]step{
+		{
+			"PUT /stations/CS001/security", `{"securityProfile": 3,
+				"certificateSubject": {"serialNumber": "S2",
+					"organization": "Acme"}}`,
+			fmt.Sprintf(secured, "null", withCertificate), okay,
+		},
+		{
+			"PUT /stations/CS001/security",
+			`{"securityProfile": 1, "newPassword": true}`,
+			fmt.Sprintf(
+				secured, `"`+testutil.MadePassword+`"`, withPassword,
+			), okay,
+		},
+		{
+			"PUT /stations/CP001/security", `{"securityProfile": 3}`,
+			"no subject", conflict,
+		},
+		{
+			"PUT /stations/none/security", `{"securityProfile": 0}`,
+			noStation, missing,
+		},
+		{"PUT /stations/CP001/security", `{"profile": 0}`, "profile", wrong},
+	})
+}
+
 func TestAPI_CreateStation(t *testing.T) {
 	t.Parallel()
 
 	const fields = `"siteId": null, "protocol": null, "connected": false,
-		"boot": null, "connectors": []`
+		"boot": null, "connectors": [], "certificateExpiresAt": null`
 
 	tested := newClient(t)
 	tested.run([]step{
 		{
 			addOne, `{"stationId": "A 1", "securityProfile": 1}`,
 			`{"authorizationKey": "` + testutil.MadePassword + `", "station": {
-				"stationId": "A 1", "securityProfile": 1, ` + fields + `}}`,
+				"stationId": "A 1", "securityProfile": 1,
+				"certificateSubject": null, ` + fields + `}}`,
 			made,
 		},
 		{
@@ -321,7 +388,9 @@ func TestAPI_CreateStation(t *testing.T) {
 			"certificateSubject": {"serialNumber": "S1",
 				"organization": "Acme"}}`,
 			`{"authorizationKey": null, "station": {
-				"stationId": "A2", "securityProfile": 3, ` + fields + `}}`,
+				"stationId": "A2", "securityProfile": 3,
+				"certificateSubject": {"serialNumber": "S1",
+					"organization": "Acme"}, ` + fields + `}}`,
 			made,
 		},
 		{addOne, `{"stationId": "CP001"}`, "the station exists", conflict},

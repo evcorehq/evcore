@@ -19,6 +19,12 @@ type CsmsAudit struct {
 	Status      sql.NullInt32
 }
 
+type CsmsCertificate struct {
+	StationKey string
+	Protocol   string
+	ExpiresAt  time.Time
+}
+
 type CsmsLastEvent struct {
 	Protocol string
 	EventID  string

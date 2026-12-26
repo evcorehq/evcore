@@ -18,7 +18,9 @@ import (
 
 // newServer returns a Server on the fake token table.
 func newServer(isDown bool) *ocpp16.Server {
-	return ocpp16.NewServer(testutil.Table{Down: isDown}, testutil.Now)
+	return ocpp16.NewServer(
+		testutil.Table{Down: isDown}, testutil.Signer{}, testutil.Now,
+	)
 }
 
 // call is an operation that answers the idTagInfo of an idTag.
@@ -147,5 +149,18 @@ func TestServer_OtherAnswers(t *testing.T) {
 	if err != nil || sign.GetStatus() !=
 		api.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_REJECTED {
 		t.Errorf("SignCertificate = %v, %v; want Rejected", sign, err)
+	}
+}
+
+func TestServer_SignCertificate(t *testing.T) {
+	t.Parallel()
+
+	request := new(api.SignCertificateRequest)
+	request.Csr = "a request"
+
+	got, err := newServer(false).SignCertificate(t.Context(), request)
+	if err != nil || got.GetStatus() !=
+		api.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_ACCEPTED {
+		t.Errorf("SignCertificate = %v, %v; want Accepted", got, err)
 	}
 }

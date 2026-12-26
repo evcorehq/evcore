@@ -49,14 +49,18 @@ api() {
     -H "Authorization: Bearer $(token)" "$@"
 }
 
-# station prints the HTTP status of a WebSocket handshake. curl keeps the
+gateway=http://localhost:9000
+
+# station prints the HTTP status of a WebSocket handshake at the gateway, with
+# the id of the station and more options for curl. curl keeps the
 # open socket until --max-time, so its own exit code says nothing.
 station() {
   curl --silent --output /dev/null --write-out '%{http_code}' --max-time 3 \
     --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
     -H 'Sec-WebSocket-Version: 13' \
     -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-    -H 'Sec-WebSocket-Protocol: ocpp1.6' "localhost:9000/$1" || true
+    -H 'Sec-WebSocket-Protocol: ocpp1.6' \
+    "${@:2}" "${gateway}/$1" || true
 }
 
 services_run() {
@@ -282,6 +286,44 @@ grep -q '"energyWh":150,' <<<"$(csms "${site}/sessions")" \
 grep -q '"name":"service-account-billing"},"operation":"deleteStation","target":"/stations/CP002"' \
   <<<"$(csms "${site}/audit")" || fail "the audit log misses a change"
 
+step "station certificates"
+certificates=/etc/evcore/certificates
+gateway=https://localhost:9443
+equal "TLS before the setup" "$(station CP001 --insecure)" 000
+evcore-setup station-certificates localhost
+evcore-setup station-certificates localhost
+equal "mode of the key of the authority" \
+  "$(stat -c '%a %U %G' "${certificates}/authority.key")" "640 root evcore-authority"
+equal "mode of the key of the gateway" \
+  "$(stat -c '%a %U %G' "${certificates}/gateway.key")" "640 root evcore"
+runuser -u evcore -- cat "${certificates}/authority.key" >/dev/null 2>&1 \
+  && fail "the gateway can read the key of the authority"
+password="$(csms "${site}/stations" -d '{"stationId": "CP003",
+  "securityProfile": 2, "certificateSubject": {"serialNumber": "S3",
+  "organization": "Acme"}}' \
+  | sed -n 's/.*"authorizationKey":"\([^"]*\)".*/\1/p')"
+"${tools}/test-certificate" -password "${password}" -folder /tmp \
+  -authority "${certificates}/authority.crt" \
+  || fail "the station gets no certificate"
+trusted=(--cacert "${certificates}/authority.crt")
+grep -q '"securityProfile":3,.*200$' <<<"$(csms -X PUT \
+  "${site}/stations/CP003/security" -d '{"securityProfile": 3}' \
+  | tr -d '\n')" || fail "the station does not go to security profile 3"
+# The CSMS writes that after the answer of the station.
+for _ in $(seq 20); do
+  known="$(csms "${site}/stations/CP003")"
+  grep -q '"certificateExpiresAt":"20' <<<"${known}" && break
+  sleep 0.5
+done
+grep -q '"certificateExpiresAt":"20' <<<"${known}" \
+  || fail "the CSMS does not know when the certificate ends"
+equal "a station with its certificate" "$(station CP003 "${trusted[@]}" \
+  --cert /tmp/station.crt --key /tmp/station.key)" 101
+equal "a station without its certificate" \
+  "$(station CP003 "${trusted[@]}")" 401
+gateway=http://localhost:9000
+equal "a station without TLS" "$(station CP001)" 101
+
 step "back up"
 (cd / && runuser -u evcore-postgres -- "${programs}/pg_dump" \
   -h /run/evcore-postgresql evcore) >/tmp/evcore.sql
@@ -361,7 +403,7 @@ systemctl is-enabled --quiet evcore.target evcore-ocpp.service \
 step "remove"
 remove_package
 for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
-  evcore-keycloak evcore-csms; do
+  evcore-ocpp-gateway-tls evcore-keycloak evcore-csms; do
   systemctl is-active --quiet "${service}.service" && fail "${service} runs"
 done
 equal "the token after a removal" "$(token)" "${before}"
@@ -372,6 +414,10 @@ services_run
 equal "the station after a new install" \
   "$(api localhost:8080/v1/stations/CP001)" 200
 grep -q '^CARD-1 ' <<<"$(evcore-csms token list)" || fail "the token is gone"
+gateway=https://localhost:9443
+equal "a station with its certificate" "$(station CP003 "${trusted[@]}" \
+  --cert /tmp/station.crt --key /tmp/station.key)" 101
+gateway=http://localhost:9000
 
 if [[ "${package}" == *.deb ]]; then
   step "purge"

@@ -63,6 +63,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    '/stations/{id}/security': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change how a station proves who it is
+         * @description The engine uses it from the next connection on. It does not tell the station, so set the station too: by hand, or with an OCPP command before this call.
+         */
+        put: operations['secureStation'];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     '/stations/{id}/commands/{action}': {
         parameters: {
             query?: never;
@@ -215,6 +235,13 @@ export interface components {
             securityProfile: number;
             boot: components['schemas']['Boot'] | null;
             connectors: components['schemas']['Connector'][];
+            certificateSubject:
+                components['schemas']['CertificateSubject'] | null;
+            /**
+             * Format: date-time
+             * @description When the last certificate that this CSMS gave the station ends. Null without one, also when another authority signs the certificates.
+             */
+            certificateExpiresAt: string | null;
         };
         /** @description What the station said when it started. */
         Boot: {
@@ -258,6 +285,23 @@ export interface components {
             authorizationKey?: string | null;
             certificateSubject?:
                 components['schemas']['CertificateSubject'] | null;
+        };
+        StationSecurity: {
+            /** Format: int32 */
+            securityProfile: number;
+            /** @description Profile 3 needs one. Without it, the station keeps the one that it has. */
+            certificateSubject?:
+                components['schemas']['CertificateSubject'] | null;
+            /**
+             * @description Makes a new password. The old one stops working.
+             * @default false
+             */
+            newPassword: boolean;
+        };
+        SecuredStation: {
+            station: components['schemas']['Station'];
+            /** @description The new password, or null. */
+            authorizationKey: string | null;
         };
         /** @description What the certificate of a station with profile 3 has. */
         CertificateSubject: {
@@ -594,6 +638,41 @@ export interface operations {
             401: components['responses']['Error'];
             403: components['responses']['Error'];
             404: components['responses']['Error'];
+            502: components['responses']['Error'];
+            503: components['responses']['Error'];
+            504: components['responses']['Error'];
+        };
+    };
+    secureStation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The identity of the station. It is case insensitive. */
+                id: components['parameters']['StationID'];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                'application/json': components['schemas']['StationSecurity'];
+            };
+        };
+        responses: {
+            /** @description The station, with its new password if the call asked for one. The API tells the password only here. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['SecuredStation'];
+                };
+            };
+            400: components['responses']['Error'];
+            401: components['responses']['Error'];
+            403: components['responses']['Error'];
+            404: components['responses']['Error'];
+            409: components['responses']['Error'];
             502: components['responses']['Error'];
             503: components['responses']['Error'];
             504: components['responses']['Error'];

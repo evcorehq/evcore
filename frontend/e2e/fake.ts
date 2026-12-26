@@ -13,6 +13,8 @@ const station = {
     protocol: 'ocpp1.6',
     connected: true,
     securityProfile: 1,
+    certificateSubject: null,
+    certificateExpiresAt: null,
     boot: { vendor: 'Acme', model: 'One', serialNumber: 'S1', firmware: null },
     connectors: [
         { evseId: null, connectorId: 0, status: 'Available' },
@@ -26,7 +28,9 @@ const newStation = {
     siteId: null,
     protocol: 'ocpp2.0.1',
     connected: false,
-    securityProfile: 1,
+    securityProfile: 3,
+    certificateSubject: { serialNumber: 'S14', organization: 'Acme' },
+    certificateExpiresAt: '2027-05-04T10:00:00Z',
     boot: null,
     connectors: [
         {
@@ -100,6 +104,10 @@ const answers: Record<string, unknown> = {
     },
     'GET /stations/CP001': station,
     'GET /stations/CS014': newStation,
+    'PUT /stations/CP001/security': {
+        station: { ...station, securityProfile: 2 },
+        authorizationKey: 'the-only-password',
+    },
     'PUT /stations/CP001/site': { ...station, siteId: null },
     'GET /sites': { sites: [site], nextPageToken: '' },
     'POST /sites': site,

@@ -5,6 +5,7 @@ package decider
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/evcorehq/evcore/backend/internal/token"
@@ -22,6 +23,20 @@ type Tokens interface {
 	Get(ctx context.Context, id token.ID) (token.Token, error)
 }
 
+// Signer has the requests of the stations for a certificate signed.
+type Signer interface {
+	// SignCertificate accepts the request, in PEM. An error rejects it.
+	SignCertificate(ctx context.Context, stationID, csr string) error
+}
+
+// NoSigner rejects every request: the CSMS has no certificate authority.
+type NoSigner struct{}
+
+// SignCertificate implements [Signer].
+func (NoSigner) SignCertificate(context.Context, string, string) error {
+	return errNoAuthority
+}
+
 // Clock returns the time now.
 type Clock func() time.Time
 
@@ -31,4 +46,6 @@ var (
 	ErrStore = status.Error(codes.Unavailable, "the token table failed")
 	// ErrBadToken is the answer for an identifier that is no token ID.
 	ErrBadToken = status.Error(codes.InvalidArgument, "not a token id")
+
+	errNoAuthority = errors.New("the CSMS has no certificate authority")
 )

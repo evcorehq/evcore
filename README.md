@@ -17,9 +17,10 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
 | `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
-| `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the other four |
+| `evcore-ocpp-gateway-tls` | ocpp-gateway | [Optional](#give-the-stations-certificates): the same with TLS, on a port of its own |
+| `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the others |
 
-`evcore.target` starts and stops the five services together.
+`evcore.target` starts and stops the services together.
 
 The CSMS is new. Its [web site](#first-charge) and its [API](#use-the-api)
 manage the stations, the sites and the tokens, and show the charging sessions.
@@ -80,6 +81,45 @@ On the web site, as an `admin` or an `operator`:
 The station shows as **Online**, and charges with `CARD-1`. Open the station to
 start and stop a charge, unlock a connector or send another OCPP command.
 
+## Give the stations certificates
+
+This is off until you turn it on. It opens a second port, `9443`, with TLS, for
+the stations with security profile 2 or 3. The stations on port `9000` keep
+working. Use the name or the address that the stations connect to:
+
+```sh
+sudo evcore-setup station-certificates ocpp.example.com
+```
+
+It makes a certificate authority on this host. For each station:
+
+1. Put `/etc/evcore/certificates/authority.crt` in the station, so that it
+   trusts the gateway.
+2. On the web site, open the station and choose **Change the security**. Select
+   profile 2, and enter the serial number and the organization that the station
+   puts in its request for a certificate.
+3. In the station, set the password, profile 2 and the address
+   `wss://ocpp.example.com:9443/CP001`.
+4. When the station is online, choose **Ask for a certificate**. The page shows
+   when the new certificate ends.
+5. Choose **Change the security** again and select profile 3. Set profile 3 in
+   the station too.
+
+EVCore asks each station for a new certificate 30 days before the old one ends.
+
+To use an authority of your own, put these files in `/etc/evcore/certificates`
+before you run the command:
+
+| File | What it is |
+| --- | --- |
+| `authority.crt` | The certificate of the authority |
+| `gateway.crt`, `gateway.key` | The certificate of the gateway, with the host as its common name (CN), and its key |
+| `authority.key` | Optional. With it, EVCore signs the certificates of the stations. Without it, you do |
+
+**You cannot revoke one certificate yet.** To lock a station out, delete it, or
+give it another serial number. Keep a copy of `authority.key` in a safe place:
+without it, each station needs a new authority.
+
 ## Use the API
 
 The CSMS has a JSON API for stations, sites, tokens, charging sessions, OCPP
@@ -121,13 +161,13 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
 | Give `admin` a new password | `sudo evcore-setup new-admin-password` |
 | Read the log | `journalctl -u 'evcore-*'` |
-| Turn on `wss` | Set `OCPP_TLS_CERT_FILE` and `OCPP_TLS_KEY_FILE` |
+| Turn on `wss` | [Give the stations certificates](#give-the-stations-certificates) |
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
 | Back up the database | `sudo runuser -u evcore-postgres -- /opt/evcore/embedded/postgresql/bin/pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The database always stays, in `/var/opt/evcore` |
 
-Only the gateway answers other hosts. The engine API (`8080`), the web site
+Only the gateways answer other hosts. The engine API (`8080`), the web site
 (`8081`), the Decider of the CSMS (`8082`) and Keycloak (`8083`) listen on
 `127.0.0.1`. The Decider has no authentication, so keep it there. PostgreSQL
 listens on a socket only.

@@ -14,6 +14,7 @@
         type Station,
     } from '#lib/api.ts';
     import {
+        renewCertificate,
         reset,
         resetTypes,
         send,
@@ -25,6 +26,10 @@
     } from '#lib/commands.ts';
     import ChargeTable from '#lib/components/ChargeTable.svelte';
     import Dialog from '#lib/components/Dialog.svelte';
+    import Password from '#lib/components/Password.svelte';
+    import SecurityFields, {
+        subjectIn,
+    } from '#lib/components/SecurityFields.svelte';
     import { connector, moment, unknown, version } from '#lib/format.ts';
     import { Listing, live } from '#lib/listing.svelte.ts';
     import { session } from '#lib/session.svelte.ts';
@@ -109,6 +114,13 @@
     let token = $state('');
     let siteDialog: Dialog;
     let siteId = $state<number | null>(null);
+    let securityDialog: Dialog;
+    let profile = $state(0);
+    let serialNumber = $state('');
+    let organization = $state('');
+    let newPassword = $state(false);
+    /** The new password, which the API tells only once. */
+    let password = $state('');
     let deleteDialog: Dialog;
     let customDialog: Dialog;
     let customAction = $state('');
@@ -122,6 +134,40 @@
                 body: { siteId },
             }),
         );
+    }
+
+    /** Whether a station with this security profile has a password. */
+    function hasPassword(number: number): boolean {
+        return number === 1 || number === 2;
+    }
+
+    async function askForSecurity() {
+        if (!station) return;
+        profile = station.securityProfile;
+        serialNumber = station.certificateSubject?.serialNumber ?? '';
+        organization = station.certificateSubject?.organization ?? '';
+        newPassword = !hasPassword(profile);
+        await securityDialog.show();
+    }
+
+    async function secure() {
+        const changed = dataOf(
+            await api.PUT('/stations/{id}/security', {
+                params: { path: { id } },
+                body: {
+                    securityProfile: profile,
+                    // The API keeps the subject when there is none here.
+                    certificateSubject: subjectIn(
+                        profile,
+                        serialNumber,
+                        organization,
+                    ),
+                    newPassword: newPassword && hasPassword(profile),
+                },
+            }),
+        );
+        station = changed.station;
+        password = changed.authorizationKey ?? '';
     }
 
     async function remove() {
@@ -179,6 +225,22 @@
             >
                 Change the site
             </button>
+            <button class="button quiet" type="button" onclick={askForSecurity}>
+                Change the security
+            </button>
+            {#if station.certificateSubject}
+                <button
+                    class="button quiet"
+                    type="button"
+                    onclick={() => {
+                        if (station) void command(renewCertificate(station));
+                    }}
+                >
+                    {station.certificateExpiresAt
+                        ? 'Renew the certificate'
+                        : 'Ask for a certificate'}
+                </button>
+            {/if}
             <button
                 class="button quiet danger"
                 type="button"
@@ -194,6 +256,13 @@
 <p role="status" class={{ problem: refused }}>{answer}</p>
 {#if customAnswer}
     <pre><code>{customAnswer}</code></pre>
+{/if}
+
+{#if password}
+    <Password {password} />
+    <button class="button quiet" type="button" onclick={() => (password = '')}>
+        Done
+    </button>
 {/if}
 
 {#if station}
@@ -220,6 +289,19 @@
             <dt>Security profile</dt>
             <dd>{station.securityProfile}</dd>
         </div>
+        {#if station.certificateSubject}
+            <div>
+                <dt>Certificate</dt>
+                <dd>
+                    {station.certificateSubject.serialNumber},
+                    {station.certificateSubject.organization}
+                </dd>
+            </div>
+            <div>
+                <dt>Certificate ends</dt>
+                <dd>{moment(station.certificateExpiresAt)}</dd>
+            </div>
+        {/if}
         <div>
             <dt>Vendor and model</dt>
             <dd>
@@ -350,6 +432,25 @@
             {/each}
         </select>
     </div>
+</Dialog>
+
+<Dialog
+    bind:this={securityDialog}
+    title="Change the security of {id}"
+    action="Save the security"
+    run={secure}
+>
+    <SecurityFields bind:profile bind:serialNumber bind:organization />
+    {#if hasPassword(profile)}
+        <label class="check">
+            <input type="checkbox" bind:checked={newPassword} />
+            Make a new password
+        </label>
+    {/if}
+    <p class="hint">
+        This counts from the next connection on. Change the station too: until
+        both agree, it cannot connect.
+    </p>
 </Dialog>
 
 <Dialog

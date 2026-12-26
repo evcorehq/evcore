@@ -114,6 +114,8 @@ nfpms:
         dst: /usr/lib/systemd/system/evcore-ocpp.service
       - src: packaging/systemd/evcore-ocpp-gateway.service
         dst: /usr/lib/systemd/system/evcore-ocpp-gateway.service
+      - src: packaging/systemd/evcore-ocpp-gateway-tls.service
+        dst: /usr/lib/systemd/system/evcore-ocpp-gateway-tls.service
       - src: packaging/systemd/evcore-csms.service
         dst: /usr/lib/systemd/system/evcore-csms.service
       # The post-install script makes /etc/evcore/evcore.env from this file.

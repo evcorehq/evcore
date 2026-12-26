@@ -7,6 +7,9 @@
 #
 #   evcore-setup                      prepare and start everything
 #   evcore-setup new-admin-password   give the user admin a new password
+#   evcore-setup station-certificates HOST
+#                                     give the stations certificates, and let
+#                                     them connect to wss://HOST:9443
 set -eu
 
 settings=/etc/evcore/evcore.env
@@ -15,6 +18,9 @@ programs=/opt/evcore/embedded/postgresql/bin
 data=/var/opt/evcore/postgresql
 socket=/run/evcore-postgresql
 keycloak_data=/var/lib/evcore/keycloak
+certificates=/etc/evcore/certificates
+station_tls=/etc/evcore/station-tls.env
+csms_settings=/etc/systemd/system/evcore-csms.service.d/station-authority.conf
 # The first password of the user admin, when this run creates it.
 first_password=
 
@@ -155,6 +161,67 @@ set_admin_password() {
     | kcadm update "users/${user}/reset-password" -r evcore -n -f -
 }
 
+# prepare_certificates makes the certificate authority of the stations and the
+# certificates of the gateway, unless the operator put their own in the folder.
+prepare_certificates() {
+  install -d -m 0750 -o root -g evcore "${certificates}"
+
+  if [ ! -e "${certificates}/authority.crt" ]; then
+    /usr/lib/evcore/csms authority create "${certificates}" "$1"
+  fi
+
+  for file in gateway.crt gateway.key; do
+    [ -e "${certificates}/${file}" ] || fail \
+      "with an authority of your own, put gateway.crt and gateway.key in ${certificates} too"
+  done
+  chown root:evcore "${certificates}/gateway.key"
+  chmod 0640 "${certificates}/gateway.key"
+
+  if [ ! -e "${station_tls}" ]; then
+    cat >"${station_tls}" <<TEXT
+# The gateway for stations with security profile 2 or 3. After a change, run:
+#   sudo systemctl restart evcore-ocpp-gateway-tls
+OCPP_STATION_LISTEN_ADDRESS=":9443"
+OCPP_TLS_CERT_FILE="${certificates}/gateway.crt"
+OCPP_TLS_KEY_FILE="${certificates}/gateway.key"
+# The authorities that sign the certificates of the stations.
+OCPP_STATION_CA_FILE="${certificates}/authority.crt"
+# Each gateway on a database needs a name of its own.
+OCPP_GATEWAY_ID="$(uname -n)-tls"
+TEXT
+  fi
+
+  # Without the key, another program signs the certificates. The CSMS and the
+  # gateways run as one user, so a group that only the CSMS gets keeps the key
+  # from the gateways, which face the network.
+  if [ -e "${certificates}/authority.key" ]; then
+    getent group evcore-authority >/dev/null || groupadd --system evcore-authority
+    chown root:evcore-authority "${certificates}/authority.key"
+    chmod 0640 "${certificates}/authority.key"
+    mkdir -p "${csms_settings%/*}"
+    cat >"${csms_settings}" <<TEXT
+# Made by "evcore-setup station-certificates".
+[Service]
+SupplementaryGroups=evcore-authority
+Environment=EVCORE_STATION_CA_CERT_FILE=${certificates}/authority.crt
+Environment=EVCORE_STATION_CA_KEY_FILE=${certificates}/authority.key
+TEXT
+  fi
+
+  systemctl daemon-reload
+  systemctl enable --quiet evcore-ocpp-gateway-tls.service
+  systemctl restart evcore-ocpp-gateway-tls.service
+  systemctl try-restart evcore-csms.service
+  sleep 1
+
+  for service in evcore-ocpp-gateway-tls evcore-csms; do
+    if systemctl is-enabled --quiet "${service}.service"; then
+      systemctl is-active --quiet "${service}.service" || fail \
+        "${service} does not run. See: journalctl -u ${service}"
+    fi
+  done
+}
+
 core_serves() {
   OCPP_API_LISTEN_ADDRESS="$(setting OCPP_API_LISTEN_ADDRESS)" \
     OCPP_API_TLS_CERT_FILE="$(setting OCPP_API_TLS_CERT_FILE)" \
@@ -167,6 +234,9 @@ start_services() {
   if ! systemctl is-enabled --quiet evcore.target 2>/dev/null; then
     systemctl enable --quiet evcore.target evcore-ocpp.service \
       evcore-ocpp-gateway.service evcore-csms.service
+    if [ -e "${station_tls}" ]; then
+      systemctl enable --quiet evcore-ocpp-gateway-tls.service
+    fi
   fi
   systemctl restart evcore.target
 
@@ -179,7 +249,8 @@ start_services() {
     sleep 1
   done
 
-  for service in evcore-ocpp-gateway evcore-keycloak evcore-csms; do
+  for service in evcore-ocpp-gateway evcore-ocpp-gateway-tls evcore-keycloak \
+    evcore-csms; do
     if systemctl is-enabled --quiet "${service}.service"; then
       systemctl is-active --quiet "${service}.service" || fail \
         "${service} does not run. See: journalctl -u ${service}"
@@ -190,7 +261,10 @@ start_services() {
 command="${1:-prepare}"
 case "${command}" in
   prepare | new-admin-password) ;;
-  *) fail "usage: evcore-setup [new-admin-password]" ;;
+  station-certificates)
+    [ "$#" -eq 2 ] || fail "usage: evcore-setup station-certificates HOST"
+    ;;
+  *) fail "usage: evcore-setup [new-admin-password | station-certificates HOST]" ;;
 esac
 
 [ "$(id -u)" -eq 0 ] || fail "run it as root: sudo evcore-setup"
@@ -200,6 +274,16 @@ cd /
 
 if [ ! -d /run/systemd/system ]; then
   fail "systemd does not run here, so start the programs in /usr/lib/evcore yourself"
+fi
+
+if [ "${command}" = station-certificates ]; then
+  prepare_certificates "$2"
+  cat <<TEXT
+Stations with security profile 2 or 3 can connect to wss://$2:9443/<station id>.
+Put the certificate of the authority in each station first:
+  ${certificates}/authority.crt
+TEXT
+  exit 0
 fi
 
 systemctl daemon-reload

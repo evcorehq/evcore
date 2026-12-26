@@ -26,7 +26,9 @@ const (
 type Station struct {
 	// Boot is nil until the station sends its first BootNotification.
 	Boot *Boot
-	ID   string
+	// Subject is nil for a station that needs no certificate.
+	Subject *Subject
+	ID      string
 	// Protocol is the subprotocol of the last connection, such as ocpp1.6.
 	// It is empty until the station connects.
 	Protocol        string
@@ -169,7 +171,8 @@ func (d *Directory) complete(
 
 func fromEngine(found *admin.Station) Station {
 	return Station{
-		Boot: nil, ID: found.GetStationId(), Protocol: found.GetSubprotocol(),
+		Boot: nil, Subject: subjectOf(found.GetCertificateSubject()),
+		ID: found.GetStationId(), Protocol: found.GetSubprotocol(),
 		Connectors: nil, SecurityProfile: found.GetSecurityProfile(),
 		Connected: found.GetConnected(),
 	}

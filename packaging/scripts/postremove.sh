@@ -11,6 +11,7 @@ case "${1:-}" in
     fi
     ;;
   purge)
-    rm -rf /etc/evcore /var/lib/evcore
+    rm -rf /etc/evcore /var/lib/evcore \
+      /etc/systemd/system/evcore-csms.service.d/station-authority.conf
     ;;
 esac

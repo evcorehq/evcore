@@ -37,7 +37,9 @@ const unknownVendor = types.
 
 // newServer returns a Server on the fake token table.
 func newServer(isDown bool) *ocpp201.Server {
-	return ocpp201.NewServer(testutil.Table{Down: isDown}, testutil.Now)
+	return ocpp201.NewServer(
+		testutil.Table{Down: isDown}, testutil.Signer{}, testutil.Now,
+	)
 }
 
 // newIDToken returns an idToken.
@@ -199,5 +201,30 @@ func TestServer_OtherAnswers(t *testing.T) {
 	if err != nil || sign.GetResponse().GetStatus() !=
 		types.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_REJECTED {
 		t.Errorf("SignCertificate = %v, %v; want Rejected", sign, err)
+	}
+}
+
+func TestServer_SignCertificate(t *testing.T) {
+	t.Parallel()
+
+	const (
+		station  = types.CertificateSigningUseEnumType_CERTIFICATE_SIGNING_USE_ENUM_TYPE_CHARGING_STATION_CERTIFICATE //nolint:lll,revive // a generated name
+		car      = types.CertificateSigningUseEnumType_CERTIFICATE_SIGNING_USE_ENUM_TYPE_V2_G_CERTIFICATE             //nolint:lll,revive // a generated name
+		rejected = types.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_REJECTED
+		signed   = types.GenericStatusEnumType_GENERIC_STATUS_ENUM_TYPE_ACCEPTED
+	)
+
+	for use, want := range map[types.CertificateSigningUseEnumType]types.
+		GenericStatusEnumType{station: signed, car: rejected} {
+		request := new(api.SignCertificateRequest)
+		request.Request = new(messages.SignCertificateRequest)
+		request.Request.Csr = "a request"
+		request.Request.CertificateType = use
+
+		got, err := newServer(false).SignCertificate(t.Context(), request)
+		if err != nil || got.GetResponse().GetStatus() != want {
+			t.Errorf("SignCertificate for %v = %v, %v; want %v",
+				use, got, err, want)
+		}
 	}
 }
