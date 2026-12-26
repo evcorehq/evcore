@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -223,8 +224,11 @@ func (b *browser) user() (user.User, error) {
 	return found, nil
 }
 
-func ana(role user.Role) user.User {
-	return user.User{Subject: subject, Name: "ana", Role: role}
+// isAna reports whether got is Ana with the roles.
+func isAna(got user.User, roles ...string) bool {
+	return reflect.DeepEqual(got, user.User{
+		Subject: subject, Name: "ana", Roles: roles, Permissions: nil,
+	})
 }
 
 func TestService_SignsIn(t *testing.T) {
@@ -234,7 +238,7 @@ func TestService_SignsIn(t *testing.T) {
 	client.signIn()
 
 	got, err := client.user()
-	if err != nil || got != ana(user.RoleOperator) {
+	if err != nil || !isAna(got, client.provider.roles...) {
 		t.Errorf("user = %+v, %v", got, err)
 	}
 
@@ -335,21 +339,15 @@ func TestService_RenewsTheUser(t *testing.T) {
 	client := newBrowser(t, publicURL)
 	client.signIn()
 
-	client.provider.roles = []string{"viewer"}
+	client.provider.roles = []string{user.RoleViewer}
 
-	for _, test := range []struct {
-		want      user.Role
-		noIDToken bool
-	}{
-		{want: user.RoleViewer, noIDToken: false},
-		{want: user.RoleViewer, noIDToken: true},
-	} {
-		client.provider.noIDToken = test.noIDToken
+	for _, noIDToken := range []bool{false, true} {
+		client.provider.noIDToken = noIDToken
 		client.now = client.now.Add(later)
 
 		got, err := client.user()
-		if err != nil || got != ana(test.want) {
-			t.Errorf("user = %+v, %v; want %s", got, err, test.want)
+		if err != nil || !isAna(got, user.RoleViewer) {
+			t.Errorf("user = %+v, %v", got, err)
 		}
 	}
 }

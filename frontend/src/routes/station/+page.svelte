@@ -78,7 +78,7 @@
                 station = null;
             }
         }
-        await charges.refresh();
+        if (session.may('sessions.read')) await charges.refresh();
     }
 
     onMount(() => {
@@ -196,39 +196,46 @@
 
 <div class="heading">
     <h1>{id}</h1>
-    {#if session.mayChange && station}
+    {#if station}
         <div class="actions">
-            <button
-                class="button quiet"
-                type="button"
-                onclick={() => {
-                    if (station) resetType = resetTypes(station)[0]?.[0] ?? '';
-                    void resetDialog.show();
-                }}
-            >
-                Reset
-            </button>
-            <button
-                class="button quiet"
-                type="button"
-                onclick={() => customDialog.show()}
-            >
-                Send another command
-            </button>
-            <button
-                class="button quiet"
-                type="button"
-                onclick={() => {
-                    siteId = station?.siteId ?? null;
-                    void siteDialog.show();
-                }}
-            >
-                Change the site
-            </button>
-            <button class="button quiet" type="button" onclick={askForSecurity}>
-                Change the security
-            </button>
-            {#if station.certificateSubject}
+            {#if session.may('stations.command')}<button
+                    class="button quiet"
+                    type="button"
+                    onclick={() => {
+                        if (station)
+                            resetType = resetTypes(station)[0]?.[0] ?? '';
+                        void resetDialog.show();
+                    }}
+                >
+                    Reset
+                </button>
+                <button
+                    class="button quiet"
+                    type="button"
+                    onclick={() => customDialog.show()}
+                >
+                    Send another command
+                </button>{/if}
+            {#if session.may('stations.write') && session.may('sites.read')}
+                <button
+                    class="button quiet"
+                    type="button"
+                    onclick={() => {
+                        siteId = station?.siteId ?? null;
+                        void siteDialog.show();
+                    }}
+                >
+                    Change the site
+                </button>{/if}
+            {#if session.may('stations.secure')}
+                <button
+                    class="button quiet"
+                    type="button"
+                    onclick={askForSecurity}
+                >
+                    Change the security
+                </button>{/if}
+            {#if station.certificateSubject && session.may('stations.command')}
                 <button
                     class="button quiet"
                     type="button"
@@ -241,13 +248,14 @@
                         : 'Ask for a certificate'}
                 </button>
             {/if}
-            <button
-                class="button quiet danger"
-                type="button"
-                onclick={() => deleteDialog.show()}
-            >
-                Delete
-            </button>
+            {#if session.may('stations.write')}
+                <button
+                    class="button quiet danger"
+                    type="button"
+                    onclick={() => deleteDialog.show()}
+                >
+                    Delete
+                </button>{/if}
         </div>
     {/if}
 </div>
@@ -259,7 +267,7 @@
 {/if}
 
 {#if password}
-    <Password {password} />
+    <Password {password}>Set this password in the station now.</Password>
     <button class="button quiet" type="button" onclick={() => (password = '')}>
         Done
     </button>
@@ -333,7 +341,7 @@
                             reported {moment(item.reportedAt)}
                         </div>
                     </div>
-                    {#if session.mayChange && !isWhole(item)}
+                    {#if session.may('charging.control') && !isWhole(item)}
                         <div class="actions">
                             <button
                                 class="button quiet"
@@ -360,12 +368,14 @@
     {/if}
 {/if}
 
-<h2>Sessions</h2>
-<ChargeTable
-    {charges}
-    onstop={(charge) => command(stop(charge))}
-    withStation={false}
-/>
+{#if session.may('sessions.read')}
+    <h2>Sessions</h2>
+    <ChargeTable
+        {charges}
+        onstop={(charge) => command(stop(charge))}
+        withStation={false}
+    />
+{/if}
 
 <Dialog
     bind:this={resetDialog}

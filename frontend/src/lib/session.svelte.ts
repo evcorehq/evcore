@@ -1,10 +1,14 @@
-export type Role = 'admin' | 'operator' | 'viewer' | '';
+import type { components } from './contract.ts';
+
+export type Permission = components['schemas']['Permission'];
 
 export interface User {
     name: string;
-    role: Role;
-    /** Where an admin manages the users. Empty when there is no such page. */
-    usersPage: string;
+    permissions: Permission[];
+    /** Whether EVCore manages the users, and not another provider. */
+    managesUsers: boolean;
+    /** The console of Keycloak, for its administrators. Else empty. */
+    console: string;
 }
 
 /** Who uses this page. */
@@ -12,10 +16,10 @@ class Session {
     view = $state<'loading' | 'signedOut' | 'signedIn' | 'failed'>('loading');
     user = $state<User | null>(null);
 
-    /** Whether the user may change something. The API checks it again. */
-    mayChange = $derived(
-        this.user?.role === 'admin' || this.user?.role === 'operator',
-    );
+    /** Whether the user has a permission. The API checks it again. */
+    may(permission: Permission): boolean {
+        return this.user?.permissions.includes(permission) ?? false;
+    }
 
     /** Asks the CSMS who is signed in. */
     async load(): Promise<void> {

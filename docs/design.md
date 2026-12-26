@@ -107,7 +107,9 @@ The Go module is in `backend/`:
 | `internal/audit` | What the audit log holds |
 | `internal/enumtext` | The words of OCPP 2.0.1 for its enumerations |
 | `internal/signin` | The sign-in with OpenID Connect |
-| `internal/user` | Who a user is, and the roles |
+| `internal/user` | Who a user is, the permissions and the roles |
+| `internal/access` | What the user of a request may do |
+| `internal/keycloak` | The users and their roles, in the Keycloak of the package |
 | `internal/web` | The answers to a browser, and the way to Keycloak |
 
 ### Charging sessions
@@ -161,7 +163,8 @@ The Go module is in `backend/`:
 - **An OCPP command keeps the words of its version.** The payload is the one of
   the specification, so the API needs no change for a new command. The package
   `commandapi` of `reference-csms` does this.
-- **A call that reads needs the role `viewer`, and a change needs `operator`.**
+- **Each call needs one permission**, which the contract names in
+  `x-permission`. See [Users, roles and permissions](#users-roles-and-permissions).
 - **Every change is in the audit log**, also one that fails. `csms` writes the
   entry before the change and adds the status after it. Without the entry,
   there is no change. An entry without a status is a change that `csms` did not
@@ -195,8 +198,8 @@ The Go module is in `backend/`:
   `frontend/src/lib/contract.ts`, and CI fails when it is out of date.
 - **The lists that a station changes ask for news every five seconds**, while
   the user sees the page.
-- **A viewer sees no button that changes something.** That is a help, not the
-  protection: the API checks the role of each call.
+- **A user sees only the pages and the buttons that they may use.** That is a
+  help, not the protection: the API checks each call.
 - **It listens on `127.0.0.1:8081`** until the operator sets a certificate or a
   proxy.
 - **TypeScript stays at version 6** until typescript-eslint, which checks the
@@ -213,6 +216,33 @@ The Go module is in `backend/`:
 - **A failure of the provider is not a sign-out.** The page says that EVCore
   does not answer, and the login stays.
 - **Charging does not need Keycloak.** The Decider answers without it.
+
+### Users, roles and permissions
+
+- **Keycloak has the users and who has which role. EVCore has what a role
+  allows**, in the table `csms.role`. The permissions belong to the calls of
+  EVCore, so they change with its code. Another provider only has to send the
+  names of the roles.
+- **`csms` reads the roles at each request**, so a change counts at once. After a
+  change of a user, it asks Keycloak about their logins again at the next
+  request. A token of a program keeps its roles until it ends, after five
+  minutes at most.
+- **A permission to change something comes with what its screen reads.**
+  `tokens.write`, for example, includes `tokens.read`.
+- **The built-in roles do not change**, so there is always one that allows
+  everything, and an upgrade can add permissions to them.
+- **Nobody gets more rights than somebody gave them.** A caller needs every
+  permission of a role to give it, to change it, or to change a user who has it.
+  Without the last rule, a new password for an admin would be a way in.
+- **`admin` is no administrator of Keycloak.** The realm role `keycloak-admin`
+  is. EVCore does not change its users.
+- **`csms` has a standing right to manage the users and the roles of the
+  realm**, through the service account of its client. Keycloak refuses it the
+  role `keycloak-admin` and the clients. But who has the secret of `csms` can
+  make an admin of EVCore. The gateways still run as the same system user as
+  `csms`, so a user of its own for `csms` is a next step.
+- **A role counts for every site.** A role for some sites only does not exist
+  yet.
 
 ### Keycloak in the package
 
@@ -237,7 +267,8 @@ Set `EVCORE_OIDC_ISSUER`, `EVCORE_OIDC_CLIENT_ID` and
 
 - the redirect address `<EVCORE_PUBLIC_URL>/auth/csms/callback`, and
   `<EVCORE_PUBLIC_URL>/auth/csms/signed-out` after a sign-out;
-- a claim `roles` in the ID token: a list with `admin`, `operator` or `viewer`;
+- a claim `roles` in the ID token: a list with `admin`, `operator`,
+  `viewer` or the name of a role of your own. The page of the users is off;
 - the claim `preferred_username`, for the name on the page;
 - a refresh token. Without one, a user signs in again when the first token
   ends;
@@ -251,7 +282,8 @@ Each step gives a package that installs and works.
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
    done. So are the sign-in, with Keycloak in the package, the charging
-   sessions, the JSON API, the screens and the certificates of the stations.
+   sessions, the JSON API, the screens, the certificates of the stations, and the
+   users with their roles and permissions.
    Next: the rest of optional zero trust. That is one switch for each install, a
    second factor for each user, and a private network between hosts.
 3. Tariffs, and a charge detail record for each finished session.

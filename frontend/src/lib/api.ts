@@ -10,6 +10,10 @@ export type Token = Schemas['Token'];
 export type TokenFields = Schemas['TokenFields'];
 export type Charge = Schemas['Session'];
 export type Entry = Schemas['Entry'];
+/** A person who can sign in. */
+export type Account = Schemas['User'];
+export type AccountFields = Schemas['UserFields'];
+export type Role = Schemas['Role'];
 
 /** An answer of the API that is not a success. */
 export class ApiError extends Error {
@@ -57,8 +61,14 @@ export function messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
 
-/** Returns every site, for a list to choose from. */
+/** Returns every role. */
+export async function allRoles(): Promise<Role[]> {
+    return dataOf(await api.GET('/roles')).roles;
+}
+
+/** Returns every site that the user may see, for a list to choose from. */
 export async function allSites(): Promise<Site[]> {
+    if (!session.may('sites.read')) return [];
     const sites: Site[] = [];
     let pageToken = '';
     do {

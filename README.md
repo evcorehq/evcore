@@ -57,17 +57,35 @@ Open `http://localhost:8081` on the host, or from another computer through
 `ssh -L 8081:localhost:8081 <host>`. Sign in as `admin` with the password that
 the install printed. Keycloak then asks for a new one.
 
-An admin adds the other users with the link **Manage the users**, and gives each
-one a role under **Role mapping**:
+To open the web site to other computers, set a certificate, the listen address
+and `EVCORE_PUBLIC_URL` in the settings, or put a proxy with TLS in front.
+
+## Users and roles
+
+Add the other users on the page **Users**. EVCore shows the first password of a
+new user once, and the user changes it at the first sign-in. Each user has one
+or more roles:
 
 | Role | What the user may do |
 | --- | --- |
-| `admin` | Everything, and manages the users |
-| `operator` | Runs the stations and the tokens |
-| `viewer` | Sees everything, and changes nothing |
+| `admin` | Everything, also the users and the roles |
+| `operator` | Runs the stations, the sites and the tokens |
+| `viewer` | Sees everything but the users, and changes nothing |
 
-To open the web site to other computers, set a certificate, the listen address
-and `EVCORE_PUBLIC_URL` in the settings, or put a proxy with TLS in front.
+For other needs, add a role of your own on the page **Roles**, and choose its
+permissions. A role for the night shift, for example, can start and stop charges
+without a change of the stations.
+
+- A change of a user or a role counts at once.
+- Nobody can give more than they may do themselves, or change a user who may do
+  more.
+- Nobody can change their own account on this page. So one admin always stays.
+- A role counts for every site.
+
+The user `admin` of the install is also an administrator of Keycloak, with a
+link to its console. Only the console changes that user, the programs that call
+the API, and the policy for the passwords. To give another user this right, give
+them the realm role `keycloak-admin` there.
 
 ## First charge
 
@@ -123,18 +141,18 @@ without it, each station needs a new authority.
 ## Use the API
 
 The CSMS has a JSON API for stations, sites, tokens, charging sessions, OCPP
-commands and the audit log. Its OpenAPI contract is at
+commands, users, roles and the audit log. Its OpenAPI contract is at
 `http://localhost:8081/api/v1/openapi.yaml`, and in
 [openapi.yaml](backend/internal/api/openapi.yaml).
 
 Each program that calls the API is a client in Keycloak, with a role of its
-own. To add one, open **Manage the users** as an admin, then:
+own. To add one, open **Keycloak** as the user `admin`, then:
 
 1. Under **Clients**, create a client, for example `billing`. Turn on **Client
    authentication** and **Service account roles**, and turn off **Standard
    flow**.
-2. Under **Service account roles**, assign the realm role `viewer` or
-   `operator`.
+2. Under **Service account roles**, assign a realm role, such as `viewer`,
+   `operator` or a role of your own.
 3. Copy the secret under **Credentials**.
 
 The program asks for an access token, which is valid for five minutes, and

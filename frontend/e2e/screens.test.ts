@@ -10,6 +10,11 @@ const screens = [
     { path: '/audit', heading: 'Audit log' },
 ];
 
+const people = [
+    { path: '/users', heading: 'Users' },
+    { path: '/roles', heading: 'Roles' },
+];
+
 /** The buttons that a viewer may use. */
 const harmless = ['Sign out', 'Filter'];
 
@@ -30,10 +35,12 @@ for (const { path, heading } of screens) {
         }
         expect(csms.errors).toEqual([]);
     });
+}
 
+for (const { path, heading } of [...screens, ...people]) {
     test(`${heading}: fits a narrow window`, async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 640 });
-        await new FakeCsms(page).openAs('operator', path);
+        await new FakeCsms(page).openAs('admin', path);
 
         await expect(page.getByRole('table').first()).toBeVisible();
         const spare = await page.evaluate(

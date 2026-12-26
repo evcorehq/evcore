@@ -74,7 +74,7 @@ func (a *Audit) List(
 				Operation: row.Operation, Target: row.Target,
 				User: user.User{
 					Subject: row.UserSubject, Name: row.UserName,
-					Role: user.RoleNone,
+					Roles: nil, Permissions: nil,
 				},
 			},
 			ID: row.ID, Status: int(row.Status.Int32),

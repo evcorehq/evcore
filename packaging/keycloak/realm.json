@@ -12,17 +12,12 @@
     "realm": [
       {
         "name": "admin",
-        "description": "Everything, and manages the users",
+        "description": "Everything in EVCore, also the users and the roles",
         "composite": true,
         "composites": {
-          "client": {
-            "realm-management": [
-              "realm-admin"
-            ],
-            "csms-api": [
-              "use"
-            ]
-          }
+          "realm": [
+            "csms-api"
+          ]
         }
       },
       {
@@ -30,6 +25,26 @@
         "description": "Runs the stations and the tokens",
         "composite": true,
         "composites": {
+          "realm": [
+            "csms-api"
+          ]
+        }
+      },
+      {
+        "name": "viewer",
+        "description": "Sees everything, and changes nothing",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "csms-api"
+          ]
+        }
+      },
+      {
+        "name": "csms-api",
+        "description": "Opens the EVCore API. Every role of EVCore has it",
+        "composite": true,
+        "composites": {
           "client": {
             "csms-api": [
               "use"
@@ -38,13 +53,13 @@
         }
       },
       {
-        "name": "viewer",
-        "description": "Sees everything, and changes nothing",
+        "name": "keycloak-admin",
+        "description": "Administers this realm in the console of Keycloak",
         "composite": true,
         "composites": {
           "client": {
-            "csms-api": [
-              "use"
+            "realm-management": [
+              "realm-admin"
             ]
           }
         }
@@ -100,6 +115,16 @@
             "id.token.claim": "true"
           }
         }
+      ],
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "acr",
+        "basic",
+        "profile",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "kc-admin-api"
       ]
     }
   ],
@@ -108,7 +133,8 @@
       "username": "admin",
       "enabled": true,
       "realmRoles": [
-        "admin"
+        "admin",
+        "keycloak-admin"
       ],
       "requiredActions": [
         "UPDATE_PASSWORD"
@@ -119,6 +145,17 @@
           "value": "${EVCORE_ADMIN_PASSWORD}"
         }
       ]
+    },
+    {
+      "username": "service-account-csms",
+      "enabled": true,
+      "serviceAccountClientId": "csms",
+      "clientRoles": {
+        "realm-management": [
+          "manage-users",
+          "manage-realm"
+        ]
+      }
     }
   ],
   "components": {

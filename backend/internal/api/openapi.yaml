@@ -7,8 +7,8 @@ info:
     url: https://opensource.org/license/mit
   description: >-
     The API of the EVCore CSMS. The web site uses it, and so can other
-    programs. A call that reads needs the role viewer, and a call that changes
-    something needs the role operator. Every change is in the audit log.
+    programs. Each call needs one permission, which x-permission names. The roles
+    of the caller give the permissions. Every change is in the audit log.
 servers:
   - url: /api/v1
 security:
@@ -25,10 +25,17 @@ tags:
     description: The charges.
   - name: audit
     description: Who changed what.
+  - name: users
+    description: >-
+      Who can sign in. When another provider signs the users in, manage them
+      there: these calls answer with 409.
+  - name: roles
+    description: What a user may do.
 paths:
   /stations:
     get:
       operationId: listStations
+      x-permission: stations.read
       tags: [stations]
       summary: List the stations, ordered by their ids
       parameters:
@@ -55,6 +62,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createStation
+      x-permission: stations.write
       tags: [stations]
       summary: Add a station, so that it may connect
       description: >-
@@ -95,6 +103,7 @@ paths:
   /stations/{id}:
     get:
       operationId: getStation
+      x-permission: stations.read
       tags: [stations]
       summary: Get a station
       parameters:
@@ -122,6 +131,7 @@ paths:
           $ref: "#/components/responses/Error"
     delete:
       operationId: deleteStation
+      x-permission: stations.write
       tags: [stations]
       summary: Remove a station
       description: >-
@@ -150,6 +160,7 @@ paths:
   /stations/{id}/site:
     put:
       operationId: setStationSite
+      x-permission: stations.write
       tags: [stations]
       summary: Put a station in a site, or in none
       parameters:
@@ -184,6 +195,7 @@ paths:
   /stations/{id}/security:
     put:
       operationId: secureStation
+      x-permission: stations.secure
       tags: [stations]
       summary: Change how a station proves who it is
       description: >-
@@ -226,6 +238,7 @@ paths:
   /stations/{id}/commands/{action}:
     post:
       operationId: sendCommand
+      x-permission: stations.command
       tags: [stations]
       summary: Send an OCPP operation to a station
       description: >-
@@ -276,6 +289,7 @@ paths:
   /sites:
     get:
       operationId: listSites
+      x-permission: sites.read
       tags: [sites]
       summary: List the sites, the oldest first
       parameters:
@@ -298,6 +312,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createSite
+      x-permission: sites.write
       tags: [sites]
       summary: Add a site
       requestBody:
@@ -329,6 +344,7 @@ paths:
   /sites/{id}:
     get:
       operationId: getSite
+      x-permission: sites.read
       tags: [sites]
       summary: Get a site
       parameters:
@@ -352,6 +368,7 @@ paths:
           $ref: "#/components/responses/Error"
     put:
       operationId: replaceSite
+      x-permission: sites.write
       tags: [sites]
       summary: Change every field of a site
       parameters:
@@ -381,6 +398,7 @@ paths:
           $ref: "#/components/responses/Error"
     delete:
       operationId: deleteSite
+      x-permission: sites.write
       tags: [sites]
       summary: Remove a site
       description: >-
@@ -403,6 +421,7 @@ paths:
   /tokens:
     get:
       operationId: listTokens
+      x-permission: tokens.read
       tags: [tokens]
       summary: List the tokens, ordered by their ids
       parameters:
@@ -426,6 +445,7 @@ paths:
   /tokens/{id}:
     get:
       operationId: getToken
+      x-permission: tokens.read
       tags: [tokens]
       summary: Get a token
       parameters:
@@ -449,6 +469,7 @@ paths:
           $ref: "#/components/responses/Error"
     put:
       operationId: setToken
+      x-permission: tokens.write
       tags: [tokens]
       summary: Add a token, or replace it
       parameters:
@@ -476,6 +497,7 @@ paths:
           $ref: "#/components/responses/Error"
     delete:
       operationId: deleteToken
+      x-permission: tokens.write
       tags: [tokens]
       summary: Remove a token
       parameters:
@@ -496,6 +518,7 @@ paths:
   /sessions:
     get:
       operationId: listSessions
+      x-permission: sessions.read
       tags: [sessions]
       summary: List the charging sessions, the newest first
       parameters:
@@ -521,6 +544,7 @@ paths:
   /audit:
     get:
       operationId: listAudit
+      x-permission: audit.read
       tags: [audit]
       summary: List the changes, the newest first
       description: >-
@@ -541,6 +565,250 @@ paths:
         "401":
           $ref: "#/components/responses/Error"
         "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /users:
+    get:
+      operationId: listUsers
+      x-permission: users.read
+      tags: [users]
+      summary: List the users, ordered by their names
+      description: >-
+        Without the programs, which are clients in Keycloak.
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+        - $ref: "#/components/parameters/Search"
+      responses:
+        "200":
+          description: A page of the users.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Users"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createUser
+      x-permission: users.write
+      tags: [users]
+      summary: Add a user
+      description: >-
+        The answer has the first password. No other call returns it, and the user
+        has to change it at the first sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUser"
+      responses:
+        "201":
+          description: The new user.
+          headers:
+            Location:
+              description: The path of what the call made.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedUser"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /users/{id}:
+    get:
+      operationId: getUser
+      x-permission: users.read
+      tags: [users]
+      summary: Get a user
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: replaceUser
+      x-permission: users.write
+      tags: [users]
+      summary: Change a user
+      description: >-
+        A new role or a disabled account counts at once in the browsers of the
+        user. Nobody can change their own account, or a user with more rights.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserFields"
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteUser
+      x-permission: users.write
+      tags: [users]
+      summary: Remove a user
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "204":
+          description: The user is gone.
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /users/{id}/password:
+    post:
+      operationId: resetPassword
+      x-permission: users.write
+      tags: [users]
+      summary: Give a user a new password
+      description: >-
+        It signs the user out everywhere. The user has to change the password at
+        the next sign-in.
+      parameters:
+        - $ref: "#/components/parameters/UserID"
+      responses:
+        "200":
+          description: The new password. No other call returns it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Password"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /roles:
+    get:
+      operationId: listRoles
+      x-permission: users.read
+      tags: [roles]
+      summary: List the roles, the built-in ones first
+      responses:
+        "200":
+          description: Every role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Roles"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /roles/{name}:
+    put:
+      operationId: setRole
+      x-permission: roles.write
+      tags: [roles]
+      summary: Add a role, or replace it
+      description: >-
+        The change counts at once for each user with the role. Nobody can give a
+        permission that they do not have.
+      parameters:
+        - $ref: "#/components/parameters/RoleName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleFields"
+      responses:
+        "200":
+          description: The role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Role"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteRole
+      x-permission: roles.write
+      tags: [roles]
+      summary: Remove a role, and take it from its users
+      parameters:
+        - $ref: "#/components/parameters/RoleName"
+      responses:
+        "204":
+          description: The role is gone.
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
@@ -619,6 +887,26 @@ components:
       schema:
         type: boolean
         default: false
+    UserID:
+      name: id
+      in: path
+      required: true
+      description: The ID of the user in Keycloak.
+      schema:
+        type: string
+    RoleName:
+      name: name
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-z][a-z0-9-]{1,39}$
+    Search:
+      name: search
+      in: query
+      description: Only the users with this text in a name or the email address.
+      schema:
+        type: string
   responses:
     Error:
       description: The call failed, and changed nothing unless it says so.
@@ -1139,3 +1427,185 @@ components:
         nextPageToken:
           type: string
           description: The pageToken of the next page. Empty on the last one.
+    Permission:
+      type: string
+      description: >-
+        Lets a user do one kind of thing. A permission to change something comes
+        with what its screen has to read, such as stations.read. Of the OCPP
+        commands, charging.control allows the ones that start and stop a charge
+        and unlock a connector, and stations.command allows all.
+      enum:
+        - stations.read
+        - stations.write
+        - stations.secure
+        - stations.command
+        - charging.control
+        - sites.read
+        - sites.write
+        - tokens.read
+        - tokens.write
+        - sessions.read
+        - audit.read
+        - users.read
+        - users.write
+        - roles.write
+    RoleFields:
+      type: object
+      additionalProperties: false
+      required:
+        - description
+        - permissions
+      properties:
+        description:
+          type: string
+          maxLength: 255
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+    Role:
+      type: object
+      required:
+        - name
+        - description
+        - permissions
+        - builtIn
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Permission"
+        builtIn:
+          type: boolean
+          description: Nobody can change or remove a built-in role.
+    Roles:
+      type: object
+      required:
+        - roles
+      properties:
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Role"
+    UserFields:
+      type: object
+      additionalProperties: false
+      required:
+        - enabled
+        - roles
+      properties:
+        email:
+          type: string
+          maxLength: 255
+        firstName:
+          type: string
+          maxLength: 255
+        lastName:
+          type: string
+          maxLength: 255
+        enabled:
+          type: boolean
+          description: A user that is not enabled cannot sign in.
+        roles:
+          type: array
+          description: The names of the roles. The user may do what any allows.
+          items:
+            type: string
+    NewUser:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - enabled
+        - roles
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: What the user signs in with. It cannot change.
+        email:
+          type: string
+          maxLength: 255
+        firstName:
+          type: string
+          maxLength: 255
+        lastName:
+          type: string
+          maxLength: 255
+        enabled:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+    User:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - firstName
+        - lastName
+        - enabled
+        - roles
+        - createdAt
+        - keycloakAdmin
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        enabled:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        keycloakAdmin:
+          type: boolean
+          description: >-
+            An administrator of Keycloak, that only its console can change.
+    Users:
+      type: object
+      required:
+        - users
+        - nextPageToken
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        nextPageToken:
+          type: string
+          description: The pageToken of the next page. Empty on the last one.
+    CreatedUser:
+      type: object
+      required:
+        - user
+        - password
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        password:
+          type: string
+    Password:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string

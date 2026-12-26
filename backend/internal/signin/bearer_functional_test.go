@@ -5,6 +5,7 @@ package signin_test
 import (
 	"errors"
 	"net/http"
+	"reflect"
 	"testing"
 	"time"
 
@@ -50,7 +51,7 @@ func TestService_AcceptsAnAccessToken(t *testing.T) {
 			},
 			want: user.User{
 				Subject: subject, Name: "service-account-billing",
-				Role: user.RoleOperator,
+				Roles: operator, Permissions: nil,
 			},
 		},
 		"of another provider": {
@@ -58,20 +59,21 @@ func TestService_AcceptsAnAccessToken(t *testing.T) {
 				audienceClaim: audience, rolesClaim: operator,
 			},
 			want: user.User{
-				Subject: subject, Name: subject, Role: user.RoleOperator,
+				Subject: subject, Name: subject, Roles: operator,
+				Permissions: nil,
 			},
 		},
 		"without a role": {
 			claims: map[string]any{audienceClaim: audience},
 			want: user.User{
-				Subject: subject, Name: subject, Role: user.RoleNone,
+				Subject: subject, Name: subject, Roles: nil, Permissions: nil,
 			},
 		},
 	} {
 		got, err := client.authorized(
 			"bearer " + client.provider.sign(test.claims),
 		)
-		if err != nil || got != test.want {
+		if err != nil || !reflect.DeepEqual(got, test.want) {
 			t.Errorf("%s: %+v, %v; want %+v", name, got, err, test.want)
 		}
 	}

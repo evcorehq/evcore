@@ -32,9 +32,25 @@ func (l *Logins) Add(
 		return fmt.Errorf("postgres: remove unused logins: %w", err)
 	}
 
-	err = l.queries.SetLogin(ctx, toLoginRow(key, login))
+	row, err := toLoginRow(key, login)
+	if err != nil {
+		return err
+	}
+
+	err = l.queries.SetLogin(ctx, row)
 	if err != nil {
 		return fmt.Errorf("postgres: add login: %w", err)
+	}
+
+	return nil
+}
+
+// Recheck has the provider confirm the user at the next request of each
+// browser. So a new role or a disabled account counts at once.
+func (l *Logins) Recheck(ctx context.Context, subject string) error {
+	err := l.queries.RecheckLogins(ctx, subject)
+	if err != nil {
+		return fmt.Errorf("postgres: recheck logins: %w", err)
 	}
 
 	return nil
@@ -79,7 +95,7 @@ func (l *Logins) Renew(
 
 	switch {
 	case renewErr == nil:
-		err = queries.SetLogin(ctx, toLoginRow(key, renewed))
+		err = replaceLogin(ctx, queries, key, renewed)
 	case errors.Is(renewErr, signin.ErrSignedOut):
 		_, err = queries.RemoveLogin(ctx, key[:])
 	default:
@@ -98,16 +114,32 @@ func (l *Logins) Renew(
 	return renewed, renewErr
 }
 
-func toLoginRow(key signin.Key, login signin.Login) gen.SetLoginParams {
+func replaceLogin(
+	ctx context.Context, queries *gen.Queries, key signin.Key,
+	login signin.Login,
+) error {
+	row, err := toLoginRow(key, login)
+	if err != nil {
+		return err
+	}
+
+	return queries.SetLogin(ctx, row) //nolint:wrapcheck // the caller does
+}
+
+func toLoginRow(
+	key signin.Key, login signin.Login,
+) (gen.SetLoginParams, error) {
+	roles, err := toList(login.User.Roles)
+
 	return gen.SetLoginParams{
 		Key:          key[:],
 		Subject:      login.User.Subject,
 		Name:         login.User.Name,
-		Role:         string(login.User.Role),
+		Roles:        roles,
 		RefreshToken: login.RefreshToken,
 		IDToken:      login.IDToken,
 		CheckedUntil: login.CheckedUntil,
-	}
+	}, err
 }
 
 // fromLoginRow returns the login of a row, or the reason that there is none.
@@ -120,10 +152,16 @@ func fromLoginRow(row gen.CsmsLogin, err error) (signin.Login, error) {
 		return signin.Login{}, fmt.Errorf("postgres: read login: %w", err)
 	}
 
+	roles, err := fromList[string](row.Roles)
+	if err != nil {
+		return signin.Login{}, err
+	}
+
 	return signin.Login{
 		CheckedUntil: row.CheckedUntil,
 		User: user.User{
-			Subject: row.Subject, Name: row.Name, Role: user.Role(row.Role),
+			Subject: row.Subject, Name: row.Name, Roles: roles,
+			Permissions: nil,
 		},
 		RefreshToken: row.RefreshToken,
 		IDToken:      row.IDToken,

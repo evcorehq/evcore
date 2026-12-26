@@ -31,9 +31,15 @@ type visitor struct {
 	user user.User
 }
 
-func newVisitor(role user.Role, err error) visitor {
+func newVisitor(err error, roles ...string) visitor {
 	return visitor{
-		user: user.User{Subject: "", Name: "ana", Role: role}, err: err,
+		user: user.User{
+			Subject: "", Name: "ana", Roles: roles,
+			Permissions: user.PermissionsOf(
+				user.Held(user.BuiltInRoles(), roles),
+			),
+		},
+		err: err,
 	}
 }
 
@@ -59,7 +65,7 @@ func get(t *testing.T, method, path string) *httptest.ResponseRecorder {
 
 	recorder := httptest.NewRecorder()
 	web.NewHandler(
-		files, newVisitor(user.RoleNone, nil), http.NotFoundHandler(), "",
+		files, newVisitor(nil), http.NotFoundHandler(), "",
 	).ServeHTTP(
 		recorder, httptest.NewRequestWithContext(
 			t.Context(), method, path, http.NoBody,
@@ -127,7 +133,12 @@ func TestNewHandler_Refuses(t *testing.T) {
 func TestNewHandler_SaysWhoIsSignedIn(t *testing.T) {
 	t.Parallel()
 
-	const usersPage = "/auth/admin/evcore/console/#/evcore/users"
+	const (
+		console = "/auth/admin/evcore/console/"
+		start   = `{"name":"ana","permissions":`
+		viewer  = start + `["stations.read","sites.read","tokens.read",` +
+			`"sessions.read","audit.read"],`
+	)
 
 	keycloak := "127.0.0.1:0"
 
@@ -137,28 +148,30 @@ func TestNewHandler_SaysWhoIsSignedIn(t *testing.T) {
 		body     string
 		status   int
 	}{
-		"an admin": {
-			visitor:  newVisitor(user.RoleAdmin, nil),
+		"an administrator of Keycloak": {
+			visitor:  newVisitor(nil, user.RoleKeycloakAdmin),
 			keycloak: keycloak, status: http.StatusOK,
-			body: `{"name":"ana","role":"admin","usersPage":"` +
-				usersPage + `"}`,
+			body: start + `[],"managesUsers":true,"console":"` +
+				console + `"}`,
 		},
-		"an admin of another provider": {
-			visitor:  newVisitor(user.RoleAdmin, nil),
+		"a user of another provider": {
+			visitor: newVisitor(
+				nil, user.RoleViewer, user.RoleKeycloakAdmin,
+			),
 			keycloak: "", status: http.StatusOK,
-			body: `{"name":"ana","role":"admin","usersPage":""}`,
+			body: viewer + `"managesUsers":false,"console":""}`,
 		},
 		"a viewer": {
-			visitor:  newVisitor(user.RoleViewer, nil),
+			visitor:  newVisitor(nil, user.RoleViewer),
 			keycloak: keycloak, status: http.StatusOK,
-			body: `{"name":"ana","role":"viewer","usersPage":""}`,
+			body: viewer + `"managesUsers":true,"console":""}`,
 		},
 		"nobody": {
-			visitor:  newVisitor(user.RoleNone, signin.ErrSignedOut),
+			visitor:  newVisitor(signin.ErrSignedOut),
 			keycloak: keycloak, status: http.StatusOK, body: "null",
 		},
 		"a failure": {
-			visitor:  newVisitor(user.RoleNone, errAway),
+			visitor:  newVisitor(errAway),
 			keycloak: keycloak, status: http.StatusServiceUnavailable, body: "",
 		},
 	} {
@@ -191,7 +204,7 @@ func TestNewHandler_ForwardsToKeycloak(t *testing.T) {
 	defer keycloak.Close()
 
 	handler := web.NewHandler(
-		fstest.MapFS{}, newVisitor(user.RoleNone, nil),
+		fstest.MapFS{}, newVisitor(nil),
 		http.NotFoundHandler(),
 		strings.TrimPrefix(keycloak.URL, "http://"),
 	)
@@ -236,7 +249,7 @@ func TestNewHandler_RefusesAnotherSite(t *testing.T) {
 
 	recorder := httptest.NewRecorder()
 	web.NewHandler(
-		fstest.MapFS{}, newVisitor(user.RoleNone, nil),
+		fstest.MapFS{}, newVisitor(nil),
 		http.NotFoundHandler(), "",
 	).ServeHTTP(recorder, request)
 

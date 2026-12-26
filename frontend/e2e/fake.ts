@@ -1,4 +1,6 @@
 import type { Page, Route } from '@playwright/test';
+import { permissions } from '../src/lib/permissions.ts';
+import type { Permission } from '../src/lib/session.svelte.ts';
 
 interface Call {
     method: string;
@@ -96,6 +98,90 @@ const entry = {
     status: 502,
 };
 
+const users = [
+    {
+        id: 'u1',
+        name: 'ana',
+        email: 'ana@example.org',
+        firstName: 'Ana',
+        lastName: 'Ruiz',
+        enabled: true,
+        roles: ['admin'],
+        createdAt: '2026-05-04T10:00:00Z',
+        keycloakAdmin: false,
+    },
+    {
+        id: 'u2',
+        name: 'ben',
+        email: '',
+        firstName: '',
+        lastName: '',
+        enabled: false,
+        roles: ['night-shift'],
+        createdAt: '2026-05-04T10:00:00Z',
+        keycloakAdmin: false,
+    },
+    {
+        id: 'u3',
+        name: 'root',
+        email: '',
+        firstName: '',
+        lastName: '',
+        enabled: true,
+        roles: [],
+        createdAt: '2026-05-04T10:00:00Z',
+        keycloakAdmin: true,
+    },
+];
+
+const reads: Permission[] = [
+    'stations.read',
+    'sites.read',
+    'tokens.read',
+    'sessions.read',
+    'audit.read',
+];
+
+const operates: Permission[] = [
+    ...reads,
+    'stations.write',
+    'stations.secure',
+    'stations.command',
+    'charging.control',
+    'sites.write',
+    'tokens.write',
+];
+
+/** What each role of the tests allows. */
+export const roles = {
+    viewer: reads,
+    operator: operates,
+    admin: permissions,
+    manager: ['users.read', 'users.write', 'roles.write'],
+    nobody: [],
+} satisfies Record<string, Permission[]>;
+
+const listed = [
+    {
+        name: 'admin',
+        description: 'Everything',
+        permissions,
+        builtIn: true,
+    },
+    {
+        name: 'viewer',
+        description: 'Sees',
+        permissions: reads,
+        builtIn: true,
+    },
+    {
+        name: 'night-shift',
+        description: 'Night',
+        permissions: ['stations.read', 'charging.control'],
+        builtIn: false,
+    },
+];
+
 const answers: Record<string, unknown> = {
     'GET /stations': { stations: [station, newStation], nextPageToken: '' },
     'POST /stations': {
@@ -114,6 +200,10 @@ const answers: Record<string, unknown> = {
     'GET /tokens': { tokens, nextPageToken: '' },
     'GET /tokens/CARD-A': tokens[0],
     'GET /sessions': { sessions: [openCharge], nextPageToken: '' },
+    'GET /users': { users, nextPageToken: '' },
+    'POST /users': { user: users[1], password: 'the-first-password' },
+    'POST /users/u2/password': { password: 'the-new-password' },
+    'GET /roles': { roles: listed },
     'GET /audit': { entries: [entry], nextPageToken: '' },
 };
 
@@ -145,8 +235,13 @@ export class FakeCsms {
         await this.#page.goto(path, { waitUntil: 'networkidle' });
     }
 
-    openAs(role: 'operator' | 'viewer', path: string): Promise<void> {
-        return this.open(path, { name: 'ana', role, usersPage: '' });
+    openAs(role: keyof typeof roles, path: string): Promise<void> {
+        return this.open(path, {
+            name: 'ana',
+            permissions: roles[role],
+            managesUsers: true,
+            console: '',
+        });
     }
 
     /** Gives another answer to a call, such as "GET /tokens". */

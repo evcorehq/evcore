@@ -9,6 +9,7 @@ import (
 	"github.com/evcorehq/evcore/backend/internal/signin"
 	"github.com/evcorehq/evcore/backend/internal/site"
 	"github.com/evcorehq/evcore/backend/internal/token"
+	"github.com/evcorehq/evcore/backend/internal/user"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -111,10 +112,15 @@ func explain(err error) (int, string) {
 	switch {
 	case errors.Is(err, signin.ErrSignedOut):
 		return http.StatusUnauthorized, "nobody is signed in"
-	case errors.Is(err, token.ErrNotFound), errors.Is(err, site.ErrNotFound):
+	case errors.Is(err, user.ErrForbidden):
+		return http.StatusForbidden, err.Error()
+	case errors.Is(err, user.ErrConflict):
+		return http.StatusConflict, err.Error()
+	case errors.Is(err, token.ErrNotFound), errors.Is(err, site.ErrNotFound),
+		errors.Is(err, user.ErrNotFound):
 		return http.StatusNotFound, err.Error()
 	case errors.Is(err, errBadRequest), errors.Is(err, site.ErrInvalid),
-		errors.Is(err, token.ErrInvalidID):
+		errors.Is(err, token.ErrInvalidID), errors.Is(err, user.ErrInvalid):
 		return http.StatusBadRequest, err.Error()
 	default:
 		return http.StatusServiceUnavailable,
@@ -140,6 +146,11 @@ func explainEngine(refusal *status.Status) (int, string) {
 		return http.StatusBadGateway,
 			"the engine failed; the log has the reason"
 	}
+}
+
+// errorOf is an error in the log.
+func errorOf(err error) slog.Attr {
+	return slog.Any(errorField, err)
 }
 
 func writeError(writer http.ResponseWriter, code int, message string) {
