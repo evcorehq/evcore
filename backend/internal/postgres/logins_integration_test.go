@@ -60,15 +60,21 @@ func addLogin(t *testing.T) (*postgres.Logins, signin.Key) {
 func TestLogins_GetAndRemove(t *testing.T) {
 	t.Parallel()
 
-	logins, key := addLogin(t)
+	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey("cookie")
+	want := newLogin()
+
+	err := logins.Add(t.Context(), key, want)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	got, err := logins.Get(t.Context(), key)
-	if err != nil || !sameLogin(got, newLogin()) {
+	if err != nil || !sameLogin(got, want) {
 		t.Errorf("Get = %+v, %v", got, err)
 	}
 
 	got, err = logins.Remove(t.Context(), key)
-	if err != nil || !sameLogin(got, newLogin()) {
+	if err != nil || !sameLogin(got, want) {
 		t.Errorf("Remove = %+v, %v", got, err)
 	}
 
