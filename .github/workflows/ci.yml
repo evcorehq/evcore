@@ -256,6 +256,14 @@ jobs:
       - name: Install the packages
         run: npm ci
 
+      - name: Check that the types match the API contract
+        run: |
+          npm run generate
+          if ! git diff --exit-code src/lib/contract.ts; then
+            echo "::error::src/lib/contract.ts is out of date. Run npm run generate and commit the result."
+            exit 1
+          fi
+
       - name: Lint
         run: npm run lint
 

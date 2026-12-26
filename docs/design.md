@@ -168,6 +168,12 @@ The Go module is in `backend/`:
 - **The browser runs only the scripts of the build.** Each page has a content
   security policy with the hash of its inline script, and loads nothing from
   another host.
+- **The types come from the API contract.** `npm run generate` writes
+  `frontend/src/lib/contract.ts`, and CI fails when it is out of date.
+- **The lists that a station changes ask for news every five seconds**, while
+  the user sees the page.
+- **A viewer sees no button that changes something.** That is a help, not the
+  protection: the API checks the role of each call.
 - **It listens on `127.0.0.1:8081`** until the operator sets a certificate or a
   proxy.
 - **TypeScript stays at version 6** until typescript-eslint, which checks the
@@ -222,7 +228,8 @@ Each step gives a package that installs and works.
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
    done. So are the sign-in, with Keycloak in the package, the charging
-   sessions and the JSON API. Next: the screens.
+   sessions, the JSON API and the screens. Next: optional zero trust, with a
+   certificate authority for the stations.
 3. Tariffs, and a charge detail record for each finished session.
 4. The OCPI engine joins the package, and the CSMS gives it the locations,
    sessions, tariffs and records.

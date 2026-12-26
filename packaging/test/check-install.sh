@@ -156,6 +156,10 @@ script="$(curl --silent localhost:8081 \
   | sed -n 's/.*href="\.\([^"]*\.js\)".*/\1/p' | head -n 1)"
 equal "a script of the page" "$(curl --silent --output /dev/null \
   --write-out '%{http_code}' "localhost:8081${script:-/none}")" 200
+for page in station sites tokens sessions audit; do
+  equal "the page /${page}" "$(curl --silent --output /dev/null \
+    --write-out '%{http_code}' "localhost:8081/${page}")" 200
+done
 
 step "sign in"
 grep -q null <<<"$("${tools}/test-sign-in" -password wrong)" \

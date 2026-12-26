@@ -18,6 +18,7 @@ import (
 const (
 	root       = "/"
 	page       = "<h1>EVCore</h1>"
+	sites      = "<h1>Sites</h1>"
 	script     = "export {}"
 	scriptFile = "_app/immutable/start.js"
 )
@@ -49,7 +50,7 @@ func get(t *testing.T, method, path string) *httptest.ResponseRecorder {
 	files := fstest.MapFS{}
 
 	for name, content := range map[string]string{
-		"index.html": page, scriptFile: script,
+		"index.html": page, scriptFile: script, "sites.html": sites,
 	} {
 		file := new(fstest.MapFile)
 		file.Data = []byte(content)
@@ -73,6 +74,7 @@ func TestNewHandler_ServesTheFiles(t *testing.T) {
 
 	for _, test := range []struct{ path, body, cache string }{
 		{path: root, body: page, cache: "no-cache"},
+		{path: "/sites", body: sites, cache: "no-cache"},
 		{
 			path: root + scriptFile, body: script,
 			cache: "public, max-age=31536000, immutable",
@@ -113,6 +115,7 @@ func TestNewHandler_Refuses(t *testing.T) {
 	}{
 		{"an unknown path", http.MethodGet, "/no", http.StatusNotFound},
 		{"the list of a folder", http.MethodGet, "/_app/", http.StatusNotFound},
+		{"a page as a folder", http.MethodGet, "/sites/", http.StatusNotFound},
 		{"a change", http.MethodPost, root, http.StatusMethodNotAllowed},
 	} {
 		if got := get(t, test.method, test.path).Code; got != test.want {

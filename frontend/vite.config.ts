@@ -26,6 +26,13 @@ export default defineConfig({
             },
         }),
     ],
+    // "npm run dev" shows the data of the csms on this host. Open it as
+    // http://localhost:5173, because the sign-in is for localhost.
+    server: {
+        proxy: Object.fromEntries(
+            ['/api', '/auth'].map((path) => [path, 'http://localhost:8081']),
+        ),
+    },
     // The licences of the packages in the build ship with it.
     build: { license: { fileName: 'licenses.md' } },
 });

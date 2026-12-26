@@ -8,6 +8,8 @@ import ts from 'typescript-eslint';
 
 export default defineConfig(
     includeIgnoreFile(path.resolve(import.meta.dirname, '.gitignore')),
+    // "npm run generate" writes this file.
+    { ignores: ['src/lib/contract.ts'] },
     js.configs.recommended,
     svelte.configs.recommended,
     {
@@ -27,8 +29,20 @@ export default defineConfig(
         rules: { 'no-undef': 'off' },
     },
     {
-        files: ['**/*.svelte'],
+        files: ['**/*.svelte', '**/*.svelte.ts'],
         languageOptions: { parserOptions: { parser: ts.parser } },
+    },
+    {
+        // ESLint sees a component of another file as "any". svelte-check knows
+        // its types, and checks them.
+        files: ['**/*.svelte'],
+        rules: {
+            '@typescript-eslint/no-unsafe-argument': 'off',
+            '@typescript-eslint/no-unsafe-assignment': 'off',
+            '@typescript-eslint/no-unsafe-call': 'off',
+            '@typescript-eslint/no-unsafe-member-access': 'off',
+            '@typescript-eslint/no-unsafe-return': 'off',
+        },
     },
     prettier,
     svelte.configs.prettier,
