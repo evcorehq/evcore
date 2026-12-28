@@ -41,6 +41,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Build System
 
+- CI and the release build use Go 1.26.12, the latest patch of Go 1.26. Before,
+  they used 1.26.0.
 - Dependabot looks for new versions on the first day of every other month, at
   00:00 UTC, and no longer every Monday.
 
