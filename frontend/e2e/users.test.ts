@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { FakeCsms } from './fake.ts';
+import { everywhere, FakeCsms } from './fake.ts';
 
 test('a new user shows the first password', async ({ page }) => {
     const csms = new FakeCsms(page);
@@ -112,7 +112,7 @@ test('another provider manages its users', async ({ page }) => {
     const csms = new FakeCsms(page);
     await csms.open('/users', {
         name: 'ana',
-        permissions: ['users.read', 'users.write'],
+        grants: [everywhere(['users.read', 'users.write'])],
         managesUsers: false,
         console: '',
     });
@@ -144,7 +144,12 @@ test('an admin defines a role', async ({ page }) => {
             method: 'PUT',
             path: '/roles/support',
             query: '',
-            body: { description: '', permissions: ['charging.control'] },
+            body: {
+                description: '',
+                permissions: ['charging.control'],
+                everySite: true,
+                sites: [],
+            },
         },
     ]);
     expect(csms.errors).toEqual([]);
@@ -167,7 +172,7 @@ test('a role with few permissions sees few buttons', async ({ page }) => {
     const csms = new FakeCsms(page);
     await csms.open('/station?id=CP001', {
         name: 'eva',
-        permissions: ['stations.read', 'charging.control'],
+        grants: [everywhere(['stations.read', 'charging.control'])],
         managesUsers: true,
         console: '',
     });

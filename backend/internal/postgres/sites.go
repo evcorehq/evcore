@@ -8,11 +8,9 @@ import (
 
 	"github.com/evcorehq/evcore/backend/internal/postgres/gen"
 	"github.com/evcorehq/evcore/backend/internal/site"
+	"github.com/evcorehq/evcore/backend/internal/user"
 	"github.com/jackc/pgx/v5/pgconn"
 )
-
-// NoSite is the site of a station that has none.
-const NoSite = 0
 
 // Sites is the table of the sites, and of the stations in them. Build it with
 // [NewSites]. It is safe for concurrent use.
@@ -34,7 +32,7 @@ func (s *Sites) Add(ctx context.Context, added site.Site) (int64, error) {
 		Longitude: added.Longitude, TimeZone: added.TimeZone,
 	})
 	if err != nil {
-		return NoSite, fmt.Errorf("postgres: add site: %w", err)
+		return user.NoSite, fmt.Errorf("postgres: add site: %w", err)
 	}
 
 	return siteID, nil
@@ -67,13 +65,18 @@ func (s *Sites) Get(ctx context.Context, siteID int64) (site.Site, error) {
 	return fromSiteRow(row), nil
 }
 
-// List returns at most maximum sites with an id after the given one.
+// List returns at most maximum sites in scope with an id after the given one.
 func (s *Sites) List(
-	ctx context.Context, after int64, maximum int32,
+	ctx context.Context, scope user.Scope, after int64, maximum int32,
 ) ([]site.Site, error) {
-	rows, err := s.queries.ListSites(
-		ctx, gen.ListSitesParams{After: after, Maximum: maximum},
-	)
+	wanted, err := toList(scope.Sites)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := s.queries.ListSites(ctx, gen.ListSitesParams{
+		After: after, Maximum: maximum, EverySite: scope.Every, Sites: wanted,
+	})
 	if err != nil {
 		return nil, fmt.Errorf("postgres: list sites: %w", err)
 	}
@@ -94,27 +97,45 @@ func (s *Sites) Remove(ctx context.Context, siteID int64) error {
 	return siteChange("remove", count, err)
 }
 
-// OfStation returns the id of the site of a station, or [NoSite].
+// OfStation returns the id of the site of a station, or [user.NoSite].
 func (s *Sites) OfStation(
 	ctx context.Context, stationID string,
 ) (int64, error) {
 	siteID, err := s.queries.GetStationSite(ctx, stationID)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return NoSite, fmt.Errorf("postgres: get site of station: %w", err)
+		return user.NoSite, fmt.Errorf("postgres: get site of station: %w", err)
 	}
 
 	return siteID, nil
 }
 
-// Move puts a station in a site, or in none for [NoSite]. It returns
+// StationsIn returns at most maximum stations of the sites, ordered by their
+// ids, after the given one. The ids are in lower case.
+func (s *Sites) StationsIn(
+	ctx context.Context, sites []int64, after string, maximum int32,
+) ([]string, error) {
+	wanted, err := toList(sites)
+	if err != nil {
+		return nil, err
+	}
+
+	stations, err := s.queries.ListStations(ctx, gen.ListStationsParams{
+		After: after, Sites: wanted, Maximum: maximum,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list stations of sites: %w", err)
+	}
+
+	return stations, nil
+}
+
+// Move puts a station in a site, or in none for [user.NoSite]. It returns
 // [site.ErrNotFound] when there is no such site.
 func (s *Sites) Move(
 	ctx context.Context, stationID string, siteID int64,
 ) error {
-	const foreignKeyViolation = "23503"
-
 	var err error
-	if siteID == NoSite {
+	if siteID == user.NoSite {
 		err = s.queries.RemoveStationSite(ctx, stationID)
 	} else {
 		err = s.queries.SetStationSite(ctx, gen.SetStationSiteParams{
@@ -122,8 +143,7 @@ func (s *Sites) Move(
 		})
 	}
 
-	refused, ok := errors.AsType[*pgconn.PgError](err)
-	if ok && refused.Code == foreignKeyViolation {
+	if isMissing(err) {
 		return site.ErrNotFound
 	}
 
@@ -132,6 +152,16 @@ func (s *Sites) Move(
 	}
 
 	return nil
+}
+
+// isMissing reports whether err is about a row that another one names and that
+// is not there.
+func isMissing(err error) bool {
+	const foreignKeyViolation = "23503"
+
+	refused, ok := errors.AsType[*pgconn.PgError](err)
+
+	return ok && refused.Code == foreignKeyViolation
 }
 
 // siteChange returns the error of a statement that changes one site.

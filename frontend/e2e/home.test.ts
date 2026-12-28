@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { FakeCsms, roles } from './fake.ts';
+import { everywhere, FakeCsms, roles } from './fake.ts';
 
 test('a visitor can sign in', async ({ page }) => {
     const csms = new FakeCsms(page);
@@ -20,7 +20,7 @@ test('an administrator opens Keycloak, and signs out', async ({ page }) => {
     const console = '/auth/admin/evcore/console/';
     await csms.open('/', {
         name: 'ana',
-        permissions: roles.admin,
+        grants: [everywhere(roles.admin)],
         managesUsers: true,
         console,
     });

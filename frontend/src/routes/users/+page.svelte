@@ -54,17 +54,14 @@
     /** A new password, which the API tells only once. */
     let secret = $state.raw<{ name: string; password: string } | null>(null);
 
-    /** Whether the user may give a role. The API checks it again. */
-    function mayGive(role: Role): boolean {
-        return role.permissions.every((permission) => session.may(permission));
-    }
-
     /** Returns why the user may not change an account, or nothing. */
     function obstacle(account: Account): string {
         if (account.name === session.user?.name) return 'This is you';
         if (account.keycloakAdmin) return 'Change it in Keycloak';
         const has = roles.filter(({ name }) => account.roles.includes(name));
-        return has.every(mayGive) ? '' : 'May do more than you';
+        return has.every((role) => session.covers(role))
+            ? ''
+            : 'May do more than you';
     }
 
     function fullName({ firstName, lastName }: Account): string {
@@ -312,7 +309,7 @@
                     type="checkbox"
                     value={role.name}
                     bind:group={chosen}
-                    disabled={!mayGive(role)}
+                    disabled={!session.covers(role)}
                 />
                 <span>
                     {role.name}

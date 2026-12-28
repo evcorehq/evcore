@@ -11,6 +11,7 @@ import (
 
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/session"
+	"github.com/evcorehq/evcore/backend/internal/user"
 	"github.com/evcorehq/testkit/testdb"
 )
 
@@ -40,6 +41,7 @@ func at(minutes, wattHours int64) *session.Reading {
 func newFilter() session.Filter {
 	var filter session.Filter
 
+	filter.Scope = user.Everywhere()
 	filter.Maximum = maxSessions
 
 	return filter
@@ -78,7 +80,12 @@ func charge() ([]*session.Update, session.Session) {
 	end.Last = at(early, lastEnergy)
 	end.EndedAt = end.Last.At
 
-	want := session.Session{Facts: start.Facts, Key: start.Key, ID: firstID}
+	want := session.Session{
+		Facts:  start.Facts,
+		Key:    start.Key,
+		ID:     firstID,
+		SiteID: user.NoSite,
+	}
 	want.EndedAt, want.StopReason, want.Last = end.EndedAt, end.StopReason,
 		end.Last
 

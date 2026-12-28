@@ -64,18 +64,21 @@ false
 | [`Permissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Permissions) | Permissions are a set, in the order of AllPermissions. |
 | [`AllPermissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#AllPermissions) | AllPermissions returns every permission. |
 | [`NewPermissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewPermissions) | NewPermissions returns the set of the names, and of what comes with them. |
-| [`PermissionsOf`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#PermissionsOf) | PermissionsOf returns what the roles allow together. |
 | [`Profile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Profile) | Profile is what a user manager can change in an Account. |
 | [`Role`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Role) | Role is a name for some permissions. |
 | [`BuiltInRoles`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#BuiltInRoles) | BuiltInRoles returns the roles that are always there. |
 | [`Held`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Held) | Held returns the roles with the names. |
 | [`NewRole`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewRole) | NewRole returns a role of the operator, or ErrInvalid. |
+| [`Scope`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Scope) | Scope is where a role counts. |
+| [`Everywhere`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Everywhere) | Everywhere returns the scope with every site. |
+| [`NewScope`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewScope) | NewScope returns the scope with the sites, or ErrInvalid when there is none. |
 | [`User`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#User) | User is a person that signed in, or a program with an access token. |
 | [`RoleAdmin`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleAdmin) | The names of the roles that are always there. |
 | [`RoleOperator`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleOperator) | The names of the roles that are always there. |
 | [`RoleViewer`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleViewer) | The names of the roles that are always there. |
 | [`RoleKeycloakAdmin`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleKeycloakAdmin) | RoleKeycloakAdmin may use the console of Keycloak. |
 | [`RoleAPI`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleAPI) | RoleAPI puts the API in the audience of an access token. |
+| [`NoSite`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NoSite) | NoSite is the site of what belongs to none, such as a new station. |
 | [`ErrNotFound`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ErrNotFound) | ErrNotFound reports that there is no such user or role. |
 | [`ErrInvalid`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ErrInvalid) | ErrInvalid reports a user or a role that cannot exist. |
 | [`ErrForbidden`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ErrForbidden) | ErrForbidden reports a change that the rights of the caller do not allow. |

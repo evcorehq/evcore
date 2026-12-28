@@ -37,7 +37,6 @@ from it.
 | [`NewSites`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/postgres#NewSites) | NewSites returns the sites of conn. |
 | [`Tokens`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/postgres#Tokens) | Tokens is the token table. |
 | [`NewTokens`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/postgres#NewTokens) | NewTokens returns the token table of conn. |
-| [`NoSite`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/postgres#NoSite) | NoSite is the site of a station that has none. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/postgres).
 This package is part of [`backend`](../../README.md).

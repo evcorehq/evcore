@@ -16,6 +16,8 @@ type operation struct {
 	name string
 	// route is the method and the path after [Prefix].
 	route string
+	// at finds the site where the user needs the permission.
+	at place
 	// permission is what a user needs to make the call. The contract has it as
 	// x-permission.
 	permission user.Permission
@@ -65,7 +67,7 @@ func callerOf(ctx context.Context) user.User {
 	caller, found := ctx.Value(callerKey{}).(user.User)
 	if !found {
 		return user.User{
-			Subject: "", Name: "", Roles: nil, Permissions: nil,
+			Subject: "", Name: "", Roles: nil, Granted: nil,
 		}
 	}
 
@@ -84,60 +86,88 @@ func (h *handler) stationCalls() []operation {
 	return []operation{
 		{
 			h.answer(h.listStations), "listStations", "GET /stations",
-			user.ReadStations,
+			anywhere(), user.ReadStations,
 		},
 		{
 			h.answer(h.createStation), "createStation", "POST /stations",
-			user.WriteStations,
+			anywhere(), user.WriteStations,
 		},
 		{
 			h.answer(h.getStation), "getStation", "GET /stations/{id}",
-			user.ReadStations,
+			h.atStation(), user.ReadStations,
 		},
 		{
 			h.answer(h.deleteStation), "deleteStation",
-			"DELETE /stations/{id}", user.WriteStations,
+			"DELETE /stations/{id}", h.atStation(), user.WriteStations,
 		},
 		{
 			h.answer(h.setStationSite), "setStationSite",
-			"PUT /stations/{id}/site", user.WriteStations,
+			"PUT /stations/{id}/site", h.atStation(), user.WriteStations,
 		},
 		{
 			h.answer(h.secureStation), "secureStation",
-			"PUT /stations/{id}/security", user.SecureStations,
+			"PUT /stations/{id}/security", h.atStation(), user.SecureStations,
 		},
 		{
-			h.commands, "sendCommand",
-			"POST /stations/{id}/commands/{action}", user.CommandStations,
+			h.commands,
+			"sendCommand",
+			"POST /stations/{id}/commands/{action}",
+			h.atStation(),
+			user.CommandStations,
 		},
 	}
 }
 
+//nolint:dupl // two tables with the same columns
 func (h *handler) siteAndTokenCalls() []operation {
 	return []operation{
-		{h.answer(h.listSites), "listSites", "GET /sites", user.ReadSites},
-		{h.answer(h.createSite), "createSite", "POST /sites", user.WriteSites},
-		{h.answer(h.getSite), "getSite", "GET /sites/{id}", user.ReadSites},
+		{
+			h.answer(h.listSites),
+			"listSites",
+			"GET /sites",
+			anywhere(),
+			user.ReadSites,
+		},
+		{
+			h.answer(h.createSite),
+			"createSite",
+			"POST /sites",
+			everywhere(),
+			user.WriteSites,
+		},
+		{
+			h.answer(h.getSite),
+			"getSite",
+			"GET /sites/{id}",
+			atSite(),
+			user.ReadSites,
+		},
 		{
 			h.answer(h.replaceSite), "replaceSite", "PUT /sites/{id}",
-			user.WriteSites,
+			atSite(), user.WriteSites,
 		},
 		{
 			h.answer(h.deleteSite), "deleteSite", "DELETE /sites/{id}",
-			user.WriteSites,
+			everywhere(), user.WriteSites,
 		},
-		{h.answer(h.listTokens), "listTokens", "GET /tokens", user.ReadTokens},
 		{
-			h.answer(h.getToken), "getToken", "GET /tokens/{id}",
+			h.answer(h.listTokens),
+			"listTokens",
+			"GET /tokens",
+			everywhere(),
 			user.ReadTokens,
 		},
 		{
+			h.answer(h.getToken), "getToken", "GET /tokens/{id}",
+			everywhere(), user.ReadTokens,
+		},
+		{
 			h.answer(h.setToken), "setToken", "PUT /tokens/{id}",
-			user.WriteTokens,
+			everywhere(), user.WriteTokens,
 		},
 		{
 			h.answer(h.deleteToken), "deleteToken", "DELETE /tokens/{id}",
-			user.WriteTokens,
+			everywhere(), user.WriteTokens,
 		},
 	}
 }
@@ -146,46 +176,59 @@ func (h *handler) recordCalls() []operation {
 	return []operation{
 		{
 			h.answer(h.listSessions), "listSessions", "GET /sessions",
-			user.ReadSessions,
+			anywhere(), user.ReadSessions,
 		},
-		{h.answer(h.listAudit), "listAudit", "GET /audit", user.ReadAudit},
+		{
+			h.answer(h.listAudit),
+			"listAudit",
+			"GET /audit",
+			everywhere(),
+			user.ReadAudit,
+		},
 	}
 }
 
+//nolint:dupl // two tables with the same columns
 func (h *handler) userCalls() []operation {
 	return []operation{
 		{
 			h.withUsers(h.listUsers), "listUsers", "GET /users",
-			user.ReadUsers,
+			everywhere(), user.ReadUsers,
 		},
 		{
 			h.withUsers(h.createUser), "createUser", "POST /users",
-			user.WriteUsers,
+			everywhere(), user.WriteUsers,
 		},
 		{
 			h.withUsers(h.getUser), "getUser", "GET /users/{id}",
-			user.ReadUsers,
+			everywhere(), user.ReadUsers,
 		},
 		{
 			h.withUsers(h.replaceUser), "replaceUser", "PUT /users/{id}",
-			user.WriteUsers,
+			everywhere(), user.WriteUsers,
 		},
 		{
 			h.withUsers(h.deleteUser), "deleteUser", "DELETE /users/{id}",
-			user.WriteUsers,
+			everywhere(), user.WriteUsers,
 		},
 		{
 			h.withUsers(h.resetPassword), "resetPassword",
-			"POST /users/{id}/password", user.WriteUsers,
+			"POST /users/{id}/password", everywhere(), user.WriteUsers,
 		},
-		{h.answer(h.listRoles), "listRoles", "GET /roles", user.ReadUsers},
+		{
+			h.answer(h.listRoles),
+			"listRoles",
+			"GET /roles",
+			everywhere(),
+			user.ReadUsers,
+		},
 		{
 			h.answer(h.setRole), "setRole", "PUT /roles/{name}",
-			user.WriteRoles,
+			everywhere(), user.WriteRoles,
 		},
 		{
 			h.answer(h.deleteRole), "deleteRole", "DELETE /roles/{name}",
-			user.WriteRoles,
+			everywhere(), user.WriteRoles,
 		},
 	}
 }

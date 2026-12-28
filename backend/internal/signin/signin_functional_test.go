@@ -227,7 +227,7 @@ func (b *browser) user() (user.User, error) {
 // isAna reports whether got is Ana with the roles.
 func isAna(got user.User, roles ...string) bool {
 	return reflect.DeepEqual(got, user.User{
-		Subject: subject, Name: "ana", Roles: roles, Permissions: nil,
+		Subject: subject, Name: "ana", Roles: roles, Granted: nil,
 	})
 }
 

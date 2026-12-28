@@ -45,6 +45,12 @@ type CsmsRole struct {
 	Name        string
 	Description string
 	Permissions json.RawMessage
+	EverySite   bool
+}
+
+type CsmsRoleSite struct {
+	RoleName string
+	SiteID   int64
 }
 
 type CsmsSession struct {

@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { permissions } from '../src/lib/permissions.ts';
-import type { Permission } from '../src/lib/session.svelte.ts';
+import type { Grant, Permission } from '../src/lib/session.svelte.ts';
 
 interface Call {
     method: string;
@@ -79,6 +79,7 @@ const openCharge = {
     id: 7,
     protocol: 'ocpp1.6',
     stationId: 'CP001',
+    siteId: 1,
     transactionId: '42',
     evseId: null,
     connectorId: 1,
@@ -161,23 +162,34 @@ export const roles = {
     nobody: [],
 } satisfies Record<string, Permission[]>;
 
+/** Returns what a role for every site allows. */
+export function everywhere(allowed: Permission[]): Grant {
+    return { permissions: allowed, everySite: true, sites: [] };
+}
+
 const listed = [
     {
         name: 'admin',
         description: 'Everything',
         permissions,
+        everySite: true,
+        sites: [],
         builtIn: true,
     },
     {
         name: 'viewer',
         description: 'Sees',
         permissions: reads,
+        everySite: true,
+        sites: [],
         builtIn: true,
     },
     {
         name: 'night-shift',
         description: 'Night',
         permissions: ['stations.read', 'charging.control'],
+        everySite: true,
+        sites: [],
         builtIn: false,
     },
 ];
@@ -195,7 +207,10 @@ const answers: Record<string, unknown> = {
         authorizationKey: 'the-only-password',
     },
     'PUT /stations/CP001/site': { ...station, siteId: null },
-    'GET /sites': { sites: [site], nextPageToken: '' },
+    'GET /sites': {
+        sites: [site, { ...site, id: 2, name: 'South lot' }],
+        nextPageToken: '',
+    },
     'POST /sites': site,
     'GET /tokens': { tokens, nextPageToken: '' },
     'GET /tokens/CARD-A': tokens[0],
@@ -238,7 +253,7 @@ export class FakeCsms {
     openAs(role: keyof typeof roles, path: string): Promise<void> {
         return this.open(path, {
             name: 'ana',
-            permissions: roles[role],
+            grants: [everywhere(roles[role])],
             managesUsers: true,
             console: '',
         });

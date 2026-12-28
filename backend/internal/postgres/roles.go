@@ -37,9 +37,17 @@ func (r *Roles) List(ctx context.Context) ([]user.Role, error) {
 			return nil, err
 		}
 
+		var sites []int64
+
+		err = json.Unmarshal(row.Sites, &sites)
+		if err != nil {
+			return nil, fmt.Errorf("postgres: read the sites: %w", err)
+		}
+
 		roles = append(roles, user.Role{
 			Name: row.Name, Description: row.Description,
 			Permissions: permissions, BuiltIn: false,
+			Scope: user.Scope{Sites: sites, Every: row.EverySite},
 		})
 	}
 
@@ -63,17 +71,27 @@ func (r *Roles) Get(ctx context.Context, name string) (user.Role, error) {
 	return roles[index], nil
 }
 
-// Set adds a role of the operator, or replaces the one with the same name.
+// Set adds a role of the operator, or replaces the one with the same name. It
+// returns [user.ErrInvalid] for a site that does not exist.
 func (r *Roles) Set(ctx context.Context, role user.Role) error {
 	permissions, err := toList(role.Permissions)
 	if err != nil {
 		return err
 	}
 
+	sites, err := toList(role.Scope.Sites)
+	if err != nil {
+		return err
+	}
+
 	err = r.queries.SetRole(ctx, gen.SetRoleParams{
 		Name: role.Name, Description: role.Description,
-		Permissions: permissions,
+		Permissions: permissions, EverySite: role.Scope.Every, Sites: sites,
 	})
+	if isMissing(err) {
+		return fmt.Errorf("%w: there is no such site", user.ErrInvalid)
+	}
+
 	if err != nil {
 		return fmt.Errorf("postgres: set role: %w", err)
 	}
@@ -95,13 +113,13 @@ func (r *Roles) Remove(ctx context.Context, name string) error {
 	return nil
 }
 
-// toList returns the names as a list in JSON.
-func toList[T ~string](names []T) (json.RawMessage, error) {
-	if names == nil {
-		names = []T{}
+// toList returns the items as a list in JSON.
+func toList[T any](items []T) (json.RawMessage, error) {
+	if items == nil {
+		items = []T{}
 	}
 
-	list, err := json.Marshal(names)
+	list, err := json.Marshal(items)
 	if err != nil {
 		return nil, fmt.Errorf("postgres: write a list: %w", err)
 	}

@@ -36,6 +36,7 @@ type Role struct {
 	Name        string
 	Description string
 	Permissions Permissions
+	Scope       Scope
 	// BuiltIn roles are always there, and nobody can change them.
 	BuiltIn bool
 }
@@ -52,23 +53,31 @@ func BuiltInRoles() []Role {
 
 	return []Role{
 		{
-			Name: RoleAdmin, BuiltIn: true, Permissions: AllPermissions(),
+			Name:        RoleAdmin,
+			BuiltIn:     true,
+			Scope:       Everywhere(),
+			Permissions: AllPermissions(),
 			Description: "Everything, also the users and the roles",
 		},
 		{
-			Name: RoleOperator, BuiltIn: true,
+			Name: RoleOperator, BuiltIn: true, Scope: Everywhere(),
 			Permissions: ordered(slices.Concat(reads, operates)),
 			Description: "Runs the stations, the sites and the tokens",
 		},
 		{
-			Name: RoleViewer, BuiltIn: true, Permissions: ordered(reads),
+			Name:        RoleViewer,
+			BuiltIn:     true,
+			Scope:       Everywhere(),
+			Permissions: ordered(reads),
 			Description: "Sees everything but the users, and changes nothing",
 		},
 	}
 }
 
 // NewRole returns a role of the operator, or [ErrInvalid].
-func NewRole(name, description string, permissions []string) (Role, error) {
+func NewRole(
+	name, description string, permissions []string, scope Scope,
+) (Role, error) {
 	if !roleName.MatchString(name) || isReserved(name) {
 		return Role{}, fmt.Errorf(
 			"%w: a name has 2 to 40 characters of a-z, 0-9 and -, starts "+
@@ -89,8 +98,16 @@ func NewRole(name, description string, permissions []string) (Role, error) {
 		return Role{}, err
 	}
 
+	if !scope.Every && !atSites().Include(set...) {
+		return Role{}, fmt.Errorf(
+			"%w: a role for some sites can only have these permissions: %q",
+			ErrInvalid, atSites(),
+		)
+	}
+
 	return Role{
-		Name: name, Description: description, Permissions: set, BuiltIn: false,
+		Name: name, Description: description, Permissions: set, Scope: scope,
+		BuiltIn: false,
 	}, nil
 }
 
@@ -107,14 +124,4 @@ func Held(roles []Role, names []string) []Role {
 	return slices.DeleteFunc(slices.Clone(roles), func(role Role) bool {
 		return !slices.Contains(names, role.Name)
 	})
-}
-
-// PermissionsOf returns what the roles allow together.
-func PermissionsOf(roles []Role) Permissions {
-	var all Permissions
-	for _, role := range roles {
-		all = append(all, role.Permissions...)
-	}
-
-	return ordered(all)
 }

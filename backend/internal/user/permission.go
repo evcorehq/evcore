@@ -45,6 +45,15 @@ func AllPermissions() Permissions {
 	}
 }
 
+// atSites returns the permissions for what a site has. The tokens, the users
+// and the audit log belong to no site.
+func atSites() Permissions {
+	return Permissions{
+		ReadStations, WriteStations, SecureStations, CommandStations,
+		ControlCharging, ReadSites, WriteSites, ReadSessions,
+	}
+}
+
 // included returns the permissions that come with one, without itself.
 func included(permission Permission) Permissions {
 	switch permission {

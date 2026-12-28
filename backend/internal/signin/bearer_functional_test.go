@@ -51,7 +51,7 @@ func TestService_AcceptsAnAccessToken(t *testing.T) {
 			},
 			want: user.User{
 				Subject: subject, Name: "service-account-billing",
-				Roles: operator, Permissions: nil,
+				Roles: operator, Granted: nil,
 			},
 		},
 		"of another provider": {
@@ -60,13 +60,13 @@ func TestService_AcceptsAnAccessToken(t *testing.T) {
 			},
 			want: user.User{
 				Subject: subject, Name: subject, Roles: operator,
-				Permissions: nil,
+				Granted: nil,
 			},
 		},
 		"without a role": {
 			claims: map[string]any{audienceClaim: audience},
 			want: user.User{
-				Subject: subject, Name: subject, Roles: nil, Permissions: nil,
+				Subject: subject, Name: subject, Roles: nil, Granted: nil,
 			},
 		},
 	} {

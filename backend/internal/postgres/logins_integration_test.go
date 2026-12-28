@@ -31,7 +31,7 @@ func newLogin() signin.Login {
 	return signin.Login{
 		CheckedUntil: time.Now().Truncate(time.Second),
 		User: user.User{
-			Subject: "7f3a", Name: "ana", Permissions: nil,
+			Subject: "7f3a", Name: "ana", Granted: nil,
 			Roles: []string{user.RoleOperator, "offline_access"},
 		},
 		RefreshToken: "refresh", IDToken: "id",

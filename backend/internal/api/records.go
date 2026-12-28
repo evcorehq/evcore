@@ -7,6 +7,7 @@ import (
 
 	"github.com/evcorehq/evcore/backend/internal/audit"
 	"github.com/evcorehq/evcore/backend/internal/session"
+	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
 // The filters of the sessions.
@@ -16,13 +17,15 @@ const (
 )
 
 type sessionJSON struct {
-	StartedAt     *time.Time       `json:"startedAt"`
-	EndedAt       *time.Time       `json:"endedAt"`
-	EVSEID        *int32           `json:"evseId"`
-	ConnectorID   *int32           `json:"connectorId"`
-	Token         *string          `json:"token"`
-	StopReason    *string          `json:"stopReason"`
-	EnergyWh      *int64           `json:"energyWh"`
+	StartedAt   *time.Time `json:"startedAt"`
+	EndedAt     *time.Time `json:"endedAt"`
+	EVSEID      *int32     `json:"evseId"`
+	ConnectorID *int32     `json:"connectorId"`
+	Token       *string    `json:"token"`
+	StopReason  *string    `json:"stopReason"`
+	EnergyWh    *int64     `json:"energyWh"`
+	// SiteID is where the station is now.
+	SiteID        *int64           `json:"siteId"`
 	Protocol      session.Protocol `json:"protocol"`
 	StationID     string           `json:"stationId"`
 	TransactionID string           `json:"transactionId"`
@@ -60,6 +63,7 @@ func (h *handler) listSessions(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
+	filter.Scope = callerOf(request.Context()).Reach(user.ReadSessions)
 	size := filter.Maximum
 	filter.Maximum += more
 
@@ -140,6 +144,7 @@ func newSession(from session.Session) sessionJSON {
 		Token: known(from.Token), StopReason: known(from.StopReason),
 		EnergyWh: nil, Protocol: from.Protocol, StationID: from.StationID,
 		TransactionID: from.TransactionID, ID: from.ID,
+		SiteID: known(from.SiteID),
 	}
 
 	energy, ok := from.Energy()

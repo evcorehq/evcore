@@ -26,9 +26,18 @@ WHERE id = sqlc.arg(id);
 SELECT * FROM csms.site
 WHERE id = sqlc.arg(id);
 
+-- ListSites returns every site, or only the ones in a list in JSON.
 -- name: ListSites :many
 SELECT * FROM csms.site
-WHERE id > sqlc.arg(after)
+WHERE
+    id > sqlc.arg(after)
+    AND (
+        sqlc.arg(every_site)::boolean
+        OR id IN (
+            SELECT value::bigint
+            FROM jsonb_array_elements_text(sqlc.arg(sites)::jsonb)
+        )
+    )
 ORDER BY id
 LIMIT sqlc.arg(maximum);
 
@@ -49,3 +58,16 @@ WHERE station_key = lower(sqlc.arg(station_id)::text);
 -- name: GetStationSite :one
 SELECT site_id FROM csms.station_site
 WHERE station_key = lower(sqlc.arg(station_id)::text);
+
+-- ListStations returns the keys of the stations in some sites, which are a
+-- list in JSON.
+-- name: ListStations :many
+SELECT station_key FROM csms.station_site
+WHERE
+    station_key > sqlc.arg(after)
+    AND site_id IN (
+        SELECT value::bigint
+        FROM jsonb_array_elements_text(sqlc.arg(sites)::jsonb)
+    )
+ORDER BY station_key
+LIMIT sqlc.arg(maximum);

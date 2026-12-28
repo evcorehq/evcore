@@ -66,15 +66,28 @@ SET
         LIMIT 1
     );
 
+-- ListSessions returns each session with the site where its station is now. It
+-- returns the ones of every site, or only of the sites in a list in JSON.
 -- name: ListSessions :many
-SELECT *
-FROM csms.session
+SELECT
+    sqlc.embed(charge),
+    coalesce(place.site_id, 0)::bigint AS site_id
+FROM csms.session AS charge
+LEFT JOIN csms.station_site AS place
+    ON place.station_key = lower(charge.station_id)
 WHERE
-    id < sqlc.arg(before)
+    charge.id < sqlc.arg(before)
+    AND (
+        sqlc.arg(every_site)::boolean
+        OR place.site_id IN (
+            SELECT value::bigint
+            FROM jsonb_array_elements_text(sqlc.arg(sites)::jsonb)
+        )
+    )
     AND (
         sqlc.arg(station_id)::text = ''
-        OR lower(station_id) = lower(sqlc.arg(station_id)::text)
+        OR lower(charge.station_id) = lower(sqlc.arg(station_id)::text)
     )
-    AND (NOT sqlc.arg(only_open)::boolean OR ended_at IS NULL)
-ORDER BY id DESC
+    AND (NOT sqlc.arg(only_open)::boolean OR charge.ended_at IS NULL)
+ORDER BY charge.id DESC
 LIMIT sqlc.arg(maximum);

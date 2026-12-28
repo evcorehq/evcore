@@ -8,6 +8,10 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-28
+
+The first release. Settings can change in any version before v1.0.0.
+
 ### Features
 
 - Linux packages, as `.deb` and `.rpm` for amd64 and arm64. One install runs
@@ -37,6 +41,8 @@ with the section names of Conventional Changelog. The project follows
 - Users, roles and permissions, on the web site and in the API. An admin adds
   users, gives them roles, and defines new roles from 14 permissions. EVCore
   checks one permission for each call.
+- Roles for some sites only. A user then sees and changes the stations and the
+  charging sessions of these sites, and nothing else.
 - Keycloak 26 in the package, which keeps the users and their passwords. The
   install creates the first admin. Another OpenID Connect
   provider works too: set `EVCORE_OIDC_ISSUER`.
@@ -56,4 +62,5 @@ with the section names of Conventional Changelog. The project follows
 - Every Go package of the backend has a README, made from its comments and
   examples. `make readmes` writes them, and CI checks them.
 
-[Unreleased]: https://github.com/evcorehq/evcore/commits/main
+[Unreleased]: https://github.com/evcorehq/evcore/compare/v0.1.0...HEAD
+[v0.1.0]: https://github.com/evcorehq/evcore/releases/tag/v0.1.0

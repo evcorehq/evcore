@@ -18,13 +18,33 @@ type Users interface {
 
 // me is the user in the JSON API.
 type me struct {
-	Name        string           `json:"name"`
-	Permissions user.Permissions `json:"permissions"`
+	Name   string  `json:"name"`
+	Grants []grant `json:"grants"`
 	// ManagesUsers is false when another provider signs the users in.
 	ManagesUsers bool `json:"managesUsers"`
 	// Console is the page of Keycloak for its administrators. It is empty for
 	// the other users.
 	Console string `json:"console"`
+}
+
+// grant is what one role allows, and where.
+type grant struct {
+	Permissions user.Permissions `json:"permissions"`
+	Sites       []int64          `json:"sites"`
+	EverySite   bool             `json:"everySite"`
+}
+
+func grantsOf(roles []user.Role) []grant {
+	grants := make([]grant, len(roles))
+	for index, role := range roles {
+		grants[index] = grant{
+			Permissions: role.Permissions, EverySite: role.Scope.Every,
+			// An empty list in JSON, not null.
+			Sites: append([]int64{}, role.Scope.Sites...),
+		}
+	}
+
+	return grants
 }
 
 // newMe tells the page who is signed in: null when nobody is.
@@ -43,7 +63,7 @@ func newMe(users Users, keycloak string) http.Handler {
 			writer.WriteHeader(http.StatusServiceUnavailable)
 		default:
 			answer := me{
-				Name: found.Name, Permissions: found.Permissions,
+				Name: found.Name, Grants: grantsOf(found.Granted),
 				ManagesUsers: keycloak != "", Console: "",
 			}
 			if answer.ManagesUsers &&
