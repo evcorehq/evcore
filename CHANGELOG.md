@@ -8,6 +8,10 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.1.0] - 2026-12-28
+
+The first release. Settings can change in any version before v1.0.0.
+
 ### Features
 
 - Linux packages, as `.deb` and `.rpm` for amd64 and arm64. One install runs
@@ -58,4 +62,5 @@ with the section names of Conventional Changelog. The project follows
 - Every Go package of the backend has a README, made from its comments and
   examples. `make readmes` writes them, and CI checks them.
 
-[Unreleased]: https://github.com/evcorehq/evcore/commits/main
+[Unreleased]: https://github.com/evcorehq/evcore/compare/v0.1.0...HEAD
+[v0.1.0]: https://github.com/evcorehq/evcore/releases/tag/v0.1.0
