@@ -476,10 +476,12 @@ equal "the token after an upgrade" "$(token)" "${before}"
   || fail "the upgrade did not restart the core"
 
 step "start with the host"
-systemctl is-enabled --quiet evcore.target evcore-ocpp.service \
-  evcore-ocpp-gateway.service evcore-csms.service evcore-postgresql.service \
-  evcore-queue.service evcore-keycloak.service \
-  || fail "the services do not start with the host"
+for unit in evcore.target evcore-ocpp.service evcore-ocpp-gateway.service \
+  evcore-csms.service evcore-postgresql.service evcore-queue.service \
+  evcore-keycloak.service; do
+  systemctl is-enabled --quiet "${unit}" \
+    || fail "${unit} does not start with the host"
+done
 
 step "remove"
 remove_package

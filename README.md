@@ -184,7 +184,7 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
 | Back up the database | `sudo runuser -u evcore-postgres -- /opt/evcore/embedded/postgresql/bin/pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
-| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The database always stays, in `/var/opt/evcore` |
+| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them, and the messages that wait in the queue. The database always stays, in `/var/opt/evcore` |
 
 Only the gateways answer other hosts. The engine API (`8080`), the web site
 (`8081`), the Decider of the CSMS (`8082`) and Keycloak (`8083`) listen on
