@@ -1,5 +1,9 @@
 // Package ocpp16 reads the charging sessions of OCPP 1.6 stations from the
 // Events API of the engine.
+//
+// StartTransaction starts a session, MeterValues add readings, and
+// StopTransaction ends it. Build a [Source] and give it to
+// session.NewFollower.
 package ocpp16
 
 import (

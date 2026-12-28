@@ -1,4 +1,9 @@
 // Package access says what the user who sends a request may do.
+//
+// The sign-in knows who the user is and the names of their roles. EVCore keeps
+// what each role allows. A [Service] puts the two together, at each request,
+// so a change of a role counts at once. The package signin has the [SignIn],
+// and the package postgres has the [Roles].
 package access
 
 import (

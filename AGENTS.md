@@ -34,6 +34,7 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 | --- | --- |
 | `go get -tool github.com/evcorehq/ocpp/cmd/ocpp@<version>` | Ship another version of a program. Run `go mod tidy` after it |
 | `make check` | Lint, test and build the Go code. Needs Docker and golangci-lint |
+| `make readmes` | Write the README of each Go package from its comments and examples. Change those, not the README. CI checks it |
 | `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate` | Generate `internal/postgres/gen` after a change of the SQL |
 | `npm ci` | Install the tools of the web site. Needs the Node version of `frontend/.nvmrc` |
 | `npm run dev` | Serve the web site with live reload |

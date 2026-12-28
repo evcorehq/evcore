@@ -1,6 +1,12 @@
 // Package decider holds what the Deciders of every OCPP version share. The
 // engine asks the Decider of its CSMS for each business answer: may this token
 // charge.
+//
+// The packages ocpp16 and ocpp201 below this one have the Decider of each
+// version. They read the tokens from a [Tokens], and give the request of a
+// station for a certificate to a [Signer]. When the token table fails they
+// answer [ErrStore], and the engine uses the answer that the specification
+// gives for that case.
 package decider
 
 import (

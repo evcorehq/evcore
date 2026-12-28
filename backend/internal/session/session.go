@@ -1,5 +1,13 @@
 // Package session turns what the stations report into charging sessions. A
 // session is one transaction, in the same form for every OCPP version.
+//
+// A [Source] reads the events of one OCPP version, and a [Store] keeps the
+// sessions. A [Follower] moves the events from one to the other. It saves each
+// session together with the id of its event, so after a stop it goes on where
+// it was, and counts nothing twice.
+//
+// The energy of a session is the difference of two readings of the energy
+// register, [Facts].First and [Facts].Last, in Wh.
 package session
 
 import (

@@ -1,4 +1,8 @@
 // Package site holds the places where the stations are.
+//
+// A [Site] has the fields that OCPI needs of a location: a full address, the
+// coordinates and the time zone. [Site.Validate] checks them, so that a site
+// can later go to a roaming partner as it is.
 package site
 
 import (

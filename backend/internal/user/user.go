@@ -1,4 +1,12 @@
 // Package user holds who works with the CSMS, and what each one may do.
+//
+// A [User] signed in. An [Account] is a user as Keycloak keeps it, for the
+// screen that manages the users. A [Role] is a name for some [Permissions].
+// Some roles are always there: see [BuiltInRoles]. An operator makes others
+// with [NewRole].
+//
+// A permission to change something includes the permission to read it: see
+// [NewPermissions].
 package user
 
 import (

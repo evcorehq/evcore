@@ -1,4 +1,9 @@
 // Package audit holds the record of who changed what.
+//
+// The API writes an [Entry] before it runs a [Change], and adds the status of
+// the answer after it. An entry with status 0 is thus a change that did not
+// end: the program stopped, or still works on it. The package postgres stores
+// the entries.
 package audit
 
 import (

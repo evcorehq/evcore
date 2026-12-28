@@ -1,4 +1,9 @@
 // Package ocpp201 answers the engine for stations of OCPP 2.0.1.
+//
+// A [Server] answers Authorize and TransactionEvent from the status of the
+// token. It accepts every BootNotification, because the engine asks only for
+// stations that the operator created. It signs no V2GCertificate: the CSMS
+// does not serve ISO 15118.
 package ocpp201
 
 import (

@@ -1,5 +1,8 @@
 // Package ocpp201 reads the charging sessions of OCPP 2.0.1 stations from the
 // Events API of the engine.
+//
+// Each TransactionEvent starts, updates or ends a session. Build a [Source]
+// and give it to session.NewFollower.
 package ocpp201
 
 import (

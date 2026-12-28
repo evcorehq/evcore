@@ -1,6 +1,14 @@
 // Package signin signs users in with OpenID Connect. The program does the
 // sign-in, not the page: it keeps the tokens of the provider, and gives the
 // browser only a random cookie.
+//
+// A [Service] serves the pages to sign in and out, and says who sent a
+// request. A person has a [Login], which the provider confirms again from time
+// to time, so a user that is blocked there loses the access here too. Another
+// program sends an access token of the provider instead of a cookie.
+//
+// The provider is the Keycloak of the package, or any other OpenID Connect
+// provider.
 package signin
 
 import (

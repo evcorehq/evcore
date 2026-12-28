@@ -1,5 +1,10 @@
 // Package station reads and changes the charging stations, which the OCPP
 // engine keeps. A station has the same form for every OCPP version.
+//
+// Nothing about a station is in the database of the CSMS, except its site and
+// its certificate. A [Directory] asks the engine each time. The engine tells
+// the password of a station only once, when it makes it, so [Directory.Create]
+// and [Directory.Secure] return it.
 package station
 
 import (

@@ -1,5 +1,9 @@
 // Package enumtext returns the words that the OCPP 2.0.1 specification uses
 // for the values of its enumerations.
+//
+// The API of the engine has its own names, such as
+// REASON_ENUM_TYPE_EV_DISCONNECTED. A person, and a report, needs the word of
+// the specification: EVDisconnected.
 package enumtext
 
 import (
