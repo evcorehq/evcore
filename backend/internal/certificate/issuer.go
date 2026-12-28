@@ -159,9 +159,9 @@ func (i *Issuer) keep(
 	protocol Protocol, send renewal.Sender,
 ) renewal.Sender {
 	return func(
-		ctx context.Context, stationID, chain string,
+		ctx context.Context, stationID, chain string, requestID *int32,
 	) (bool, error) {
-		accepted, err := send(ctx, stationID, chain)
+		accepted, err := send(ctx, stationID, chain, requestID)
 		if err != nil || !accepted {
 			return accepted, err
 		}

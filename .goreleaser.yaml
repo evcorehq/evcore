@@ -41,7 +41,7 @@ builds:
 
   - id: ocpp-gateway
     dir: *dir
-    main: github.com/evcorehq/ocpp-gateway/cmd/ocpp-gateway
+    main: github.com/evcorehq/ocppgateway/cmd/ocpp-gateway
     no_main_check: true
     binary: ocpp-gateway
     env: *env
