@@ -302,14 +302,15 @@ else
   systemctl disable --quiet --now evcore-postgresql.service
 fi
 
-# The same for the queue.
-if grep -qxF "$(grep '^OCPP_QUEUE_URL=' "${template}")" "${settings}"; then
-  systemctl enable --quiet evcore-queue.service
-  systemctl start evcore-queue.service || fail \
-    "the queue does not start. See: journalctl -u evcore-queue"
-else
-  systemctl disable --quiet --now evcore-queue.service
-fi
+# A queue URL without the socket of the package names a server of their own.
+case "$(setting OCPP_QUEUE_URL)" in
+  *unix:///run/evcore-queue/queue.sock*)
+    systemctl enable --quiet evcore-queue.service
+    systemctl start evcore-queue.service || fail \
+      "the queue does not start. See: journalctl -u evcore-queue"
+    ;;
+  *) systemctl disable --quiet --now evcore-queue.service ;;
+esac
 
 KC_DB_URL="$(setting KC_DB_URL)"
 KC_DB_USERNAME="$(setting KC_DB_USERNAME)"

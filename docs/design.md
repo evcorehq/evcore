@@ -87,8 +87,9 @@ flowchart LR
 - **We build it from source**, as PostgreSQL. `packaging/valkey/build.sh` pins
   the version and the commit. It needs only the C library, 2.34 or later.
 - **It listens on a socket only**, and only the user `evcore` can open it.
-- **It loses no message.** It writes each message to `/var/lib/evcore/queue`,
-  and refuses new messages when its memory is full.
+- **It loses no message in a restart or a power cut.** Each message is in
+  `/var/lib/evcore/queue` before the sender gets its answer. Valkey never
+  deletes a message to free memory.
 - **Another server works too.** Set `OCPP_QUEUE_URL` and run `evcore-setup`.
 - **Its security fixes are ours to ship.** The daily workflow fails when there
   is a later release of version 9.
