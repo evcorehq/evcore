@@ -19,6 +19,7 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
 | `evcore-ocpp-gateway-tls` | ocpp-gateway | [Optional](#give-the-stations-certificates): the same with TLS, on a port of its own |
 | `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the others |
+| `evcore-queue` | [Valkey](https://valkey.io/) 9 | The queue between the engine and the gateways |
 
 `evcore.target` starts and stops the services together.
 
@@ -29,8 +30,8 @@ OCPP 2.1.
 
 ## Install
 
-One package holds everything, so the host needs no database and no internet
-connection. Install the package of a
+One package holds everything, so the host needs no database, no queue server
+and no internet connection. Install the package of a
 [release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64:
 
 ```sh
@@ -44,10 +45,10 @@ free memory, and Debian 13, Ubuntu 24.04, Enterprise Linux 9, or a later
 version. A PostgreSQL that is on the host already stays as it is.
 
 You can use a PostgreSQL 19 of your own, for the engine and the CSMS, for
-Keycloak, or for both. You can also use another OpenID Connect provider in the
-place of Keycloak. Set them in `/etc/evcore/evcore.env`, then run
-`sudo evcore-setup`, which stops what you replaced. Your data does not move by
-itself.
+Keycloak, or for both. You can also use a Valkey or Redis server of your own,
+and another OpenID Connect provider in the place of Keycloak. Set them in
+`/etc/evcore/evcore.env`, then run `sudo evcore-setup`, which stops what you
+replaced. Your data does not move by itself.
 
 The package `ocpp` holds the same engine on the same ports. Remove it first.
 
@@ -188,7 +189,7 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 Only the gateways answer other hosts. The engine API (`8080`), the web site
 (`8081`), the Decider of the CSMS (`8082`) and Keycloak (`8083`) listen on
 `127.0.0.1`. The Decider has no authentication, so keep it there. PostgreSQL
-listens on a socket only.
+and Valkey listen on a socket only.
 
 ## Build
 
@@ -213,11 +214,12 @@ It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
 because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
 
-The first build compiles PostgreSQL, downloads Keycloak and Java, and takes some
-minutes.
+The first build compiles PostgreSQL and Valkey, downloads Keycloak and Java, and
+takes some minutes.
 
 ```sh
 packaging/postgresql/check-version.sh   # is there a later PostgreSQL 19?
+packaging/valkey/check-version.sh       # is there a later Valkey 9?
 packaging/keycloak/check-version.sh     # is there a later Keycloak or Java?
 ```
 

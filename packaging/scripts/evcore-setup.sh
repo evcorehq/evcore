@@ -1,9 +1,9 @@
 #!/bin/sh
-# evcore-setup makes EVCore ready for stations. It starts the PostgreSQL of
-# the package, creates the database and the users of Keycloak, then starts the
-# services. The install of the package runs it. Run it again after you change
-# a database or EVCORE_OIDC_ISSUER in /etc/evcore/evcore.env: it keeps what
-# exists.
+# evcore-setup makes EVCore ready for stations. It starts the PostgreSQL and
+# the queue of the package, creates the database and the users of Keycloak,
+# then starts the services. The install of the package runs it. Run it again
+# after you change a database, the queue or EVCORE_OIDC_ISSUER in
+# /etc/evcore/evcore.env: it keeps what exists.
 #
 #   evcore-setup                      prepare and start everything
 #   evcore-setup new-admin-password   give the user admin a new password
@@ -186,7 +186,7 @@ OCPP_TLS_CERT_FILE="${certificates}/gateway.crt"
 OCPP_TLS_KEY_FILE="${certificates}/gateway.key"
 # The authorities that sign the certificates of the stations.
 OCPP_STATION_CA_FILE="${certificates}/authority.crt"
-# Each gateway on a database needs a name of its own.
+# Each gateway on a queue needs a name of its own.
 OCPP_GATEWAY_ID="$(uname -n)-tls"
 TEXT
   fi
@@ -300,6 +300,15 @@ if grep -qxF "$(grep '^OCPP_DATABASE_URL=' "${template}")" "${settings}" \
   start_postgresql
 else
   systemctl disable --quiet --now evcore-postgresql.service
+fi
+
+# The same for the queue.
+if grep -qxF "$(grep '^OCPP_QUEUE_URL=' "${template}")" "${settings}"; then
+  systemctl enable --quiet evcore-queue.service
+  systemctl start evcore-queue.service || fail \
+    "the queue does not start. See: journalctl -u evcore-queue"
+else
+  systemctl disable --quiet --now evcore-queue.service
 fi
 
 KC_DB_URL="$(setting KC_DB_URL)"

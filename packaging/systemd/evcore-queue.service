@@ -1,0 +1,35 @@
+[Unit]
+Description=EVCore: queue between the OCPP core and the OCPP gateway
+Documentation=https://valkey.io/docs/
+PartOf=evcore.target
+
+[Service]
+Type=exec
+User=evcore
+Group=evcore
+ExecStart=/opt/evcore/embedded/valkey/bin/valkey-server /opt/evcore/embedded/valkey/queue.conf
+# The other services start when the queue answers.
+ExecStartPost=/bin/sh -c 'until /opt/evcore/embedded/valkey/bin/valkey-cli -s /run/evcore-queue/queue.sock ping 2>/dev/null | grep -q PONG; do sleep 0.1; done'
+Restart=always
+RestartSec=5
+LimitNOFILE=65536
+RuntimeDirectory=evcore-queue
+RuntimeDirectoryMode=0700
+StateDirectory=evcore/queue
+StateDirectoryMode=0700
+
+CapabilityBoundingSet=
+NoNewPrivileges=true
+PrivateDevices=true
+PrivateNetwork=true
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=evcore.target

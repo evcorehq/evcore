@@ -280,7 +280,8 @@ jobs:
           npx playwright install --with-deps chromium
           npm test
 
-  # GoReleaser builds the programs, the web site, PostgreSQL and Keycloak.
+  # GoReleaser builds the programs, the web site, PostgreSQL, Valkey and
+  # Keycloak.
   packages:
     name: Packages
     runs-on: ubuntu-latest
