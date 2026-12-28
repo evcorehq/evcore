@@ -1,5 +1,10 @@
 // Package testutil has a token table in memory and an OCPP engine, for the
 // tests.
+//
+// [DialEngine] starts the engine with some stations, [NewKeycloak] starts a
+// Keycloak with some users, and a [Table] holds one token of each kind.
+// Nothing here needs Docker. The integration tests use a real PostgreSQL
+// instead.
 package testutil
 
 import (

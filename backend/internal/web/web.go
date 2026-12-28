@@ -1,5 +1,9 @@
 // Package web answers the browser: the files of the frontend, the JSON API,
 // the sign-in and the Keycloak of the package.
+//
+// Everything has one address, so the browser needs no other host and the site
+// needs no Node. The files of the frontend are static: the program serves them
+// from its own folder, and the site gets its data from the API.
 package web
 
 import (

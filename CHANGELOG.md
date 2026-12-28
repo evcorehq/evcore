@@ -44,4 +44,9 @@ with the section names of Conventional Changelog. The project follows
 - Dependabot looks for new versions on the first day of every other month, at
   00:00 UTC, and no longer every Monday.
 
+### Documentation
+
+- Every Go package of the backend has a README, made from its comments and
+  examples. `make readmes` writes them, and CI checks them.
+
 [Unreleased]: https://github.com/evcorehq/evcore/commits/main

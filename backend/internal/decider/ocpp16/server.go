@@ -1,4 +1,9 @@
 // Package ocpp16 answers the engine for stations of OCPP 1.6.
+//
+// A [Server] answers Authorize, StartTransaction and StopTransaction from the
+// status of the token. It accepts every BootNotification, because the engine
+// asks only for stations that the operator created. OCPP 1.6 has no word for a
+// group of more than 20 characters, so the answer leaves such a group out.
 package ocpp16
 
 import (
