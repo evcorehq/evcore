@@ -13,7 +13,7 @@ engines and a Charging Station Management System (CSMS) on top of them.
 
 | Service | Program | What it does |
 | --- | --- | --- |
-| `evcore-ocpp-gateway` | [ocpp-gateway](https://github.com/evcorehq/ocpp-gateway) | Holds the WebSocket connections of the stations |
+| `evcore-ocpp-gateway` | [ocppgateway](https://github.com/evcorehq/ocppgateway) | Holds the WebSocket connections of the stations |
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
 | `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
