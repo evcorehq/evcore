@@ -70,6 +70,8 @@ true
 | [`Issuer`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#Issuer) | Issuer gives the stations their certificates. |
 | [`NewIssuer`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#NewIssuer) | NewIssuer returns an Issuer that signs with authority, and reaches the stations through engine. |
 | [`Protocol`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#Protocol) | Protocol is the subprotocol of an OCPP version. |
+| [`OCPP16`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#OCPP16) | The versions with stations that ask for a certificate. |
+| [`OCPP201`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#OCPP201) | The versions with stations that ask for a certificate. |
 | [`Store`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#Store) | Store keeps the last certificate of each station. |
 | [`AuthorityFile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#AuthorityFile) |  |
 | [`AuthorityKeyFile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#AuthorityKeyFile) |  |
@@ -80,7 +82,7 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evc
 This package is part of [`backend`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [Create]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#Create
 [Issuer]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#Issuer

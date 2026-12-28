@@ -55,4 +55,4 @@ OCPP_LOG_LEVEL               debug, info (the default), warn or error.
 This package is part of [`backend`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._

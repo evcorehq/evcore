@@ -62,6 +62,8 @@ Output:
 | [`NewFollower`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#NewFollower) | NewFollower returns a Follower that saves the events of source in store. |
 | [`Key`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Key) | Key names a session. |
 | [`Protocol`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Protocol) | Protocol is the OCPP version that a session comes from. |
+| [`OCPP16`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#OCPP16) | The protocols that have an adapter. |
+| [`OCPP201`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#OCPP201) | The protocols that have an adapter. |
 | [`Reading`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Reading) | Reading is a value of the energy register. |
 | [`Session`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Session) | Session is a charge that runs or has ended. |
 | [`Source`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Source) | Source is the Events API of one OCPP version. |
@@ -74,7 +76,7 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evc
 This package is part of [`backend`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [Facts]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Facts
 [Follower]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Follower

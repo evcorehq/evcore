@@ -9,8 +9,9 @@ Only this module can import this package.
 Package audit holds the record of who changed what.
 
 The API writes an [Entry] before it runs a [Change], and adds the status of the
-answer after it. An entry with status 0 is thus a change that did not end: the
-program stopped, or still works on it. The package postgres stores the entries.
+answer after it. An entry with status 0 thus has no known end: the CSMS still
+works on the change, or it stopped before it could write the status. The change
+itself can be complete. The package postgres stores the entries.
 
 ## Reference
 
@@ -23,7 +24,7 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evc
 This package is part of [`backend`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [Change]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/audit#Change
 [Entry]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/audit#Entry
