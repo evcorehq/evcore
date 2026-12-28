@@ -33,7 +33,7 @@ the OCPP engine. This package is the full product.
 ```mermaid
 flowchart LR
   station["Charging station"] --> gateway["evcore-ocpp-gateway"]
-  gateway -- "queue in PostgreSQL" --> core["evcore-ocpp"]
+  gateway -- "queue in Valkey" --> core["evcore-ocpp"]
   core -- "Decider" --> csms["evcore-csms"]
   core -- "Events" --> csms
   browser["Browser"] --> csms
@@ -78,6 +78,20 @@ flowchart LR
   is a later release of version 19.
 - **Not there yet:** the move to PostgreSQL 20. It needs `pg_upgrade` with the
   programs of both versions, so the data folder has the version in its name.
+
+## Valkey in the package
+
+- **The engine needs a queue server** between the core and the gateways: Valkey
+  or Redis. One package installs everything, so it brings Valkey, which has a
+  BSD licence.
+- **We build it from source**, as PostgreSQL. `packaging/valkey/build.sh` pins
+  the version and the commit. It needs only the C library, 2.34 or later.
+- **It listens on a socket only**, and only the user `evcore` can open it.
+- **It loses no message.** It writes each message to `/var/lib/evcore/queue`,
+  and refuses new messages when its memory is full.
+- **Another server works too.** Set `OCPP_QUEUE_URL` and run `evcore-setup`.
+- **Its security fixes are ours to ship.** The daily workflow fails when there
+  is a later release of version 9.
 
 ## The CSMS
 

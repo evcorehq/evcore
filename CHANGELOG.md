@@ -15,6 +15,8 @@ with the section names of Conventional Changelog. The project follows
   2.0.1.
 - PostgreSQL 19 in the package, so one install needs nothing else on the host.
   A database of your own still works: set `OCPP_DATABASE_URL`.
+- Valkey 9 in the package, for the queue between the OCPP core and the gateways.
+  A Valkey or Redis server of your own works too: set `OCPP_QUEUE_URL`.
 - `csms`: the CSMS. It keeps the tokens in PostgreSQL, and tells the engine
   which ones may charge. `sudo evcore-csms token` adds, blocks, lists and
   removes them.
