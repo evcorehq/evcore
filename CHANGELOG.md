@@ -39,4 +39,9 @@ with the section names of Conventional Changelog. The project follows
   install creates the first admin. Another OpenID Connect
   provider works too: set `EVCORE_OIDC_ISSUER`.
 
+### Build System
+
+- Dependabot looks for new versions on the first day of every other month, at
+  00:00 UTC, and no longer every Monday.
+
 [Unreleased]: https://github.com/evcorehq/evcore/commits/main
