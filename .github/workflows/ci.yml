@@ -46,9 +46,7 @@ jobs:
       - name: Check go mod tidy
         if: ${{ !cancelled() }}
         working-directory: backend
-        run: |
-          go mod tidy
-          git diff --exit-code -- go.mod go.sum
+        run: go mod tidy -diff
 
       # The README of each package comes from its Go comments and examples.
       - name: Check package READMEs
