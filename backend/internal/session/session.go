@@ -73,6 +73,8 @@ type Session struct {
 
 	// ID counts the sessions in the order in which the CSMS heard of them.
 	ID int64
+	// SiteID is where the station is now, or [user.NoSite].
+	SiteID int64
 }
 
 // Energy returns the energy of the session so far, in Wh, and whether the

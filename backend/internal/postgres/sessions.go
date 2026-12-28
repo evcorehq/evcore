@@ -79,7 +79,13 @@ func (s *Sessions) Apply(
 func (s *Sessions) List(
 	ctx context.Context, filter session.Filter,
 ) ([]session.Session, error) {
+	sites, err := toList(filter.Scope.Sites)
+	if err != nil {
+		return nil, err
+	}
+
 	rows, err := s.queries.ListSessions(ctx, gen.ListSessionsParams{
+		EverySite: filter.Scope.Every, Sites: sites,
 		Before: cmp.Or(filter.Before, math.MaxInt64), Maximum: filter.Maximum,
 		StationID: filter.StationID, OnlyOpen: filter.OnlyOpen,
 	})
@@ -89,7 +95,7 @@ func (s *Sessions) List(
 
 	sessions := make([]session.Session, len(rows))
 	for index, row := range rows {
-		sessions[index] = fromSessionRow(row)
+		sessions[index] = fromSessionRow(row.CsmsSession, row.SiteID)
 	}
 
 	return sessions, nil
@@ -131,9 +137,9 @@ func toSessionRow(update *session.Update) gen.UpdateSessionParams {
 	}
 }
 
-func fromSessionRow(row gen.CsmsSession) session.Session {
+func fromSessionRow(row gen.CsmsSession, siteID int64) session.Session {
 	return session.Session{
-		ID: row.ID,
+		ID: row.ID, SiteID: siteID,
 		Facts: session.Facts{
 			StartedAt:   row.StartedAt.Time,
 			EndedAt:     row.EndedAt.Time,

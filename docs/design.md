@@ -33,7 +33,7 @@ the OCPP engine. This package is the full product.
 ```mermaid
 flowchart LR
   station["Charging station"] --> gateway["evcore-ocpp-gateway"]
-  gateway -- "queue in PostgreSQL" --> core["evcore-ocpp"]
+  gateway -- "queue in Valkey" --> core["evcore-ocpp"]
   core -- "Decider" --> csms["evcore-csms"]
   core -- "Events" --> csms
   browser["Browser"] --> csms
@@ -78,6 +78,21 @@ flowchart LR
   is a later release of version 19.
 - **Not there yet:** the move to PostgreSQL 20. It needs `pg_upgrade` with the
   programs of both versions, so the data folder has the version in its name.
+
+## Valkey in the package
+
+- **The engine needs a queue server** between the core and the gateways: Valkey
+  or Redis. One package installs everything, so it brings Valkey, which has a
+  BSD licence.
+- **We build it from source**, as PostgreSQL. `packaging/valkey/build.sh` pins
+  the version and the commit. It needs only the C library, 2.34 or later.
+- **It listens on a socket only**, and only the user `evcore` can open it.
+- **It loses no message in a restart or a power cut.** Each message is in
+  `/var/lib/evcore/queue` before the sender gets its answer. Valkey never
+  deletes a message to free memory.
+- **Another server works too.** Set `OCPP_QUEUE_URL` and run `evcore-setup`.
+- **Its security fixes are ours to ship.** The daily workflow fails when there
+  is a later release of version 9.
 
 ## The CSMS
 
@@ -223,6 +238,9 @@ The Go module is in `backend/`:
   allows**, in the table `csms.role`. The permissions belong to the calls of
   EVCore, so they change with its code. Another provider only has to send the
   names of the roles.
+- **The engine does not know the sites.** For a role with some sites, `csms`
+  reads the ids of the stations from `csms.station_site` and asks the engine for
+  each one.
 - **`csms` reads the roles at each request**, so a change counts at once. After a
   change of a user, it asks Keycloak about their logins again at the next
   request. A token of a program keeps its roles until it ends, after five
@@ -241,8 +259,19 @@ The Go module is in `backend/`:
   role `keycloak-admin` and the clients. But who has the secret of `csms` can
   make an admin of EVCore. The gateways still run as the same system user as
   `csms`, so a user of its own for `csms` is a next step.
-- **A role counts for every site.** A role for some sites only does not exist
-  yet.
+- **A role counts for every site, or for some.** The sites are a part of the
+  role, not of the user. So a program and a user of another provider can have
+  such a role too, and one name tells all.
+- **What a user may not see does not exist for them.** A station at another
+  site gives 404, the same as one that is not there. A user who sees a station
+  but may not change it gets 403.
+- **A station without a site needs a role for every site.** A new station that
+  nobody put in a site must not reach the wrong user.
+- **A session belongs to the site where its station is now.** After a move, the
+  users of the new site see the old sessions, and the ones of the old site do
+  not. A session of a deleted station needs a role for every site.
+- **A role loses a site that somebody deletes.** Without its last site, it allows
+  nothing. It never becomes a role for every site.
 
 ### Keycloak in the package
 
@@ -283,7 +312,7 @@ Each step gives a package that installs and works.
 2. The CSMS. Its token table, its Decider and the database in the package are
    done. So are the sign-in, with Keycloak in the package, the charging
    sessions, the JSON API, the screens, the certificates of the stations, and the
-   users with their roles and permissions.
+   users with their roles and permissions, for every site or for some.
    Next: the rest of optional zero trust. That is one switch for each install, a
    second factor for each user, and a private network between hosts.
 3. Tariffs, and a charge detail record for each finished session.

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/evcorehq/evcore/backend/internal/site"
+	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
 // more is how many items a list reads beyond the page, to know whether there
@@ -46,7 +47,11 @@ func (h *handler) listSites(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
-	sites, err := h.sites.List(request.Context(), after, size+more)
+	ctx := request.Context()
+
+	sites, err := h.sites.List(
+		ctx, callerOf(ctx).Reach(user.ReadSites), after, size+more,
+	)
 	if err != nil {
 		return answer{}, err //nolint:wrapcheck // it says enough
 	}

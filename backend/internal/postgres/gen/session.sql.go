@@ -8,6 +8,7 @@ package gen
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 )
 
 const getLastEvent = `-- name: GetLastEvent :one
@@ -24,29 +25,51 @@ func (q *Queries) GetLastEvent(ctx context.Context, protocol string) (string, er
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT protocol, station_id, transaction_id, evse_id, connector_id, token, started_at, ended_at, stop_reason, first_reading, first_reading_at, last_reading, last_reading_at, created_at, id
-FROM csms.session
+SELECT
+    charge.protocol, charge.station_id, charge.transaction_id, charge.evse_id, charge.connector_id, charge.token, charge.started_at, charge.ended_at, charge.stop_reason, charge.first_reading, charge.first_reading_at, charge.last_reading, charge.last_reading_at, charge.created_at, charge.id,
+    coalesce(place.site_id, 0)::bigint AS site_id
+FROM csms.session AS charge
+LEFT JOIN csms.station_site AS place
+    ON place.station_key = lower(charge.station_id)
 WHERE
-    id < $1
+    charge.id < $1
     AND (
-        $2::text = ''
-        OR lower(station_id) = lower($2::text)
+        $2::boolean
+        OR place.site_id IN (
+            SELECT value::bigint
+            FROM jsonb_array_elements_text($3::jsonb)
+        )
     )
-    AND (NOT $3::boolean OR ended_at IS NULL)
-ORDER BY id DESC
-LIMIT $4
+    AND (
+        $4::text = ''
+        OR lower(charge.station_id) = lower($4::text)
+    )
+    AND (NOT $5::boolean OR charge.ended_at IS NULL)
+ORDER BY charge.id DESC
+LIMIT $6
 `
 
 type ListSessionsParams struct {
 	Before    int64
+	EverySite bool
+	Sites     json.RawMessage
 	StationID string
 	OnlyOpen  bool
 	Maximum   int32
 }
 
-func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]CsmsSession, error) {
+type ListSessionsRow struct {
+	CsmsSession CsmsSession
+	SiteID      int64
+}
+
+// ListSessions returns each session with the site where its station is now. It
+// returns the ones of every site, or only of the sites in a list in JSON.
+func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listSessions,
 		arg.Before,
+		arg.EverySite,
+		arg.Sites,
 		arg.StationID,
 		arg.OnlyOpen,
 		arg.Maximum,
@@ -55,25 +78,26 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]C
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CsmsSession
+	var items []ListSessionsRow
 	for rows.Next() {
-		var i CsmsSession
+		var i ListSessionsRow
 		if err := rows.Scan(
-			&i.Protocol,
-			&i.StationID,
-			&i.TransactionID,
-			&i.EvseID,
-			&i.ConnectorID,
-			&i.Token,
-			&i.StartedAt,
-			&i.EndedAt,
-			&i.StopReason,
-			&i.FirstReading,
-			&i.FirstReadingAt,
-			&i.LastReading,
-			&i.LastReadingAt,
-			&i.CreatedAt,
-			&i.ID,
+			&i.CsmsSession.Protocol,
+			&i.CsmsSession.StationID,
+			&i.CsmsSession.TransactionID,
+			&i.CsmsSession.EvseID,
+			&i.CsmsSession.ConnectorID,
+			&i.CsmsSession.Token,
+			&i.CsmsSession.StartedAt,
+			&i.CsmsSession.EndedAt,
+			&i.CsmsSession.StopReason,
+			&i.CsmsSession.FirstReading,
+			&i.CsmsSession.FirstReadingAt,
+			&i.CsmsSession.LastReading,
+			&i.CsmsSession.LastReadingAt,
+			&i.CsmsSession.CreatedAt,
+			&i.CsmsSession.ID,
+			&i.SiteID,
 		); err != nil {
 			return nil, err
 		}

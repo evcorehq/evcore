@@ -19,6 +19,7 @@ import (
 const (
 	users    = "GET /users"
 	addUser  = "POST /users"
+	newOne   = "PUT /roles/new"
 	roles    = "GET /roles"
 	oneUser  = "/users/"
 	password = "/password"
@@ -33,7 +34,7 @@ const (
 	notYours = "a permission that you do not have"
 	noUser   = "not found"
 	// emptyRole is a role without a permission.
-	emptyRole = `{"description": "", "permissions": []}`
+	emptyRole = `{"description": "", "everySite": true, "permissions": []}`
 	emptyList = "[]"
 
 	get    = "GET "
@@ -95,8 +96,12 @@ func (c *client) do(line, body string, target any) {
 // define sets a role.
 func (c *client) define(name, permissions string) {
 	c.t.Helper()
-	c.do(put+oneRole+name,
-		`{"description": "", "permissions": [`+permissions+`]}`, new(any))
+	c.do(
+		put+oneRole+name,
+		`{"description": "", "everySite": true, "permissions": [`+
+			permissions+`]}`,
+		new(any),
+	)
 }
 
 func TestAPI_Users(t *testing.T) {
@@ -238,10 +243,16 @@ func TestAPI_StopsAnEscalation(t *testing.T) {
 		{post + ana + password, noBody, notYours, refused},
 		// This user is an admin because of a group.
 		{post + grouped + password, noBody, notYours, refused},
-		{"PUT /roles/clerk", `{"description": "",
-			"permissions": ["stations.read"]}`, notYours, refused},
-		{"PUT /roles/new", `{"description": "",
-			"permissions": ["audit.read"]}`, notYours, refused},
+		{
+			"PUT /roles/clerk", `{"description": "",
+			"everySite": true, "permissions": ["stations.read"]}`,
+			notYours, refused,
+		},
+		{
+			newOne, `{"description": "",
+			"everySite": true, "permissions": ["audit.read"]}`,
+			notYours, refused,
+		},
 	})
 	tested.do(addUser,
 		`{"name": "eva", "enabled": true, "roles": ["clerk"]}`, new(any))
@@ -321,14 +332,20 @@ func TestAPI_Roles(t *testing.T) {
 
 	tested := newAdmin(t)
 	role := `{"name": "night-shift", "description": "Night", "builtIn": false,
+		"everySite": true, "sites": [],
 		"permissions": ["stations.read", "charging.control"]}`
 
 	tested.run([]step{
-		{put + night, `{"description": "Night",
-			"permissions": ["charging.control"]}`, role, okay},
 		{
-			put + night, `{"description": "", "permissions": ["x"]}`,
-			"no permission", wrong,
+			put + night, `{"description": "Night",
+			"everySite": true, "permissions": ["charging.control"]}`,
+			role, okay,
+		},
+		{
+			put + night,
+			`{"description": "", "everySite": true, "permissions": ["x"]}`,
+			"no permission",
+			wrong,
 		},
 		{put + night, emptyList, "", wrong},
 		{
@@ -392,7 +409,7 @@ func TestAPI_WithAnotherProvider(t *testing.T) {
 		{
 			put + night, emptyRole,
 			`{"name": "night", "description": "", "builtIn": false,
-				"permissions": []}`, okay,
+				"everySite": true, "sites": [], "permissions": []}`, okay,
 		},
 		{remove + night, noBody, noBody, gone},
 	})
@@ -412,7 +429,9 @@ func TestAPI_WhenKeycloakFails(t *testing.T) {
 		post + ana + "/logout": {post + ana + password, "", "", away},
 		remove + ana:           {remove + ana, noBody, "", away},
 		"POST /users/id-luis":  {addUser, luis, "", away},
-		"POST /roles":          {"PUT /roles/night", `{}`, "", away},
+		"POST /roles": {
+			"PUT /roles/night", `{"everySite": true}`, "", away,
+		},
 	} {
 		tested := newAdmin(t)
 		tested.keycloak.Failing = failing

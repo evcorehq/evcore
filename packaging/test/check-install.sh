@@ -36,7 +36,8 @@ step() { echo "--- $*"; }
 fail() {
   echo "FAILED: $*" >&2
   journalctl --no-pager -n 40 -u evcore-ocpp -u evcore-ocpp-gateway \
-    -u evcore-csms -u evcore-keycloak -u evcore-postgresql >&2 || true
+    -u evcore-csms -u evcore-keycloak -u evcore-postgresql \
+    -u evcore-queue >&2 || true
   exit 1
 }
 
@@ -64,8 +65,8 @@ station() {
 }
 
 services_run() {
-  for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
-    evcore-keycloak evcore-csms; do
+  for service in evcore-postgresql evcore-queue evcore-ocpp \
+    evcore-ocpp-gateway evcore-keycloak evcore-csms; do
     systemctl is-active --quiet "${service}.service" \
       || fail "${service} does not run"
   done
@@ -79,11 +80,14 @@ all_permissions+=',"stations.command","charging.control","sites.read","sites.wri
 all_permissions+=',"tokens.read","tokens.write","sessions.read","audit.read"'
 all_permissions+=',"users.read","users.write","roles.write"'
 
-# knows prints what the web site knows about a user: the name, the permissions
-# and the page of Keycloak.
+# knows prints what the web site knows about a user with one role: the name, the
+# permissions, the page of Keycloak, and the site of the role.
 knows() {
-  printf '{"name":"%s","permissions":[%s],"managesUsers":true,"console":"%s"}' \
-    "$1" "$2" "${3:-}"
+  local everywhere=true
+  [[ -z "${4:-}" ]] || everywhere=false
+  printf '{"name":"%s","grants":[{"permissions":[%s],"sites":[%s],"everySite":%s}],' \
+    "$1" "$2" "${4:-}" "${everywhere}"
+  printf '"managesUsers":true,"console":"%s"}' "${3:-}"
 }
 
 # signs_in signs the user admin in, and compares what the web site knows.
@@ -93,6 +97,12 @@ signs_in() {
 }
 
 main_pid() { systemctl show --property MainPID --value "$1.service"; }
+
+# queue_ping prints the answer of the queue to a system user, or nothing.
+queue_ping() {
+  runuser -u "$1" -- /opt/evcore/embedded/valkey/bin/valkey-cli \
+    -s /run/evcore-queue/queue.sock ping 2>/dev/null || true
+}
 
 # answers waits until an address answers with a status, for 30 seconds.
 answers() {
@@ -155,8 +165,17 @@ runuser -u nobody -- "${programs}/psql" -h /run/evcore-postgresql -U evcore \
 equal "mode of the data" \
   "$(stat -c '%a %U' /var/opt/evcore/postgresql/19)" "700 evcore-postgres"
 
-grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
-  && fail "evcore-ocpp-gateway has the API token"
+equal "the queue for the user evcore" "$(queue_ping evcore)" PONG
+equal "the queue for another system user" "$(queue_ping nobody)" ""
+(exec 3<>/dev/tcp/127.0.0.1/6379) 2>/dev/null \
+  && fail "the queue listens on a port, not only on its socket"
+equal "mode of the queue data" \
+  "$(stat -c '%a %U' /var/lib/evcore/queue)" "700 evcore"
+
+for name in OCPP_API_TOKEN OCPP_DATABASE_URL; do
+  grep -qz "^${name}=" "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
+    && fail "evcore-ocpp-gateway has ${name}"
+done
 for service in evcore-ocpp evcore-ocpp-gateway evcore-keycloak; do
   grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' "/proc/$(main_pid "${service}")/environ" \
     && fail "${service} has the secret of the CSMS"
@@ -253,29 +272,42 @@ csms() {
 admin="$(access_token -d grant_type=password -d client_id=admin-cli \
   -d username=admin -d password=Third-12345678)"
 realm="${keycloak}/admin/realms/evcore"
-client="$(as_admin -D - -o /dev/null "${realm}/clients" -d '{
-  "clientId": "billing", "secret": "billing-secret", "publicClient": false,
-  "standardFlowEnabled": false, "serviceAccountsEnabled": true}' \
-  | sed -n 's|^[Ll]ocation: .*/clients/\([^[:space:]]*\).*|\1|p')"
-account="$(as_admin "${realm}/clients/${client}/service-account-user" \
-  | sed 's/^{"id":"\([^"]*\)".*/\1/')"
-billing_token() {
-  access_token -d grant_type=client_credentials -u billing:billing-secret
+
+# give_role gives the program with this service account a role of the realm.
+give_role() {
+  as_admin "${realm}/users/$1/role-mappings/realm" \
+    -d "[$(as_admin "${realm}/roles/$2")]"
 }
 
-billing="$(billing_token)"
+# new_client adds a program, with a role if there is one, and sets account to
+# its service account.
+new_client() {
+  local client
+  client="$(as_admin -D - -o /dev/null "${realm}/clients" -d "{
+    \"clientId\": \"$1\", \"secret\": \"$1-secret\", \"publicClient\": false,
+    \"standardFlowEnabled\": false, \"serviceAccountsEnabled\": true}" \
+    | sed -n 's|^[Ll]ocation: .*/clients/\([^[:space:]]*\).*|\1|p')"
+  account="$(as_admin "${realm}/clients/${client}/service-account-user" \
+    | sed 's/^{"id":"\([^"]*\)".*/\1/')"
+  [[ -z "${2:-}" ]] || give_role "${account}" "$2"
+}
+
+program_token() {
+  access_token -d grant_type=client_credentials -u "$1:$1-secret"
+}
+
+new_client billing
+billing="$(program_token billing)"
 equal "a program without a role" \
   "$(csms -o /dev/null "${site}/tokens")" 401
-as_admin "${realm}/users/${account}/role-mappings/realm" \
-  -d "[$(as_admin "${realm}/roles/viewer")]"
-billing="$(billing_token)"
+give_role "${account}" viewer
+billing="$(program_token billing)"
 grep -q '"holder":"Ana Silva".*200$' <<<"$(csms "${site}/tokens" | tr -d '\n')" \
   || fail "a viewer cannot read the tokens"
 equal "a viewer changes nothing" \
   "$(csms -o /dev/null -X PUT "${site}/tokens/CARD-9" -d '{}')" 403
-as_admin "${realm}/users/${account}/role-mappings/realm" \
-  -d "[$(as_admin "${realm}/roles/operator")]"
-billing="$(billing_token)"
+give_role "${account}" operator
+billing="$(program_token billing)"
 equal "nobody" \
   "$(curl --silent -o /dev/null -w '%{http_code}' "${site}/stations")" 401
 equal "a token from the API" \
@@ -301,11 +333,11 @@ grep -q '"name":"service-account-billing"},"operation":"deleteStation","target":
 step "users and roles"
 equal "an operator does not see the users" \
   "$(csms -o /dev/null "${site}/users")" 403
-as_admin "${realm}/users/${account}/role-mappings/realm" \
-  -d "[$(as_admin "${realm}/roles/admin")]"
-billing="$(billing_token)"
+give_role "${account}" admin
+billing="$(program_token billing)"
 equal "a role" "$(csms -o /dev/null -X PUT "${site}/roles/night-shift" \
-  -d '{"description": "Night", "permissions": ["charging.control"]}')" 200
+  -d '{"description": "Night", "everySite": true,
+    "permissions": ["charging.control"]}')" 200
 created="$(csms "${site}/users" -d '{"name": "eva", "enabled": true,
   "email": "eva@example.org", "roles": ["night-shift"]}')"
 field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"${created}"; }
@@ -330,6 +362,28 @@ equal "disable a user" "$(csms -o /dev/null -X PUT "${site}/users/${eva}" \
   -d '{"enabled": false, "roles": ["viewer"]}')" 200
 equal "the sign-in of a disabled user" \
   "$(eva_signs_in -password Eva-123456789)" null
+equal "a role for one site" "$(csms -o /dev/null -X PUT "${site}/roles/depot" \
+  -d '{"description": "", "everySite": false, "sites": [1],
+    "permissions": ["stations.read"]}')" 200
+equal "a user with this role" "$(csms -o /dev/null -X PUT \
+  "${site}/users/${eva}" -d '{"enabled": true, "roles": ["depot"]}')" 200
+equal "the sign-in with this role" "$(eva_signs_in -password Eva-123456789)" \
+  "$(knows eva '"stations.read"' "" 1)"
+equal "a station at the site" "$(csms -o /dev/null "${site}/stations" \
+  -d '{"stationId": "CP004", "siteId": 1}')" 201
+new_client depot depot
+admin_token="${billing}"
+billing="$(program_token depot)"
+stations="$(csms "${site}/stations")"
+if ! grep -q '"stationId":"CP004"' <<<"${stations}" \
+  || grep -q '"stationId":"CP001"' <<<"${stations}"; then
+  fail "a role for one site lists the wrong stations: ${stations}"
+fi
+equal "a station at another site" \
+  "$(csms -o /dev/null "${site}/stations/CP001")" 404
+billing="${admin_token}"
+equal "remove the station at the site" \
+  "$(csms -X DELETE "${site}/stations/CP004")" 204
 equal "remove a role" "$(csms -X DELETE "${site}/roles/night-shift")" 204
 equal "remove a user" "$(csms -X DELETE "${site}/users/${eva}")" 204
 equal "a user that is gone" \
@@ -421,6 +475,22 @@ services_run
 as_own "${programs}/pg_ctl" -D "${own}" -m immediate stop >/dev/null
 signs_in "the sign-in on the first database again" Third-12345678
 
+step "a queue of your own"
+runuser -u evcore -- /opt/evcore/embedded/valkey/bin/valkey-server --port 6380 \
+  --bind 127.0.0.1 --dir /var/tmp --appendonly no --save '' --daemonize yes \
+  >/dev/null
+sed -i 's|^OCPP_QUEUE_URL=.*|OCPP_QUEUE_URL="redis://127.0.0.1:6380/0"|' \
+  "${settings}"
+evcore-setup
+systemctl is-active --quiet evcore-queue.service \
+  && fail "the queue of the package runs"
+equal "a station on the other queue" "$(station CP001)" 101
+cp -p /root/evcore.env "${settings}"
+evcore-setup
+services_run
+/opt/evcore/embedded/valkey/bin/valkey-cli -p 6380 shutdown nosave || true
+equal "a station on the first queue again" "$(station CP001)" 101
+
 step "a provider of your own"
 echo 'EVCORE_OIDC_ISSUER="https://provider.example"' >>"${settings}"
 evcore-setup
@@ -444,14 +514,16 @@ equal "the token after an upgrade" "$(token)" "${before}"
   || fail "the upgrade did not restart the core"
 
 step "start with the host"
-systemctl is-enabled --quiet evcore.target evcore-ocpp.service \
-  evcore-ocpp-gateway.service evcore-csms.service evcore-postgresql.service \
-  evcore-keycloak.service \
-  || fail "the services do not start with the host"
+for unit in evcore.target evcore-ocpp.service evcore-ocpp-gateway.service \
+  evcore-csms.service evcore-postgresql.service evcore-queue.service \
+  evcore-keycloak.service; do
+  systemctl is-enabled --quiet "${unit}" \
+    || fail "${unit} does not start with the host"
+done
 
 step "remove"
 remove_package
-for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
+for service in evcore-postgresql evcore-queue evcore-ocpp evcore-ocpp-gateway \
   evcore-ocpp-gateway-tls evcore-keycloak evcore-csms; do
   systemctl is-active --quiet "${service}.service" && fail "${service} runs"
 done

@@ -15,6 +15,7 @@ import (
 	"github.com/evcorehq/evcore/backend/internal/session"
 	session16 "github.com/evcorehq/evcore/backend/internal/session/ocpp16"
 	session201 "github.com/evcorehq/evcore/backend/internal/session/ocpp201"
+	"github.com/evcorehq/evcore/backend/internal/user"
 	events16 "github.com/evcorehq/ocppapi/ocpp16/events"
 	events201 "github.com/evcorehq/ocppapi/ocpp201/events"
 	"github.com/evcorehq/reference-csms/engineapi"
@@ -77,6 +78,8 @@ func followSessions(
 // listSessions writes the newest sessions as a table.
 func listSessions(ctx context.Context, conn *sql.DB, out io.Writer) error {
 	var newest session.Filter
+
+	newest.Scope = user.Everywhere()
 
 	newest.Maximum = maxSessions
 

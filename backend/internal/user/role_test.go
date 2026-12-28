@@ -37,7 +37,7 @@ func TestNewRole_AddsWhatComesWithAPermission(t *testing.T) {
 		},
 		"nothing": {given: nil, want: user.Permissions{}},
 	} {
-		got, err := user.NewRole(support, "", test.given)
+		got, err := user.NewRole(support, "", test.given, user.Everywhere())
 		if err != nil || !slices.Equal(got.Permissions, test.want) {
 			t.Errorf("%s: %v, %v; want %v",
 				name, got.Permissions, err, test.want)
@@ -73,7 +73,9 @@ func TestNewRole_Refuses(t *testing.T) {
 		},
 		{name: support, description: "", permissions: []string{"root"}},
 	} {
-		_, err := user.NewRole(test.name, test.description, test.permissions)
+		_, err := user.NewRole(
+			test.name, test.description, test.permissions, user.Everywhere(),
+		)
 		if !errors.Is(err, user.ErrInvalid) {
 			t.Errorf("%+v: error = %v, want ErrInvalid", test, err)
 		}
@@ -82,26 +84,30 @@ func TestNewRole_Refuses(t *testing.T) {
 
 // Two roles allow what each of them allows, and a name of the provider that is
 // no role allows nothing.
-func TestPermissionsOf(t *testing.T) {
+func TestUser_May(t *testing.T) {
 	t.Parallel()
 
-	helper, err := user.NewRole(support, "", []string{"users.read"})
+	helper, err := user.NewRole(
+		support,
+		"",
+		[]string{"users.read"},
+		user.Everywhere(),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	known := append(user.BuiltInRoles(), helper)
 	held := user.Held(known, []string{"offline_access", support, "viewer"})
-	allowed := user.PermissionsOf(held)
 
-	if !allowed.Include(user.ReadUsers, user.ReadAudit) ||
-		allowed.Include(user.WriteTokens) {
-		t.Errorf("permissions = %v", allowed)
+	both := newUser(held...)
+	if !both.May(user.ReadUsers) || !both.May(user.ReadAudit) ||
+		both.May(user.WriteTokens) {
+		t.Errorf("the roles allow the wrong things: %+v", held)
 	}
 
-	none := user.PermissionsOf(user.Held(known, []string{"Admin"}))
-	if none.Include(user.ReadStations) || !none.Include() {
-		t.Errorf("permissions of an unknown role = %v", none)
+	if newUser(user.Held(known, []string{"Admin"})...).May(user.ReadStations) {
+		t.Error("an unknown role allows something")
 	}
 }
 
@@ -112,7 +118,12 @@ func TestBuiltInRoles(t *testing.T) {
 
 	roles := user.BuiltInRoles()
 	permissions := func(name string) user.Permissions {
-		return user.PermissionsOf(user.Held(roles, []string{name}))
+		var all user.Permissions
+		for _, role := range user.Held(roles, []string{name}) {
+			all = append(all, role.Permissions...)
+		}
+
+		return all
 	}
 	admin, operator := permissions(user.RoleAdmin), permissions(
 		user.RoleOperator,

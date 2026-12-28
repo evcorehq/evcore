@@ -4,7 +4,6 @@
         allSites,
         api,
         dataOf,
-        messageOf,
         type Site,
         type Station,
     } from '#lib/api.ts';
@@ -14,6 +13,7 @@
     import SecurityFields, {
         subjectIn,
     } from '#lib/components/SecurityFields.svelte';
+    import SiteSelect, { usable } from '#lib/components/SiteSelect.svelte';
     import StationLink from '#lib/components/StationLink.svelte';
     import { unknown, version } from '#lib/format.ts';
     import { Listing, live } from '#lib/listing.svelte.ts';
@@ -66,12 +66,13 @@
     let siteId = $state<number | null>(null);
     /** What the user must know about the new station. */
     let added = $state<{ id: string; key: string | null } | null>(null);
-    let siteProblem = $state('');
 
     async function askForStation() {
         stationId = serialNumber = organization = '';
         profile = 1;
-        siteId = null;
+        siteId = session.mayAt('stations.write', null)
+            ? null
+            : (usable(sites)[0]?.id ?? null);
         await dialog.show();
     }
 
@@ -80,6 +81,7 @@
             await api.POST('/stations', {
                 body: {
                     stationId,
+                    siteId,
                     securityProfile: profile,
                     certificateSubject: subjectIn(
                         profile,
@@ -89,20 +91,8 @@
                 },
             }),
         );
-        // The password comes only once, so show it before anything can fail.
         const id = answer.station.stationId;
         added = { id, key: answer.authorizationKey };
-        siteProblem = '';
-        if (siteId !== null) {
-            try {
-                await api.PUT('/stations/{id}/site', {
-                    params: { path: { id } },
-                    body: { siteId },
-                });
-            } catch (error) {
-                siteProblem = `The station has no site yet: ${messageOf(error)}`;
-            }
-        }
         await stations.refresh();
     }
 </script>
@@ -130,7 +120,6 @@
                     Set this password in the station now.
                 </Password>
             {/if}
-            {#if siteProblem}<p class="problem">{siteProblem}</p>{/if}
             <button
                 class="button quiet"
                 type="button"
@@ -194,12 +183,7 @@
     <SecurityFields bind:profile bind:serialNumber bind:organization />
     <div class="field">
         <label for="station-site">Site</label>
-        <select id="station-site" bind:value={siteId}>
-            <option value={null}>No site</option>
-            {#each sites as site (site.id)}
-                <option value={site.id}>{site.name}</option>
-            {/each}
-        </select>
+        <SiteSelect id="station-site" {sites} bind:siteId />
     </div>
 </Dialog>
 

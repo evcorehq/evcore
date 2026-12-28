@@ -8,8 +8,8 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/station"
+	"github.com/evcorehq/evcore/backend/internal/user"
 	"github.com/evcorehq/ocppapi/admin"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -54,6 +54,7 @@ type stationsJSON struct {
 type newStationJSON struct {
 	CertificateSubject *subjectJSON `json:"certificateSubject"`
 	AuthorizationKey   *string      `json:"authorizationKey"`
+	SiteID             *int64       `json:"siteId"`
 	StationID          string       `json:"stationId"`
 	SecurityProfile    int32        `json:"securityProfile"`
 }
@@ -97,11 +98,14 @@ func (h *handler) listStations(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
-	page, err := h.stations.List(
-		request.Context(), query.Get(pageToken), size,
-	)
+	after, err := textOf(query, pageToken)
 	if err != nil {
-		return answer{}, err //nolint:wrapcheck // it says enough
+		return answer{}, err
+	}
+
+	page, err := h.stationsAfter(request.Context(), after, size)
+	if err != nil {
+		return answer{}, err
 	}
 
 	body := stationsJSON{
@@ -117,6 +121,42 @@ func (h *handler) listStations(request *http.Request) (answer, error) {
 	}
 
 	return found(body), nil
+}
+
+// stationsAfter returns a page of the stations that the caller may see. The
+// engine does not know the sites, so for some sites the table has the ids.
+func (h *handler) stationsAfter(
+	ctx context.Context, after string, size int32,
+) (station.Page, error) {
+	reach := callerOf(ctx).Reach(user.ReadStations)
+	if reach.Every {
+		//nolint:wrapcheck // it says enough
+		return h.stations.List(ctx, after, size)
+	}
+
+	ids, err := h.sites.StationsIn(ctx, reach.Sites, after, size+more)
+	if err != nil {
+		return station.Page{}, err //nolint:wrapcheck // it says enough
+	}
+
+	ids, next := cut(ids, size, func(last string) string { return last })
+	page := station.Page{Next: next, Stations: nil}
+
+	for _, stationID := range ids {
+		one, err := h.stations.Get(ctx, stationID)
+		// Another program can delete a station in the engine.
+		if status.Code(err) == codes.NotFound {
+			continue
+		}
+
+		if err != nil {
+			return station.Page{}, err //nolint:wrapcheck // it says enough
+		}
+
+		page.Stations = append(page.Stations, one)
+	}
+
+	return page, nil
 }
 
 func (h *handler) getStation(request *http.Request) (answer, error) {
@@ -143,6 +183,13 @@ func (h *handler) createStation(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
+	ctx := request.Context()
+
+	siteID, err := siteFor(callerOf(ctx), body.SiteID)
+	if err != nil {
+		return answer{}, err
+	}
+
 	wanted := new(admin.CreateStationRequest)
 	wanted.StationId = body.StationID
 	wanted.SecurityProfile = body.SecurityProfile
@@ -150,16 +197,24 @@ func (h *handler) createStation(request *http.Request) (answer, error) {
 
 	wanted.CertificateSubject = body.CertificateSubject.toStation().ToEngine()
 
-	added, key, err := h.stations.Create(request.Context(), wanted)
+	added, key, err := h.stations.Create(ctx, wanted)
 	if err != nil {
 		return answer{}, err //nolint:wrapcheck // it says enough
+	}
+
+	err = h.sites.Move(ctx, added.ID, siteID)
+	if err != nil {
+		// The caller would not get the key, so the station would be of no use.
+		return answer{}, errors.Join(
+			err, h.stations.Delete(context.WithoutCancel(ctx), added.ID),
+		)
 	}
 
 	// The engine tells the key only once, so nothing may fail from here on.
 	return created(createdStationJSON{
 		AuthorizationKey: known(key),
 		Station: newStation(added, owned{
-			siteID: postgres.NoSite, expiresAt: time.Time{},
+			siteID: siteID, expiresAt: time.Time{},
 		}),
 	}, "/stations/"+url.PathEscape(added.ID)), nil
 }
@@ -175,7 +230,7 @@ func (h *handler) deleteStation(request *http.Request) (answer, error) {
 	}
 
 	err := errors.Join(
-		h.sites.Move(ctx, stationID, postgres.NoSite),
+		h.sites.Move(ctx, stationID, user.NoSite),
 		h.certificates.Forget(ctx, stationID),
 	)
 	if err != nil {
@@ -193,18 +248,12 @@ func (h *handler) setStationSite(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
-	siteID := int64(postgres.NoSite)
-
-	if body.SiteID != nil {
-		siteID = *body.SiteID
-		if siteID < firstID {
-			return answer{}, fmt.Errorf(
-				"%w: siteId is not valid", errBadRequest,
-			)
-		}
-	}
-
 	ctx := request.Context()
+
+	siteID, err := siteFor(callerOf(ctx), body.SiteID)
+	if err != nil {
+		return answer{}, err
+	}
 
 	moved, err := h.stations.Get(ctx, request.PathValue(idParameter))
 	if err != nil {
@@ -222,6 +271,30 @@ func (h *handler) setStationSite(request *http.Request) (answer, error) {
 	}
 
 	return found(after), nil
+}
+
+// siteFor returns the site where the caller wants a station, when they may
+// change the stations there. Nil is no site.
+func siteFor(caller user.User, wanted *int64) (int64, error) {
+	siteID := int64(user.NoSite)
+
+	if wanted != nil {
+		siteID = *wanted
+		if siteID < firstID {
+			return siteID, fmt.Errorf(
+				"%w: siteId is not valid", errBadRequest,
+			)
+		}
+	}
+
+	if !caller.MayAt(user.WriteStations, siteID) {
+		return siteID, fmt.Errorf(
+			"%w: choose a site where you may change the stations",
+			user.ErrForbidden,
+		)
+	}
+
+	return siteID, nil
 }
 
 func (h *handler) secureStation(request *http.Request) (answer, error) {

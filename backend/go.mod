@@ -2,17 +2,19 @@ module github.com/evcorehq/evcore/backend
 
 go 1.26.0
 
+toolchain go1.26.12
+
 tool (
-	github.com/evcorehq/ocpp-gateway/cmd/ocpp-gateway
 	github.com/evcorehq/ocpp/cmd/ocpp
+	github.com/evcorehq/ocppgateway/cmd/ocpp-gateway
 )
 
 require (
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/evcorehq/ocppapi v0.0.0-20261225162754-e46516c2d2cc
-	github.com/evcorehq/reference-csms v0.0.0-20261225203036-f8f1ba691a4d
-	github.com/evcorehq/testkit v0.0.0-20261221015352-8edd5be22f46
+	github.com/evcorehq/ocppapi v0.4.0
+	github.com/evcorehq/reference-csms v0.1.0
+	github.com/evcorehq/testkit v0.1.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/jackc/pgx/v5 v5.14.0
@@ -26,6 +28,7 @@ require (
 	github.com/Azure/go-ansiterm v0.0.0-20261006220739-8c912ac31dd4 // indirect
 	github.com/Microsoft/go-winio v0.6.2 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
+	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
 	github.com/containerd/errdefs/pkg v0.3.0 // indirect
@@ -36,19 +39,24 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
-	github.com/evcorehq/ocpp v0.0.0-20261225210856-428a102f39de // indirect
-	github.com/evcorehq/ocpp-gateway v0.0.0-20261225101212-b20f22da9817 // indirect
-	github.com/evcorehq/ocpp16 v0.0.0-20261225102637-842c8b5c6c07 // indirect
-	github.com/evcorehq/ocpp16j v1.1.1-0.20261225000056-aa6f7dc6751c // indirect
+	github.com/evcorehq/ocpp v0.4.1 // indirect
+	github.com/evcorehq/ocpp16 v0.2.0 // indirect
+	github.com/evcorehq/ocpp16j v1.2.0 // indirect
 	github.com/evcorehq/ocpp16messages v1.3.0 // indirect
 	github.com/evcorehq/ocpp16types v1.2.0 // indirect
-	github.com/evcorehq/ocpp201 v0.0.0-20261225202918-dbab4d989416 // indirect
-	github.com/evcorehq/ocpp201j v1.1.1-0.20261225153730-66650a40a497 // indirect
+	github.com/evcorehq/ocpp201 v0.3.0 // indirect
+	github.com/evcorehq/ocpp201j v1.2.0 // indirect
 	github.com/evcorehq/ocpp201messages v1.1.0 // indirect
 	github.com/evcorehq/ocpp201types v1.2.0 // indirect
-	github.com/evcorehq/ocppcore v0.0.0-20261224225926-7d7d6c919c06 // indirect
-	github.com/evcorehq/ocppj-ws v0.0.0-20261221020136-f9a50d16478d // indirect
-	github.com/evcorehq/ocppsecurity v0.0.0-20261225162641-61aef2910cfb // indirect
+	github.com/evcorehq/ocpp21 v0.2.0 // indirect
+	github.com/evcorehq/ocpp21j v1.1.0 // indirect
+	github.com/evcorehq/ocpp21messages v1.1.0 // indirect
+	github.com/evcorehq/ocpp21types v1.1.0 // indirect
+	github.com/evcorehq/ocppcore v0.2.2 // indirect
+	github.com/evcorehq/ocppgateway v0.2.0 // indirect
+	github.com/evcorehq/ocppqueue v0.1.0 // indirect
+	github.com/evcorehq/ocppsecurity v0.1.0 // indirect
+	github.com/evcorehq/ocppws v0.3.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.8 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
@@ -80,6 +88,7 @@ require (
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/power-devops/perfstat v0.0.0-20240221224432-82ca36839d55 // indirect
+	github.com/redis/go-redis/v9 v9.24.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/segmentio/asm v1.1.3 // indirect
 	github.com/segmentio/encoding v0.5.4 // indirect
@@ -93,14 +102,27 @@ require (
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
+	go.opentelemetry.io/contrib/bridges/otelslog v0.21.1 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0 // indirect
+	go.opentelemetry.io/contrib/instrumentation/runtime v0.73.0 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
+	go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp v0.24.0 // indirect
+	go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.48.0 // indirect
+	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect
+	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
+	go.opentelemetry.io/otel/metric/x v0.70.0 // indirect
+	go.opentelemetry.io/otel/sdk v1.48.0 // indirect
+	go.opentelemetry.io/otel/sdk/log v1.48.0 // indirect
+	go.opentelemetry.io/otel/sdk/metric v1.48.0 // indirect
 	go.opentelemetry.io/otel/trace v1.48.0 // indirect
+	go.opentelemetry.io/proto/otlp v1.12.0 // indirect
+	go.opentelemetry.io/proto/slim/otlp v1.11.1 // indirect
+	go.uber.org/atomic v1.12.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	go.yaml.in/yaml/v4 v4.0.0 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

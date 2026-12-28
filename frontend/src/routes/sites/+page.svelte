@@ -84,7 +84,7 @@
 
 <div class="heading">
     <h1>Sites</h1>
-    {#if session.may('sites.write')}
+    {#if session.mayAt('sites.write', null)}
         <button class="button" type="button" onclick={() => edit(null)}>
             Add a site
         </button>
@@ -115,25 +115,29 @@
         {#if session.may('sites.write')}
             <td>
                 <div class="actions">
-                    <button
-                        class="button quiet"
-                        type="button"
-                        aria-label="Edit {site.name}"
-                        onclick={() => edit(site)}
-                    >
-                        Edit
-                    </button>
-                    <button
-                        class="button quiet danger"
-                        type="button"
-                        aria-label="Delete {site.name}"
-                        onclick={() => {
-                            selected = site;
-                            void removeDialog.show();
-                        }}
-                    >
-                        Delete
-                    </button>
+                    {#if session.mayAt('sites.write', site.id)}
+                        <button
+                            class="button quiet"
+                            type="button"
+                            aria-label="Edit {site.name}"
+                            onclick={() => edit(site)}
+                        >
+                            Edit
+                        </button>
+                    {/if}
+                    {#if session.mayAt('sites.write', null)}
+                        <button
+                            class="button quiet danger"
+                            type="button"
+                            aria-label="Delete {site.name}"
+                            onclick={() => {
+                                selected = site;
+                                void removeDialog.show();
+                            }}
+                        >
+                            Delete
+                        </button>
+                    {/if}
                 </div>
             </td>
         {/if}

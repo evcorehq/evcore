@@ -30,9 +30,10 @@
     import SecurityFields, {
         subjectIn,
     } from '#lib/components/SecurityFields.svelte';
+    import SiteSelect from '#lib/components/SiteSelect.svelte';
     import { connector, moment, unknown, version } from '#lib/format.ts';
     import { Listing, live } from '#lib/listing.svelte.ts';
-    import { session } from '#lib/session.svelte.ts';
+    import { session, type Permission } from '#lib/session.svelte.ts';
 
     const id = $derived(page.url.searchParams.get('id') ?? '');
 
@@ -64,6 +65,11 @@
         return isWhole(item)
             ? 'Whole station'
             : `Connector ${connector(item.evseId, item.connectorId)}`;
+    }
+
+    /** Whether the user has a permission at the site of this station. */
+    function mayHere(permission: Permission): boolean {
+        return session.mayAt(permission, station?.siteId ?? null);
     }
 
     async function load() {
@@ -198,7 +204,7 @@
     <h1>{id}</h1>
     {#if station}
         <div class="actions">
-            {#if session.may('stations.command')}<button
+            {#if mayHere('stations.command')}<button
                     class="button quiet"
                     type="button"
                     onclick={() => {
@@ -216,7 +222,7 @@
                 >
                     Send another command
                 </button>{/if}
-            {#if session.may('stations.write') && session.may('sites.read')}
+            {#if mayHere('stations.write') && session.may('sites.read')}
                 <button
                     class="button quiet"
                     type="button"
@@ -227,7 +233,7 @@
                 >
                     Change the site
                 </button>{/if}
-            {#if session.may('stations.secure')}
+            {#if mayHere('stations.secure')}
                 <button
                     class="button quiet"
                     type="button"
@@ -235,7 +241,7 @@
                 >
                     Change the security
                 </button>{/if}
-            {#if station.certificateSubject && session.may('stations.command')}
+            {#if station.certificateSubject && mayHere('stations.command')}
                 <button
                     class="button quiet"
                     type="button"
@@ -248,7 +254,7 @@
                         : 'Ask for a certificate'}
                 </button>
             {/if}
-            {#if session.may('stations.write')}
+            {#if mayHere('stations.write')}
                 <button
                     class="button quiet danger"
                     type="button"
@@ -341,7 +347,7 @@
                             reported {moment(item.reportedAt)}
                         </div>
                     </div>
-                    {#if session.may('charging.control') && !isWhole(item)}
+                    {#if mayHere('charging.control') && !isWhole(item)}
                         <div class="actions">
                             <button
                                 class="button quiet"
@@ -435,12 +441,7 @@
 >
     <div class="field">
         <label for="site">Site</label>
-        <select id="site" bind:value={siteId}>
-            <option value={null}>No site</option>
-            {#each sites as site (site.id)}
-                <option value={site.id}>{site.name}</option>
-            {/each}
-        </select>
+        <SiteSelect id="site" {sites} bind:siteId />
     </div>
 </Dialog>
 

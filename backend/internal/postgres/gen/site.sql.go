@@ -7,6 +7,7 @@ package gen
 
 import (
 	"context"
+	"encoding/json"
 )
 
 const addSite = `-- name: AddSite :one
@@ -84,18 +85,34 @@ func (q *Queries) GetStationSite(ctx context.Context, stationID string) (int64, 
 
 const listSites = `-- name: ListSites :many
 SELECT id, name, address, postal_code, city, country, latitude, longitude, time_zone FROM csms.site
-WHERE id > $1
+WHERE
+    id > $1
+    AND (
+        $2::boolean
+        OR id IN (
+            SELECT value::bigint
+            FROM jsonb_array_elements_text($3::jsonb)
+        )
+    )
 ORDER BY id
-LIMIT $2
+LIMIT $4
 `
 
 type ListSitesParams struct {
-	After   int64
-	Maximum int32
+	After     int64
+	EverySite bool
+	Sites     json.RawMessage
+	Maximum   int32
 }
 
+// ListSites returns every site, or only the ones in a list in JSON.
 func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]CsmsSite, error) {
-	rows, err := q.db.QueryContext(ctx, listSites, arg.After, arg.Maximum)
+	rows, err := q.db.QueryContext(ctx, listSites,
+		arg.After,
+		arg.EverySite,
+		arg.Sites,
+		arg.Maximum,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -117,6 +134,49 @@ func (q *Queries) ListSites(ctx context.Context, arg ListSitesParams) ([]CsmsSit
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStations = `-- name: ListStations :many
+SELECT station_key FROM csms.station_site
+WHERE
+    station_key > $1
+    AND site_id IN (
+        SELECT value::bigint
+        FROM jsonb_array_elements_text($2::jsonb)
+    )
+ORDER BY station_key
+LIMIT $3
+`
+
+type ListStationsParams struct {
+	After   string
+	Sites   json.RawMessage
+	Maximum int32
+}
+
+// ListStations returns the keys of the stations in some sites, which are a
+// list in JSON.
+func (q *Queries) ListStations(ctx context.Context, arg ListStationsParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listStations, arg.After, arg.Sites, arg.Maximum)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var station_key string
+		if err := rows.Scan(&station_key); err != nil {
+			return nil, err
+		}
+		items = append(items, station_key)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

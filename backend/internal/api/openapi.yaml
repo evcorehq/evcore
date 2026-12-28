@@ -8,7 +8,9 @@ info:
   description: >-
     The API of the EVCore CSMS. The web site uses it, and so can other
     programs. Each call needs one permission, which x-permission names. The roles
-    of the caller give the permissions. Every change is in the audit log.
+    of the caller give the permissions, for every site or for some. A list has
+    only what the caller may see, and what they may not see does not exist for
+    them. Every change is in the audit log.
 servers:
   - url: /api/v1
 security:
@@ -1053,6 +1055,13 @@ components:
           description: >-
             The password, as 32 to 40 hexadecimal digits. Without it, the engine
             makes one for the profiles 1 and 2.
+        siteId:
+          type: integer
+          format: int64
+          nullable: true
+          description: >-
+            The site of the station. A caller whose roles count for some sites
+            only has to choose one of them.
         certificateSubject:
           nullable: true
           allOf:
@@ -1311,6 +1320,7 @@ components:
         - id
         - protocol
         - stationId
+        - siteId
         - transactionId
         - evseId
         - connectorId
@@ -1328,6 +1338,11 @@ components:
           enum: [ocpp1.6, ocpp2.0.1]
         stationId:
           type: string
+        siteId:
+          type: integer
+          format: int64
+          nullable: true
+          description: The site where the station is now.
         transactionId:
           type: string
         evseId:
@@ -1455,7 +1470,22 @@ components:
       required:
         - description
         - permissions
+        - everySite
       properties:
+        everySite:
+          type: boolean
+          description: >-
+            Whether the role counts for every site, for the ones that come
+            later, and for what belongs to no site.
+        sites:
+          type: array
+          description: >-
+            The ids of the sites where the role counts, without everySite. Such
+            a role can only have the permissions for stations, charging, sites
+            and sessions.
+          items:
+            type: integer
+            format: int64
         description:
           type: string
           maxLength: 255
@@ -1469,8 +1499,24 @@ components:
         - name
         - description
         - permissions
+        - everySite
+        - sites
         - builtIn
       properties:
+        everySite:
+          type: boolean
+          description: >-
+            Whether the role counts for every site, for the ones that come
+            later, and for what belongs to no site.
+        sites:
+          type: array
+          description: >-
+            The ids of the sites where the role counts, without everySite. Such
+            a role can only have the permissions for stations, charging, sites
+            and sessions.
+          items:
+            type: integer
+            format: int64
         name:
           type: string
         description:

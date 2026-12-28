@@ -7,11 +7,14 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/evcorehq/evcore/backend/internal/access"
 	"github.com/evcorehq/evcore/backend/internal/user"
 )
+
+const clerk = "clerk"
 
 var errAway = errors.New("away")
 
@@ -23,7 +26,7 @@ type visitor struct {
 
 func (v visitor) User(*http.Request) (user.User, error) {
 	return user.User{
-		Subject: "7f3a", Name: "ana", Roles: v.roles, Permissions: nil,
+		Subject: "7f3a", Name: "ana", Roles: v.roles, Granted: nil,
 	}, v.err
 }
 
@@ -36,8 +39,9 @@ type table struct {
 
 func (t table) List(context.Context) ([]user.Role, error) {
 	return append(user.BuiltInRoles(), user.Role{
-		Name: "clerk", Description: "", BuiltIn: false,
+		Name: clerk, Description: "", BuiltIn: false,
 		Permissions: user.Permissions{user.ReadUsers},
+		Scope:       user.Everywhere(),
 	}), t.err
 }
 
@@ -48,15 +52,12 @@ func TestService_User(t *testing.T) {
 		signIn visitor
 		roles  table
 		err    error
-		want   user.Permissions
+		want   []string
 	}{
 		"two roles": {
-			signIn: visitor{err: nil, roles: []string{"clerk", "viewer"}},
+			signIn: visitor{err: nil, roles: []string{clerk, "viewer"}},
 			roles:  table{err: nil}, err: nil,
-			want: user.Permissions{
-				user.ReadStations, user.ReadSites, user.ReadTokens,
-				user.ReadSessions, user.ReadAudit, user.ReadUsers,
-			},
+			want: []string{user.RoleViewer, clerk},
 		},
 		"an unknown role": {
 			signIn: visitor{err: nil, roles: []string{"guest"}},
@@ -76,9 +77,13 @@ func TestService_User(t *testing.T) {
 				t.Context(), http.MethodGet, "/", http.NoBody,
 			),
 		)
-		if !errors.Is(err, test.err) ||
-			len(got.Permissions) != len(test.want) ||
-			!got.Permissions.Include(test.want...) {
+
+		names := make([]string, len(got.Granted))
+		for index, role := range got.Granted {
+			names[index] = role.Name
+		}
+
+		if !errors.Is(err, test.err) || !slices.Equal(names, test.want) {
 			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}

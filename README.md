@@ -13,12 +13,13 @@ engines and a Charging Station Management System (CSMS) on top of them.
 
 | Service | Program | What it does |
 | --- | --- | --- |
-| `evcore-ocpp-gateway` | [ocpp-gateway](https://github.com/evcorehq/ocpp-gateway) | Holds the WebSocket connections of the stations |
+| `evcore-ocpp-gateway` | [ocppgateway](https://github.com/evcorehq/ocppgateway) | Holds the WebSocket connections of the stations |
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
 | `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
 | `evcore-ocpp-gateway-tls` | ocpp-gateway | [Optional](#give-the-stations-certificates): the same with TLS, on a port of its own |
 | `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the others |
+| `evcore-queue` | [Valkey](https://valkey.io/) 9 | The queue between the engine and the gateways |
 
 `evcore.target` starts and stops the services together.
 
@@ -29,8 +30,8 @@ OCPP 2.1.
 
 ## Install
 
-One package holds everything, so the host needs no database and no internet
-connection. Install the package of a
+One package holds everything, so the host needs no database, no queue server
+and no internet connection. Install the package of a
 [release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64:
 
 ```sh
@@ -44,10 +45,10 @@ free memory, and Debian 13, Ubuntu 24.04, Enterprise Linux 9, or a later
 version. A PostgreSQL that is on the host already stays as it is.
 
 You can use a PostgreSQL 19 of your own, for the engine and the CSMS, for
-Keycloak, or for both. You can also use another OpenID Connect provider in the
-place of Keycloak. Set them in `/etc/evcore/evcore.env`, then run
-`sudo evcore-setup`, which stops what you replaced. Your data does not move by
-itself.
+Keycloak, or for both. You can also use a Valkey or Redis server of your own,
+and another OpenID Connect provider in the place of Keycloak. Set them in
+`/etc/evcore/evcore.env`, then run `sudo evcore-setup`, which stops what you
+replaced. Your data does not move by itself.
 
 The package `ocpp` holds the same engine on the same ports. Remove it first.
 
@@ -80,7 +81,12 @@ without a change of the stations.
 - Nobody can give more than they may do themselves, or change a user who may do
   more.
 - Nobody can change their own account on this page. So one admin always stays.
-- A role counts for every site.
+- A role counts for every site, or only for the ones that you choose. With a role
+  for some sites, a user sees and changes only the stations and the sessions
+  there. The rest does not exist for them. A user can have several roles, for
+  example one to see every site and one to run a single site.
+- Tokens, users and the audit log belong to no site, so they need a role for
+  every site. So do adding and deleting a site, and a station without a site.
 
 The user `admin` of the install is also an administrator of Keycloak, with a
 link to its console. Only the console changes that user, the programs that call
@@ -183,12 +189,12 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
 | Back up the database | `sudo runuser -u evcore-postgres -- /opt/evcore/embedded/postgresql/bin/pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
-| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The database always stays, in `/var/opt/evcore` |
+| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them, and the messages that wait in the queue. The database always stays, in `/var/opt/evcore` |
 
 Only the gateways answer other hosts. The engine API (`8080`), the web site
 (`8081`), the Decider of the CSMS (`8082`) and Keycloak (`8083`) listen on
 `127.0.0.1`. The Decider has no authentication, so keep it there. PostgreSQL
-listens on a socket only.
+and Valkey listen on a socket only.
 
 ## Build
 
@@ -213,11 +219,12 @@ It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
 because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
 
-The first build compiles PostgreSQL, downloads Keycloak and Java, and takes some
-minutes.
+The first build compiles PostgreSQL and Valkey, downloads Keycloak and Java, and
+takes some minutes.
 
 ```sh
 packaging/postgresql/check-version.sh   # is there a later PostgreSQL 19?
+packaging/valkey/check-version.sh       # is there a later Valkey 9?
 packaging/keycloak/check-version.sh     # is there a later Keycloak or Java?
 ```
 

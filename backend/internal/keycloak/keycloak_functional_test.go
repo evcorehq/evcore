@@ -148,6 +148,7 @@ func TestDirectory_Roles(t *testing.T) {
 	users, fake := newDirectory(t, secret)
 	role := user.Role{
 		Name: "clerk", Description: "", Permissions: nil, BuiltIn: false,
+		Scope: user.Everywhere(),
 	}
 
 	err := errors.Join(

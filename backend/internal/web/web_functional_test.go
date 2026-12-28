@@ -35,9 +35,7 @@ func newVisitor(err error, roles ...string) visitor {
 	return visitor{
 		user: user.User{
 			Subject: "", Name: "ana", Roles: roles,
-			Permissions: user.PermissionsOf(
-				user.Held(user.BuiltInRoles(), roles),
-			),
+			Granted: user.Held(user.BuiltInRoles(), roles),
 		},
 		err: err,
 	}
@@ -135,9 +133,10 @@ func TestNewHandler_SaysWhoIsSignedIn(t *testing.T) {
 
 	const (
 		console = "/auth/admin/evcore/console/"
-		start   = `{"name":"ana","permissions":`
-		viewer  = start + `["stations.read","sites.read","tokens.read",` +
-			`"sessions.read","audit.read"],`
+		start   = `{"name":"ana","grants":[`
+		viewer  = start + `{"permissions":["stations.read","sites.read",` +
+			`"tokens.read","sessions.read","audit.read"],` +
+			`"sites":[],"everySite":true}],`
 	)
 
 	keycloak := "127.0.0.1:0"
@@ -151,7 +150,7 @@ func TestNewHandler_SaysWhoIsSignedIn(t *testing.T) {
 		"an administrator of Keycloak": {
 			visitor:  newVisitor(nil, user.RoleKeycloakAdmin),
 			keycloak: keycloak, status: http.StatusOK,
-			body: start + `[],"managesUsers":true,"console":"` +
+			body: start + `],"managesUsers":true,"console":"` +
 				console + `"}`,
 		},
 		"a user of another provider": {
