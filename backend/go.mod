@@ -2,6 +2,8 @@ module github.com/evcorehq/evcore/backend
 
 go 1.26.0
 
+toolchain go1.26.12
+
 tool (
 	github.com/evcorehq/ocpp-gateway/cmd/ocpp-gateway
 	github.com/evcorehq/ocpp/cmd/ocpp
