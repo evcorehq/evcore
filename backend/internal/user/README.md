@@ -47,6 +47,20 @@ false
 | --- | --- |
 | [`Account`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Account) | Account is a person that Keycloak can sign in. |
 | [`Permission`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Permission) | Permission lets a user do one kind of thing. |
+| [`ReadStations`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ReadStations) | The permissions. |
+| [`WriteStations`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#WriteStations) | WriteStations adds and deletes stations, and sets their site. |
+| [`SecureStations`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#SecureStations) | SecureStations changes the security profile, the password and the certificate of a station. |
+| [`CommandStations`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#CommandStations) | CommandStations sends every OCPP command. |
+| [`ControlCharging`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ControlCharging) | ControlCharging starts and stops charges, and unlocks connectors. |
+| [`ReadSites`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ReadSites) | The permissions. |
+| [`WriteSites`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#WriteSites) | The permissions. |
+| [`ReadTokens`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ReadTokens) | The permissions. |
+| [`WriteTokens`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#WriteTokens) | The permissions. |
+| [`ReadSessions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ReadSessions) | The permissions. |
+| [`ReadAudit`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ReadAudit) | The permissions. |
+| [`ReadUsers`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ReadUsers) | ReadUsers reads the users and the roles. |
+| [`WriteUsers`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#WriteUsers) | The permissions. |
+| [`WriteRoles`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#WriteRoles) | The permissions. |
 | [`Permissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Permissions) | Permissions are a set, in the order of AllPermissions. |
 | [`AllPermissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#AllPermissions) | AllPermissions returns every permission. |
 | [`NewPermissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewPermissions) | NewPermissions returns the set of the names, and of what comes with them. |
@@ -71,7 +85,7 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evc
 This package is part of [`backend`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [Account]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Account
 [BuiltInRoles]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#BuiltInRoles

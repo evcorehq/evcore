@@ -53,6 +53,9 @@ Blocked
 | [`ID`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#ID) | ID identifies a token. |
 | [`NewID`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#NewID) | NewID returns text as an ID: 1 to 255 printable ASCII characters. |
 | [`Status`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#Status) | Status says whether a token may charge. |
+| [`StatusAccepted`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#StatusAccepted) | The statuses of a token. |
+| [`StatusBlocked`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#StatusBlocked) | The statuses of a token. |
+| [`StatusExpired`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#StatusExpired) | The statuses of a token. |
 | [`Token`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#Token) | Token is what the operator knows about a token. |
 | [`ErrInvalidID`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#ErrInvalidID) | ErrInvalidID reports a text that cannot be an ID. |
 | [`ErrNotFound`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#ErrNotFound) | ErrNotFound reports that no token has the given ID. |
@@ -61,7 +64,7 @@ The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evc
 This package is part of [`backend`](../../README.md).
 
 _This file comes from the Go source: change the package comment or the example,
-then run `pkgreadme`._
+then run `make readmes`._
 
 [NewID]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#NewID
 [Token.Status]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/token#Token.Status
