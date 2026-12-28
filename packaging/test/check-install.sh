@@ -36,7 +36,8 @@ step() { echo "--- $*"; }
 fail() {
   echo "FAILED: $*" >&2
   journalctl --no-pager -n 40 -u evcore-ocpp -u evcore-ocpp-gateway \
-    -u evcore-csms -u evcore-keycloak -u evcore-postgresql >&2 || true
+    -u evcore-csms -u evcore-keycloak -u evcore-postgresql \
+    -u evcore-queue >&2 || true
   exit 1
 }
 
@@ -64,8 +65,8 @@ station() {
 }
 
 services_run() {
-  for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
-    evcore-keycloak evcore-csms; do
+  for service in evcore-postgresql evcore-queue evcore-ocpp \
+    evcore-ocpp-gateway evcore-keycloak evcore-csms; do
     systemctl is-active --quiet "${service}.service" \
       || fail "${service} does not run"
   done
@@ -96,6 +97,12 @@ signs_in() {
 }
 
 main_pid() { systemctl show --property MainPID --value "$1.service"; }
+
+# queue_ping prints the answer of the queue to a system user, or nothing.
+queue_ping() {
+  runuser -u "$1" -- /opt/evcore/embedded/valkey/bin/valkey-cli \
+    -s /run/evcore-queue/queue.sock ping 2>/dev/null || true
+}
 
 # answers waits until an address answers with a status, for 30 seconds.
 answers() {
@@ -158,8 +165,17 @@ runuser -u nobody -- "${programs}/psql" -h /run/evcore-postgresql -U evcore \
 equal "mode of the data" \
   "$(stat -c '%a %U' /var/opt/evcore/postgresql/19)" "700 evcore-postgres"
 
-grep -qz '^OCPP_API_TOKEN=' "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
-  && fail "evcore-ocpp-gateway has the API token"
+equal "the queue for the user evcore" "$(queue_ping evcore)" PONG
+equal "the queue for another system user" "$(queue_ping nobody)" ""
+(exec 3<>/dev/tcp/127.0.0.1/6379) 2>/dev/null \
+  && fail "the queue listens on a port, not only on its socket"
+equal "mode of the queue data" \
+  "$(stat -c '%a %U' /var/lib/evcore/queue)" "700 evcore"
+
+for name in OCPP_API_TOKEN OCPP_DATABASE_URL; do
+  grep -qz "^${name}=" "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
+    && fail "evcore-ocpp-gateway has ${name}"
+done
 for service in evcore-ocpp evcore-ocpp-gateway evcore-keycloak; do
   grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' "/proc/$(main_pid "${service}")/environ" \
     && fail "${service} has the secret of the CSMS"
@@ -459,6 +475,22 @@ services_run
 as_own "${programs}/pg_ctl" -D "${own}" -m immediate stop >/dev/null
 signs_in "the sign-in on the first database again" Third-12345678
 
+step "a queue of your own"
+runuser -u evcore -- /opt/evcore/embedded/valkey/bin/valkey-server --port 6380 \
+  --bind 127.0.0.1 --dir /var/tmp --appendonly no --save '' --daemonize yes \
+  >/dev/null
+sed -i 's|^OCPP_QUEUE_URL=.*|OCPP_QUEUE_URL="redis://127.0.0.1:6380/0"|' \
+  "${settings}"
+evcore-setup
+systemctl is-active --quiet evcore-queue.service \
+  && fail "the queue of the package runs"
+equal "a station on the other queue" "$(station CP001)" 101
+cp -p /root/evcore.env "${settings}"
+evcore-setup
+services_run
+/opt/evcore/embedded/valkey/bin/valkey-cli -p 6380 shutdown nosave || true
+equal "a station on the first queue again" "$(station CP001)" 101
+
 step "a provider of your own"
 echo 'EVCORE_OIDC_ISSUER="https://provider.example"' >>"${settings}"
 evcore-setup
@@ -482,14 +514,16 @@ equal "the token after an upgrade" "$(token)" "${before}"
   || fail "the upgrade did not restart the core"
 
 step "start with the host"
-systemctl is-enabled --quiet evcore.target evcore-ocpp.service \
-  evcore-ocpp-gateway.service evcore-csms.service evcore-postgresql.service \
-  evcore-keycloak.service \
-  || fail "the services do not start with the host"
+for unit in evcore.target evcore-ocpp.service evcore-ocpp-gateway.service \
+  evcore-csms.service evcore-postgresql.service evcore-queue.service \
+  evcore-keycloak.service; do
+  systemctl is-enabled --quiet "${unit}" \
+    || fail "${unit} does not start with the host"
+done
 
 step "remove"
 remove_package
-for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway \
+for service in evcore-postgresql evcore-queue evcore-ocpp evcore-ocpp-gateway \
   evcore-ocpp-gateway-tls evcore-keycloak evcore-csms; do
   systemctl is-active --quiet "${service}.service" && fail "${service} runs"
 done

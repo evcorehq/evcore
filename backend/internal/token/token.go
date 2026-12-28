@@ -1,5 +1,9 @@
-// Package token holds the tokens that drivers present to charge: idTag in
-// OCPP 1.6, idToken in OCPP 2.0.1 and 2.1.
+// Package token holds the tokens that drivers present to charge: idTag in OCPP
+// 1.6, idToken in OCPP 2.0.1 and 2.1.
+//
+// [NewID] checks the identifier, and [Token.Status] says whether the token may
+// charge. The packages of the Deciders turn the status into the answer of each
+// OCPP version. The package postgres stores the tokens.
 package token
 
 import (

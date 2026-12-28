@@ -43,6 +43,11 @@ jobs:
           go mod tidy
           git diff --exit-code -- go.mod go.sum
 
+      # The README of each package comes from its Go comments and examples.
+      - name: Check package READMEs
+        working-directory: backend
+        run: make lint-readmes
+
       - name: Lint the scripts
         run: shellcheck packaging/*/*.sh scripts/*.sh backend/scripts/*.sh
 
@@ -275,7 +280,8 @@ jobs:
           npx playwright install --with-deps chromium
           npm test
 
-  # GoReleaser builds the programs, the web site, PostgreSQL and Keycloak.
+  # GoReleaser builds the programs, the web site, PostgreSQL, Valkey and
+  # Keycloak.
   packages:
     name: Packages
     runs-on: ubuntu-latest

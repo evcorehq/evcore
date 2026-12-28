@@ -1,6 +1,10 @@
 // Package keycloak manages the users of EVCore in the Keycloak of the package.
 // It signs in as the program csms, which may manage users and roles, but is no
 // administrator of Keycloak.
+//
+// Keycloak keeps the users, their passwords and the names of their roles.
+// EVCore keeps what each role allows, in the package user. A [Directory]
+// therefore creates a role in Keycloak without its permissions.
 package keycloak
 
 import (

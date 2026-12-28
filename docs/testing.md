@@ -88,7 +88,9 @@ A platform constraint joins the level constraint on the same line, for
 example `//go:build !functional && !integration && !(386 || arm)`.
 
 One file holds tests of one level. A helper needed at two levels is declared
-in each file. Runnable examples (`example_*_test.go`) are unit tests.
+in each file. Runnable examples (`example_*_test.go`) are unit tests. An
+example that needs a fake, or a package that unit tests may not import, is a
+functional test and ends in `_functional_test.go`.
 
 The `testlevels` linter (from `evcorehq/testkit`, run in CI lint) fails a
 file that:
@@ -187,8 +189,8 @@ package's number counts only its own tests: test code beside the code.
 
 | Package category | Floor |
 | --- | --- |
-| Primitive libraries (types, messages, OCPP-J, ocppj-ws, ocppcore, ocppapi, testkit) | 90% |
-| Application (evcore) and engine and tools (ocpp, ocpp16, ocpp201, ocpp21, ocpp-gateway, reference-csms, ocpp-conformance, octane, virtual-evse) | 70% |
+| Primitive libraries (types, messages, OCPP-J, ocppws, ocppcore, ocppapi, testkit) | 90% |
+| Application (evcore) and engine and tools (ocpp, ocpp16, ocpp201, ocpp21, ocppgateway, reference-csms, ocpp-conformance, octane, virtual-evse) | 70% |
 | Binaries (`cmd/*`) | 50% |
 
 An obligations registry (a table with its own test) lists every serialized

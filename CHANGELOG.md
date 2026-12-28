@@ -15,6 +15,8 @@ with the section names of Conventional Changelog. The project follows
   2.0.1.
 - PostgreSQL 19 in the package, so one install needs nothing else on the host.
   A database of your own still works: set `OCPP_DATABASE_URL`.
+- Valkey 9 in the package, for the queue between the OCPP core and the gateways.
+  A Valkey or Redis server of your own works too: set `OCPP_QUEUE_URL`.
 - `csms`: the CSMS. It keeps the tokens in PostgreSQL, and tells the engine
   which ones may charge. `sudo evcore-csms token` adds, blocks, lists and
   removes them.
@@ -40,5 +42,20 @@ with the section names of Conventional Changelog. The project follows
 - Keycloak 26 in the package, which keeps the users and their passwords. The
   install creates the first admin. Another OpenID Connect
   provider works too: set `EVCORE_OIDC_ISSUER`.
+
+### Build System
+
+- CI and the release build use Go 1.26.12, the latest patch of Go 1.26. Before,
+  they used 1.26.0.
+- The gateway comes from the module `github.com/evcorehq/ocppgateway`, the new
+  name of `github.com/evcorehq/ocpp-gateway`. The program and its services keep
+  their names.
+- Dependabot looks for new versions on the first day of every other month, at
+  00:00 UTC, and no longer every Monday.
+
+### Documentation
+
+- Every Go package of the backend has a README, made from its comments and
+  examples. `make readmes` writes them, and CI checks them.
 
 [Unreleased]: https://github.com/evcorehq/evcore/commits/main

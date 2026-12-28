@@ -1,5 +1,13 @@
 // Package api is the JSON API of the CSMS, for the web site and for other
 // programs. openapi.yaml is its contract.
+//
+// A call needs a permission, which openapi.yaml names. A browser sends the
+// cookie of its login, and another program sends an access token. Every call
+// that changes something goes to the audit log, before it runs.
+//
+// The API keeps the sites, the tokens, the sessions and the audit log in
+// PostgreSQL. It asks the OCPP engine for the stations and sends it the
+// commands, and it asks Keycloak for the users.
 package api
 
 import (
