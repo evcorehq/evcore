@@ -8,7 +8,9 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
-This version brings the engine ocpp v0.6.1. Settings do not change. The upgrade
+## [v0.3.0] - 2026-12-29
+
+This release brings the engine ocpp v0.6.1. Settings do not change. The upgrade
 adds an index to the database of the engine, and sessions go on where they were.
 
 ### ⚠ BREAKING CHANGES
@@ -118,6 +120,7 @@ The first release. Settings can change in any version before v1.0.0.
 - Every Go package of the backend has a README, made from its comments and
   examples. `make readmes` writes them, and CI checks them.
 
-[Unreleased]: https://github.com/evcorehq/evcore/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/evcorehq/evcore/compare/v0.3.0...HEAD
+[v0.3.0]: https://github.com/evcorehq/evcore/compare/v0.2.0...v0.3.0
 [v0.2.0]: https://github.com/evcorehq/evcore/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/evcorehq/evcore/releases/tag/v0.1.0
