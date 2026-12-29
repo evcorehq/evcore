@@ -27,7 +27,8 @@ adds an index to the database of the engine, and sessions go on where they were.
   Other commands of OCPP 1.6 can have new fields too, such as
   `ChangeAvailability`. `ChangeConfiguration`, `GetConfiguration` and
   `GetDiagnostics` keep their form. An old name gives 404, and an old field
-  gives 400.
+  gives 400. A user without the permission `stations.command` gets 403 for an
+  old name, because `charging.control` covers only the new names.
 - The answer of a command has the words of OCPP 2.1 too. Its new member
   `exchange` has the two messages as they went over the wire.
 - A command for a station that does not exist gives 503, like one for a station

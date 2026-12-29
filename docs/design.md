@@ -180,9 +180,10 @@ The Go module is in `backend/`:
 - **The engine owns the stations.** The CSMS reads them there at each call, and
   adds only the site.
 - **An OCPP command has the words of OCPP 2.1**, for a station of every version.
-  The engine translates it to the version of the station. The payload is the one
-  of the specification, so the API needs no change for a new command. The
-  package `commandapi` of `tcsms` does this.
+  The engine translates it to the version of the station. A command that only
+  OCPP 1.6 has, such as `ChangeConfiguration`, keeps its own form. The payload
+  is the one of the specification, so the API needs no change for a new command.
+  The package `commandapi` of `tcsms` does this.
 - **Each call needs one permission**, which the contract names in
   `x-permission`. See [Users, roles and permissions](#users-roles-and-permissions).
 - **Every change is in the audit log**, also one that fails. `csms` writes the
