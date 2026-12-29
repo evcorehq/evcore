@@ -15,6 +15,9 @@ with the section names of Conventional Changelog. The project follows
   ids, tags and schemas have new names, so generate your client again if you made
   one from this document. The REST API of the engine and the API of `csms` do not
   change.
+- The new `/openapi.json` names `https://localhost:8080` as the default server. The
+  engine API has no TLS until you set `OCPP_API_TLS_CERT_FILE` and
+  `OCPP_API_TLS_KEY_FILE`, so set `http://` in a generated client before that.
 
 ### Build System
 
