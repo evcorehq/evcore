@@ -27,7 +27,7 @@ type Event struct {
 // Stream returns the next event. It waits for one, until the stream ends.
 type Stream func() (Event, error)
 
-// Source is the Events API of one OCPP version.
+// Source is the events of the stations of one OCPP version.
 type Source interface {
 	Protocol() Protocol
 	// Subscribe streams every event after the one with the id. An empty id

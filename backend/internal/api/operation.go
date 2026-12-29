@@ -46,7 +46,6 @@ const actionParameter = "action"
 // [user.ControlCharging] may send.
 func chargingCommands() []string {
 	return []string{
-		"RemoteStartTransaction", "RemoteStopTransaction",
 		"RequestStartTransaction", "RequestStopTransaction",
 		"UnlockConnector",
 	}

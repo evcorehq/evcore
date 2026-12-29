@@ -16,7 +16,7 @@ give it to session.NewFollower.
 
 | Name | What it is |
 | --- | --- |
-| [`Source`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp201#Source) | Source is the Events API of OCPP 2.0.1. |
+| [`Source`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp201#Source) | Source is the events of the OCPP 2.0.1 stations. |
 | [`NewSource`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp201#NewSource) | NewSource returns a Source that reads from client. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp201).

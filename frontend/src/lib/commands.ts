@@ -1,6 +1,9 @@
 import { api, dataOf, type Charge, type Station } from './api.ts';
 
-/** An OCPP operation with its payload in the version of the station. */
+/**
+ * An OCPP operation with its payload, in the words of OCPP 2.1. The engine
+ * translates it to the version of the station.
+ */
 export interface Command {
     action: string;
     payload: Record<string, unknown>;
@@ -30,40 +33,37 @@ export function reset(type: string): Command {
 }
 
 /** Has the station ask for a new certificate. */
-export function renewCertificate(station: Station): Command {
-    return isOcpp16(station.protocol)
-        ? {
-              action: 'ExtendedTriggerMessage',
-              payload: { requestedMessage: 'SignChargePointCertificate' },
-          }
-        : {
-              action: 'TriggerMessage',
-              payload: { requestedMessage: 'SignChargingStationCertificate' },
-          };
-}
-
-export function unlock(target: Target): Command {
-    const { evseId, connectorId } = target;
+export function renewCertificate(): Command {
     return {
-        action: 'UnlockConnector',
-        payload: evseId === null ? { connectorId } : { evseId, connectorId },
+        action: 'TriggerMessage',
+        payload: { requestedMessage: 'SignChargingStationCertificate' },
     };
 }
 
+/** The one connector of an EVSE of OCPP 1.6. */
+const onlyConnector = 1;
+
+/**
+ * The EVSE and its connector. A connector of OCPP 1.6 has no EVSE: OCPP 2.1
+ * sees it as an EVSE with one connector.
+ */
+function placeOf({ evseId, connectorId }: Target) {
+    return evseId === null
+        ? { evseId: connectorId, connectorId: onlyConnector }
+        : { evseId, connectorId };
+}
+
+export function unlock(target: Target): Command {
+    return { action: 'UnlockConnector', payload: placeOf(target) };
+}
+
 export function start(target: Target, token: string): Command {
-    const { evseId, connectorId } = target;
-    if (evseId === null) {
-        return {
-            action: 'RemoteStartTransaction',
-            payload: { connectorId, idTag: token },
-        };
-    }
     // The specification wants a new number for each start.
     const [random = 0] = crypto.getRandomValues(new Uint32Array(1));
     return {
         action: 'RequestStartTransaction',
         payload: {
-            evseId,
+            evseId: placeOf(target).evseId,
             remoteStartId: random >>> 1,
             // The type of a token that the CSMS sends.
             idToken: { idToken: token, type: 'Central' },
@@ -71,16 +71,11 @@ export function start(target: Target, token: string): Command {
     };
 }
 
-export function stop({ protocol, transactionId }: Charge): Command {
-    return isOcpp16(protocol)
-        ? {
-              action: 'RemoteStopTransaction',
-              payload: { transactionId: Number(transactionId) },
-          }
-        : { action: 'RequestStopTransaction', payload: { transactionId } };
+export function stop({ transactionId }: Charge): Command {
+    return { action: 'RequestStopTransaction', payload: { transactionId } };
 }
 
-/** Sends a command, and returns the payload that the station answers. */
+/** Sends a command, and returns the answer of the station. */
 export async function send(
     stationId: string,
     { action, payload }: Command,

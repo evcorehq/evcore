@@ -11,7 +11,7 @@ import (
 	"github.com/evcorehq/evcore/backend/internal/certificate"
 	"github.com/evcorehq/evcore/backend/internal/decider"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
-	"github.com/evcorehq/reference-csms/renewal"
+	"github.com/evcorehq/tcsms/renewal"
 	"google.golang.org/grpc"
 )
 

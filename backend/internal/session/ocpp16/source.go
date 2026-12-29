@@ -12,11 +12,12 @@ import (
 	"strconv"
 
 	"github.com/evcorehq/evcore/backend/internal/session"
-	"github.com/evcorehq/ocppapi/ocpp16/events"
+	"github.com/evcorehq/ocppapi/events"
+	events16 "github.com/evcorehq/ocppapi/ocpp16/events"
 	"github.com/evcorehq/ocppapi/ocpp16/types"
 )
 
-// Source is the Events API of OCPP 1.6. Build it with [NewSource].
+// Source is the events of the OCPP 1.6 stations. Build it with [NewSource].
 type Source struct {
 	client events.EventsServiceClient
 }
@@ -31,7 +32,8 @@ func NewSource(client events.EventsServiceClient) *Source {
 // Protocol returns OCPP 1.6.
 func (*Source) Protocol() session.Protocol { return session.OCPP16 }
 
-// Subscribe implements [session.Source].
+// Subscribe implements [session.Source]. The engine has one stream for every
+// OCPP version. The events of the other versions have no update.
 func (s *Source) Subscribe(
 	ctx context.Context, after string,
 ) (session.Stream, error) {
@@ -58,12 +60,12 @@ func (s *Source) Subscribe(
 
 // updateOf returns what event says about a session, or nil.
 func updateOf(event *events.Event) *session.Update {
-	switch body := event.GetBody().(type) {
-	case *events.Event_StartTransaction:
+	switch body := event.GetOcpp16().GetBody().(type) {
+	case *events16.Event_StartTransaction:
 		return start(event.GetStationId(), body.StartTransaction)
-	case *events.Event_MeterValues:
+	case *events16.Event_MeterValues:
 		return meterValues(event.GetStationId(), body.MeterValues)
-	case *events.Event_StopTransaction:
+	case *events16.Event_StopTransaction:
 		return stop(event.GetStationId(), body.StopTransaction)
 	default:
 		return nil
@@ -71,7 +73,7 @@ func updateOf(event *events.Event) *session.Update {
 }
 
 func start(
-	stationID string, message *events.StartTransaction,
+	stationID string, message *events16.StartTransaction,
 ) *session.Update {
 	update := newUpdate(stationID, message.GetTransactionId())
 	update.OnlyExisting = false
@@ -86,7 +88,7 @@ func start(
 }
 
 func meterValues(
-	stationID string, message *events.MeterValues,
+	stationID string, message *events16.MeterValues,
 ) *session.Update {
 	if message.TransactionId == nil {
 		return nil
@@ -110,7 +112,7 @@ func meterValues(
 	return update
 }
 
-func stop(stationID string, message *events.StopTransaction) *session.Update {
+func stop(stationID string, message *events16.StopTransaction) *session.Update {
 	update := newUpdate(stationID, message.GetTransactionId())
 	update.EndedAt = message.GetTimestamp().AsTime()
 	update.StopReason = reasonText(message.GetReason())

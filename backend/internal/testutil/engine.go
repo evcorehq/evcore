@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/evcorehq/ocppapi/admin"
-	"github.com/evcorehq/ocppapi/ocpp16/command"
-	data16 "github.com/evcorehq/ocppapi/ocpp16/data"
-	data201 "github.com/evcorehq/ocppapi/ocpp201/data"
+	"github.com/evcorehq/ocppapi/command"
+	"github.com/evcorehq/ocppapi/data"
+	"github.com/evcorehq/ocppapi/ocpp21/types"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -28,7 +28,7 @@ const (
 				"serialNumber": "S2", "organizationName": "Acme"}},
 		{"stationId": "CS002", "subprotocol": "ocpp2.0.1"},
 		{"stationId": "NEW"}]}`
-	reported16 = `{"chargePoint": {
+	reported16 = `{"ocpp16": {
 		"bootNotification": {"chargePointVendor": "Acme",
 			"chargePointModel": "One", "chargeBoxSerialNumber": "S1"},
 		"connectors": [
@@ -36,7 +36,7 @@ const (
 				"statusNotification": {"connectorId": 1,
 					"status": "CHARGE_POINT_STATUS_SUSPENDED_EV"}},
 			{"connectorId": 2}]}}`
-	reported201 = `{"chargingStation": {
+	reported201 = `{"ocpp201": {
 		"bootNotification": {"chargingStation": {"vendorName": "Acme",
 			"model": "Two", "firmwareVersion": "1.2"}},
 		"connectors": [{"receivedAt": "2026-12-26T10:00:00Z",
@@ -55,8 +55,8 @@ const (
 	certificateProfile = 3
 )
 
-// withoutBoot is the station in listed that connected but did not boot.
-const withoutBoot = "CS002"
+// connected is the station in listed with an open connection.
+const connected = "CP001"
 
 var errNoStation = status.Error(codes.NotFound, "no such station")
 
@@ -176,47 +176,44 @@ func (a administration) DeleteStation(
 	return new(admin.DeleteStationResponse), err
 }
 
-// reports16 is the Data API of OCPP 1.6.
-type reports16 struct {
-	data16.UnimplementedDataServiceServer
+// reports is the Data API.
+type reports struct {
+	data.UnimplementedDataServiceServer
 }
 
-func (reports16) GetChargePoint(
-	context.Context, *data16.GetChargePointRequest,
-) (*data16.GetChargePointResponse, error) {
-	answer := new(data16.GetChargePointResponse)
-
-	return answer, decode(reported16, answer)
-}
-
-// reports201 is the Data API of OCPP 2.0.1.
-type reports201 struct {
-	data201.UnimplementedDataServiceServer
-}
-
-func (reports201) GetChargingStation(
-	_ context.Context, request *data201.GetChargingStationRequest,
-) (*data201.GetChargingStationResponse, error) {
-	if request.GetStationId() == withoutBoot {
+func (reports) GetState(
+	_ context.Context, request *data.GetStateRequest,
+) (*data.GetStateResponse, error) {
+	reported, found := map[string]string{
+		connected: reported16, "CS001": reported201,
+	}[request.GetStationId()]
+	if !found {
 		return nil, errNoStation
 	}
 
-	answer := new(data201.GetChargingStationResponse)
+	answer := new(data.GetStateResponse)
 
-	return answer, decode(reported201, answer)
+	return answer, decode(reported, answer)
 }
 
-// commands is the Command API of OCPP 1.6.
+// commands is the Command API.
 type commands struct {
 	command.UnimplementedCommandServiceServer
 }
 
+// Reset answers for the one station in listed that is connected. The engine
+// does not say whether another one exists.
 func (commands) Reset(
-	context.Context, *command.ResetRequest,
+	_ context.Context, request *command.ResetRequest,
 ) (*command.ResetResponse, error) {
-	return &command.ResetResponse{
-		Status: command.ResetStatus_RESET_STATUS_ACCEPTED,
-	}, nil
+	if request.GetStationId() != connected {
+		return nil, status.Error(codes.Unavailable, "not connected")
+	}
+
+	answer := new(command.ResetResponse)
+	answer.Status = types.ResetStatusEnumType_RESET_STATUS_ENUM_TYPE_ACCEPTED
+
+	return answer, nil
 }
 
 // DialEngine starts an engine with four stations, and returns a connection to
@@ -234,8 +231,7 @@ func DialEngine(t *testing.T) *grpc.ClientConn {
 
 	server := grpc.NewServer()
 	admin.RegisterAdministrationServiceServer(server, new(administration))
-	data16.RegisterDataServiceServer(server, new(reports16))
-	data201.RegisterDataServiceServer(server, new(reports201))
+	data.RegisterDataServiceServer(server, new(reports))
 	command.RegisterCommandServiceServer(server, new(commands))
 
 	go func() { _ = server.Serve(listener) }()

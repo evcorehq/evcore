@@ -12,12 +12,12 @@ import (
 
 	"github.com/evcorehq/evcore/backend/internal/enumtext"
 	"github.com/evcorehq/evcore/backend/internal/session"
-	"github.com/evcorehq/ocppapi/ocpp201/events"
+	"github.com/evcorehq/ocppapi/events"
 	"github.com/evcorehq/ocppapi/ocpp201/messages"
 	"github.com/evcorehq/ocppapi/ocpp201/types"
 )
 
-// Source is the Events API of OCPP 2.0.1. Build it with [NewSource].
+// Source is the events of the OCPP 2.0.1 stations. Build it with [NewSource].
 type Source struct {
 	client events.EventsServiceClient
 }
@@ -32,7 +32,8 @@ func NewSource(client events.EventsServiceClient) *Source {
 // Protocol returns OCPP 2.0.1.
 func (*Source) Protocol() session.Protocol { return session.OCPP201 }
 
-// Subscribe implements [session.Source].
+// Subscribe implements [session.Source]. The engine has one stream for every
+// OCPP version. The events of the other versions have no update.
 func (s *Source) Subscribe(
 	ctx context.Context, after string,
 ) (session.Stream, error) {
@@ -53,7 +54,8 @@ func (s *Source) Subscribe(
 
 		return session.Event{
 			Update: updateOf(
-				event.GetStationId(), event.GetTransactionEvent().GetRequest(),
+				event.GetStationId(),
+				event.GetOcpp201().GetTransactionEvent().GetRequest(),
 			),
 			ID: event.GetEventId(),
 		}, nil

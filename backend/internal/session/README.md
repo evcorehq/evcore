@@ -66,7 +66,7 @@ Output:
 | [`OCPP201`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#OCPP201) | The protocols that have an adapter. |
 | [`Reading`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Reading) | Reading is a value of the energy register. |
 | [`Session`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Session) | Session is a charge that runs or has ended. |
-| [`Source`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Source) | Source is the Events API of one OCPP version. |
+| [`Source`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Source) | Source is the events of the stations of one OCPP version. |
 | [`Store`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Store) | Store keeps the sessions, and the last event that they hold. |
 | [`Stream`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Stream) | Stream returns the next event. |
 | [`Update`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session#Update) | Update is what one event adds to a session. |

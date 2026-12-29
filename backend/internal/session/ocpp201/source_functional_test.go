@@ -10,7 +10,7 @@ import (
 
 	"github.com/evcorehq/evcore/backend/internal/session"
 	"github.com/evcorehq/evcore/backend/internal/session/ocpp201"
-	"github.com/evcorehq/ocppapi/ocpp201/events"
+	"github.com/evcorehq/ocppapi/events"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -41,8 +41,15 @@ func (e *engine) Subscribe(
 	return stream.Send(&events.SubscribeResponse{Event: e.event})
 }
 
-// read returns what the source makes of an event, given as JSON.
+// read returns what the source makes of an event of its version, given as JSON.
 func read(t *testing.T, text string) session.Event {
+	t.Helper()
+
+	return readAny(t, `{"ocpp201": `+text+`}`)
+}
+
+// readAny is [read] for an event of any version.
+func readAny(t *testing.T, text string) session.Event {
 	t.Helper()
 
 	served := new(engine)
@@ -199,6 +206,17 @@ func TestSource_NoSession(t *testing.T) {
 	t.Parallel()
 
 	got := read(t, `{"connected": {}}`)
+	if got.Update != nil || got.ID != eventID {
+		t.Errorf("event = %+v, want no update", got)
+	}
+}
+
+// The one stream of the engine has the events of every version. The source
+// passes on the id of another version, so that a restart goes on after it.
+func TestSource_OtherVersion(t *testing.T) {
+	t.Parallel()
+
+	got := readAny(t, `{"ocpp16": {"startTransaction": {"transactionId": 7}}}`)
 	if got.Update != nil || got.ID != eventID {
 		t.Errorf("event = %+v, want no update", got)
 	}

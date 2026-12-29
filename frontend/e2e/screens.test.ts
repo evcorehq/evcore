@@ -147,12 +147,12 @@ test('an operator controls a station with OCPP 1.6', async ({ page }) => {
     await page.getByLabel('Token', { exact: true }).fill('CARD-A');
     await page.getByRole('button', { name: 'Start the charge' }).click();
     await expect(page.getByRole('status')).toHaveText(
-        'RemoteStartTransaction: Accepted',
+        'RequestStartTransaction: Accepted',
     );
 
     await page.getByRole('button', { name: 'Stop the charge' }).click();
     await expect(page.getByRole('status')).toHaveText(
-        'RemoteStopTransaction: Accepted',
+        'RequestStopTransaction: Accepted',
     );
 
     await page.getByRole('button', { name: 'Reset' }).click();
@@ -162,12 +162,16 @@ test('an operator controls a station with OCPP 1.6', async ({ page }) => {
 
     const commands = '/stations/CP001/commands';
     expect(csms.changes().map(({ path, body }) => [path, body])).toEqual([
-        [`${commands}/UnlockConnector`, { connectorId: 2 }],
+        [`${commands}/UnlockConnector`, { evseId: 2, connectorId: 1 }],
         [
-            `${commands}/RemoteStartTransaction`,
-            { connectorId: 2, idTag: 'CARD-A' },
+            `${commands}/RequestStartTransaction`,
+            {
+                evseId: 2,
+                remoteStartId: expect.any(Number) as unknown,
+                idToken: { idToken: 'CARD-A', type: 'Central' },
+            },
         ],
-        [`${commands}/RemoteStopTransaction`, { transactionId: 42 }],
+        [`${commands}/RequestStopTransaction`, { transactionId: '42' }],
         [`${commands}/Reset`, { type: 'Hard' }],
     ]);
 });
