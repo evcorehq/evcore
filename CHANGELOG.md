@@ -8,6 +8,11 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Build System
+
+- CI runs the tests on one Go version, the one that also builds the packages.
+- CI runs the short checks in one job.
+
 ## [v0.1.0] - 2026-12-28
 
 The first release. Settings can change in any version before v1.0.0.
