@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"io"
 	"net"
@@ -12,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evcorehq/evcore/backend/internal/postgres"
+	"github.com/evcorehq/evcore/backend/internal/session"
 	"github.com/evcorehq/ocppapi/events"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -120,10 +123,48 @@ func listsSession(t *testing.T, getenv func(string) string, want string) {
 	t.Errorf("sessions = %q, want %q", out, want)
 }
 
-// followOnce runs the program until it lists the session, and returns what its
-// two followers asked the engine: the one of OCPP 1.6 and the one of 2.0.1.
+// savesEvent waits until the followers of both versions saved the event with
+// the id of want as their last one.
+func savesEvent(t *testing.T, getenv func(string) string, want string) {
+	t.Helper()
+
+	const pause = 20 * time.Millisecond
+
+	conn, err := sql.Open("pgx", getenv(envDatabaseURL))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = conn.Close() }()
+
+	store := postgres.NewSessions(conn)
+
+	for _, protocol := range []session.Protocol{
+		session.OCPP16, session.OCPP201,
+	} {
+		var last string
+
+		deadline := time.Now().Add(stopTimeout)
+		for last != want && time.Now().Before(deadline) {
+			time.Sleep(pause)
+
+			last, err = store.LastEvent(t.Context(), protocol)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if last != want {
+			t.Errorf("last event of %s = %q, want %q", protocol, last, want)
+		}
+	}
+}
+
+// followOnce runs the program until it lists the session and saved the event
+// for both versions. It returns what the two followers asked the engine.
 func followOnce(
-	t *testing.T, served *engine, getenv func(string) string, want string,
+	t *testing.T, served *engine, getenv func(string) string,
+	want, event string,
 ) []string {
 	t.Helper()
 
@@ -137,6 +178,7 @@ func followOnce(
 	asked := []string{<-served.asked, <-served.asked}
 
 	listsSession(t, getenv, want)
+	savesEvent(t, getenv, event)
 	cancel()
 
 	err := <-done
@@ -166,15 +208,18 @@ func TestRun_FollowsTheSessions(t *testing.T) {
 		bearer  = "[Bearer " + apiToken + "]"
 	)
 
-	asked := followOnce(t, served, getenv, started+"- 0 -")
+	asked := followOnce(t, served, getenv, started+"- 0 -", "event-1")
 	if want := []string{bearer, bearer}; !slices.Equal(asked, want) {
 		t.Errorf("the program asked %q, want %q", asked, want)
 	}
 
 	asked = followOnce(
 		t, served, getenv, started+"2026-12-26T11:00:00Z 1500 Local",
+		"event-2",
 	)
-	if want := bearer + "event-1"; !slices.Contains(asked, want) {
+
+	resumed := bearer + "event-1"
+	if want := []string{resumed, resumed}; !slices.Equal(asked, want) {
 		t.Errorf("after a restart, the program asked %q, want %q", asked, want)
 	}
 }
