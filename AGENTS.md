@@ -57,7 +57,8 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
   the first release, a change also needs a step for the installs that exist.
 - A change of the API starts in `backend/internal/api/openapi.yaml`. A client
   must be able to ignore what is new: never remove or rename a field in
-  `/api/v1` after the first release.
+  `/api/v1` after the first release. The one exception is the version after
+  v0.2.0, which changed the OCPP commands. It is not a precedent.
 - [docs/testing.md](docs/testing.md) says how to test the Go code.
 - A released migration never changes. Add a new one.
 - A new setting that an operator needs goes in `packaging/evcore.env`, with
