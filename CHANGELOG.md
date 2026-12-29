@@ -8,6 +8,10 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+## [v0.2.0] - 2026-12-29
+
+This release brings the engine ocpp v0.5.0. Settings and data do not change.
+
 ### ⚠ BREAKING CHANGES
 
 - The package has ocpp v0.5.0. The engine now describes its own REST API in
@@ -78,5 +82,6 @@ The first release. Settings can change in any version before v1.0.0.
 - Every Go package of the backend has a README, made from its comments and
   examples. `make readmes` writes them, and CI checks them.
 
-[Unreleased]: https://github.com/evcorehq/evcore/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/evcorehq/evcore/compare/v0.2.0...HEAD
+[v0.2.0]: https://github.com/evcorehq/evcore/compare/v0.1.0...v0.2.0
 [v0.1.0]: https://github.com/evcorehq/evcore/releases/tag/v0.1.0
