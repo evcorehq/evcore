@@ -94,7 +94,7 @@ export interface paths {
         put?: never;
         /**
          * Send an OCPP operation to a station
-         * @description The body is the payload of the request in the OCPP version of the station, as the specification writes it, and the answer is the payload that the station sent. Reset, for example, takes {"type": "Soft"} in OCPP 1.6.
+         * @description The body is the payload of the request as OCPP 2.1 writes it, for a station of every version: RequestStartTransaction, for example, and not RemoteStartTransaction. The engine translates it to the version of the station, and refuses a command, a field or a value that this version does not have. The operations that only OCPP 1.6 has, such as ChangeConfiguration, keep their own form. The answer is the payload of the response, also as OCPP 2.1 writes it. Its member exchange has both messages as they went over the wire.
          */
         post: operations['sendCommand'];
         delete?: never;

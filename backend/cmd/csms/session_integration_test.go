@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	events16 "github.com/evcorehq/ocppapi/ocpp16/events"
+	"github.com/evcorehq/ocppapi/events"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -20,16 +21,17 @@ import (
 // The events of one charge in OCPP 1.6, as JSON.
 const (
 	startEvent = `{"eventId": "event-1", "stationId": "CP001",
-		"startTransaction": {"transactionId": 7, "idTag": "CARD-1",
-			"meterStart": 1000, "timestamp": "2026-12-26T10:00:00Z"}}`
+		"ocpp16": {"startTransaction": {"transactionId": 7,
+			"idTag": "CARD-1", "meterStart": 1000,
+			"timestamp": "2026-12-26T10:00:00Z"}}}`
 	stopEvent = `{"eventId": "event-2", "stationId": "CP001",
-		"stopTransaction": {"transactionId": 7,
-			"meterStop": 2500, "timestamp": "2026-12-26T11:00:00Z"}}`
+		"ocpp16": {"stopTransaction": {"transactionId": 7,
+			"meterStop": 2500, "timestamp": "2026-12-26T11:00:00Z"}}}`
 )
 
-// engine is an Events API of OCPP 1.6.
+// engine is an Events API.
 type engine struct {
-	events16.UnimplementedEventsServiceServer
+	events.UnimplementedEventsServiceServer
 
 	// asked gets the token and the last event of each subscription.
 	asked chan string
@@ -37,22 +39,22 @@ type engine struct {
 
 // Subscribe sends one event and then none, as in the middle of a charge.
 func (e *engine) Subscribe(
-	request *events16.SubscribeRequest,
-	stream grpc.ServerStreamingServer[events16.SubscribeResponse],
+	request *events.SubscribeRequest,
+	stream grpc.ServerStreamingServer[events.SubscribeResponse],
 ) error {
 	text := startEvent
 	if request.GetAfterEventId() != "" {
 		text = stopEvent
 	}
 
-	event := new(events16.Event)
+	event := new(events.Event)
 
 	err := protojson.Unmarshal([]byte(text), event)
 	if err != nil {
 		return err //nolint:wrapcheck // the program reads the status
 	}
 
-	err = stream.Send(&events16.SubscribeResponse{Event: event})
+	err = stream.Send(&events.SubscribeResponse{Event: event})
 	if err != nil {
 		return err //nolint:wrapcheck // the program reads the status
 	}
@@ -82,7 +84,7 @@ func serveEngine(t *testing.T) (*engine, string) {
 	}
 
 	server := grpc.NewServer()
-	events16.RegisterEventsServiceServer(server, served)
+	events.RegisterEventsServiceServer(server, served)
 
 	go func() { _ = server.Serve(listener) }()
 
@@ -118,11 +120,11 @@ func listsSession(t *testing.T, getenv func(string) string, want string) {
 	t.Errorf("sessions = %q, want %q", out, want)
 }
 
-// followOnce runs the program until it lists the session, and returns what it
-// asked the engine.
+// followOnce runs the program until it lists the session, and returns what its
+// two followers asked the engine: the one of OCPP 1.6 and the one of 2.0.1.
 func followOnce(
 	t *testing.T, served *engine, getenv func(string) string, want string,
-) string {
+) []string {
 	t.Helper()
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -132,7 +134,7 @@ func followOnce(
 
 	go func() { done <- run(ctx, nil, getenv, io.Discard, io.Discard) }()
 
-	asked := <-served.asked
+	asked := []string{<-served.asked, <-served.asked}
 
 	listsSession(t, getenv, want)
 	cancel()
@@ -165,14 +167,14 @@ func TestRun_FollowsTheSessions(t *testing.T) {
 	)
 
 	asked := followOnce(t, served, getenv, started+"- 0 -")
-	if asked != bearer {
-		t.Errorf("the program asked %q, want %q", asked, bearer)
+	if want := []string{bearer, bearer}; !slices.Equal(asked, want) {
+		t.Errorf("the program asked %q, want %q", asked, want)
 	}
 
 	asked = followOnce(
 		t, served, getenv, started+"2026-12-26T11:00:00Z 1500 Local",
 	)
-	if want := bearer + "event-1"; asked != want {
+	if want := bearer + "event-1"; !slices.Contains(asked, want) {
 		t.Errorf("after a restart, the program asked %q, want %q", asked, want)
 	}
 }

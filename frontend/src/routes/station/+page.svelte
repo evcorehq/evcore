@@ -245,9 +245,7 @@
                 <button
                     class="button quiet"
                     type="button"
-                    onclick={() => {
-                        if (station) void command(renewCertificate(station));
-                    }}
+                    onclick={() => command(renewCertificate())}
                 >
                     {station.certificateExpiresAt
                         ? 'Renew the certificate'
@@ -485,8 +483,8 @@
             aria-describedby="action-hint"
         />
         <span class="hint" id="action-hint">
-            Its name in OCPP {version(station?.protocol ?? null)}, such as
-            TriggerMessage.
+            Its name in OCPP 2.1, such as TriggerMessage, for a station of every
+            version.
         </span>
     </div>
     <div class="field">

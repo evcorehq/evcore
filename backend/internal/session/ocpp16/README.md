@@ -16,7 +16,7 @@ ends it. Build a [Source] and give it to session.NewFollower.
 
 | Name | What it is |
 | --- | --- |
-| [`Source`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp16#Source) | Source is the Events API of OCPP 1.6. |
+| [`Source`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp16#Source) | Source is the events of the OCPP 1.6 stations. |
 | [`NewSource`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp16#NewSource) | NewSource returns a Source that reads from client. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/session/ocpp16).

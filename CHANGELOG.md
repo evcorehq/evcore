@@ -8,6 +8,41 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+This version brings the engine ocpp v0.6.1. Settings do not change. The upgrade
+adds an index to the database of the engine, and sessions go on where they were.
+
+### ⚠ BREAKING CHANGES
+
+- `POST /api/v1/stations/{id}/commands/{action}` takes a command in the words of
+  OCPP 2.1, for a station of every version. The engine translates it to the
+  version of the station. For a station of OCPP 1.6, change these commands:
+
+  | Before | Now |
+  | --- | --- |
+  | `RemoteStartTransaction` `{"connectorId": 2, "idTag": "CARD-1"}` | `RequestStartTransaction` `{"evseId": 2, "remoteStartId": 1, "idToken": {"idToken": "CARD-1", "type": "Central"}}` |
+  | `RemoteStopTransaction` `{"transactionId": 42}` | `RequestStopTransaction` `{"transactionId": "42"}` |
+  | `UnlockConnector` `{"connectorId": 2}` | `UnlockConnector` `{"evseId": 2, "connectorId": 1}` |
+  | `ExtendedTriggerMessage` `{"requestedMessage": "SignChargePointCertificate"}` | `TriggerMessage` `{"requestedMessage": "SignChargingStationCertificate"}` |
+
+  Other commands of OCPP 1.6 can have new fields too, such as
+  `ChangeAvailability`. `ChangeConfiguration`, `GetConfiguration` and
+  `GetDiagnostics` keep their form. An old name gives 404, and an old field
+  gives 400.
+- The answer of a command has the words of OCPP 2.1 too. Its new member
+  `exchange` has the two messages as they went over the wire.
+- A command for a station that does not exist gives 503, like one for a station
+  that is not connected. Before, it gave 404. A user with a role for some sites
+  only still gets 404.
+- The API of the engine itself, on port 8080, has one set of paths for every OCPP
+  version. A program that calls it directly must change: see the
+  [changelog of ocpp](https://github.com/evcorehq/ocpp/blob/v0.6.1/CHANGELOG.md).
+
+### Bug Fixes
+
+- `/openapi.json` of the engine names `http://localhost:8080` as the default
+  server, and no longer `https://localhost:8080`. A generated client works with a
+  new installation without a change.
+
 ## [v0.2.0] - 2026-12-29
 
 This release brings the engine ocpp v0.5.0. Settings and data do not change.

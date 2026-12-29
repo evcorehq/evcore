@@ -11,10 +11,8 @@ import (
 	"time"
 
 	"github.com/evcorehq/ocppapi/admin"
-	command16 "github.com/evcorehq/ocppapi/ocpp16/command"
-	command201 "github.com/evcorehq/ocppapi/ocpp201/command"
-	"github.com/evcorehq/ocppapi/ocpp201/types"
-	"github.com/evcorehq/reference-csms/renewal"
+	"github.com/evcorehq/ocppapi/command"
+	"github.com/evcorehq/tcsms/renewal"
 	"google.golang.org/grpc"
 )
 
@@ -32,21 +30,17 @@ const (
 // errNoCertificate reports a signed chain that nobody can read.
 var errNoCertificate = errors.New("the chain has no certificate")
 
-// The messages that make a station send a request.
-const (
-	renew16 = command16.
-		MessageTriggerEnumType_MESSAGE_TRIGGER_ENUM_TYPE_SIGN_CHARGE_POINT_CERTIFICATE //nolint:revive // a generated name
-	renew201 = types.
-			MessageTriggerEnumType_MESSAGE_TRIGGER_ENUM_TYPE_SIGN_CHARGING_STATION_CERTIFICATE //nolint:lll,revive // a generated name
-)
+// renewStation is the message that makes a station send a request. The engine
+// writes it in the OCPP version of the station.
+const renewStation = command.
+	MessageTriggerEnumType_MESSAGE_TRIGGER_ENUM_TYPE_SIGN_CHARGING_STATION_CERTIFICATE //nolint:lll,revive // a generated name
 
 // Issuer gives the stations their certificates. Build it with [NewIssuer].
 type Issuer struct {
-	store       Store
-	commands16  command16.CommandServiceClient
-	commands201 command201.CommandServiceClient
-	renewers    map[Protocol]*renewal.Renewer
-	logger      *slog.Logger
+	store    Store
+	commands command.CommandServiceClient
+	renewers map[Protocol]*renewal.Renewer
+	logger   *slog.Logger
 }
 
 // NewIssuer returns an Issuer that signs with authority, and reaches the
@@ -56,20 +50,18 @@ func NewIssuer(
 	store Store, logger *slog.Logger,
 ) *Issuer {
 	issuer := &Issuer{
-		store:       store,
-		commands16:  command16.NewCommandServiceClient(engine),
-		commands201: command201.NewCommandServiceClient(engine),
-		renewers:    nil,
-		logger:      logger,
+		store:    store,
+		commands: command.NewCommandServiceClient(engine),
+		renewers: make(map[Protocol]*renewal.Renewer),
+		logger:   logger,
 	}
 	stations := admin.NewAdministrationServiceClient(engine)
-	issuer.renewers = map[Protocol]*renewal.Renewer{
-		OCPP16: renewal.New(authority, stations, issuer.keep(
-			OCPP16, renewal.OCPP16(issuer.commands16),
-		)),
-		OCPP201: renewal.New(authority, stations, issuer.keep(
-			OCPP201, renewal.OCPP201(issuer.commands201),
-		)),
+	send := renewal.Station(issuer.commands)
+
+	for _, protocol := range []Protocol{OCPP16, OCPP201} {
+		issuer.renewers[protocol] = renewal.New(
+			authority, stations, issuer.keep(protocol, send),
+		)
 	}
 
 	return issuer
@@ -132,20 +124,11 @@ func (i *Issuer) RenewEnding(ctx context.Context, now time.Time) {
 
 // ask has the station send a request for its next certificate.
 func (i *Issuer) ask(ctx context.Context, last Certificate) error {
-	var err error
+	request := new(command.TriggerMessageRequest)
+	request.StationId = last.StationID
+	request.RequestedMessage = renewStation
 
-	if last.Protocol == OCPP16 {
-		request := new(command16.ExtendedTriggerMessageRequest)
-		request.StationId = last.StationID
-		request.RequestedMessage = renew16
-		_, err = i.commands16.ExtendedTriggerMessage(ctx, request)
-	} else {
-		request := new(command201.TriggerMessageRequest)
-		request.StationId = last.StationID
-		request.RequestedMessage = renew201
-		_, err = i.commands201.TriggerMessage(ctx, request)
-	}
-
+	_, err := i.commands.TriggerMessage(ctx, request)
 	if err != nil {
 		return fmt.Errorf("ask for a certificate request: %w", err)
 	}

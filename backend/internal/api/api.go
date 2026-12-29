@@ -24,7 +24,7 @@ import (
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/station"
 	"github.com/evcorehq/evcore/backend/internal/user"
-	"github.com/evcorehq/reference-csms/commandapi"
+	"github.com/evcorehq/tcsms/commandapi"
 	"google.golang.org/grpc"
 )
 

@@ -16,9 +16,8 @@ import (
 	session16 "github.com/evcorehq/evcore/backend/internal/session/ocpp16"
 	session201 "github.com/evcorehq/evcore/backend/internal/session/ocpp201"
 	"github.com/evcorehq/evcore/backend/internal/user"
-	events16 "github.com/evcorehq/ocppapi/ocpp16/events"
-	events201 "github.com/evcorehq/ocppapi/ocpp201/events"
-	"github.com/evcorehq/reference-csms/engineapi"
+	"github.com/evcorehq/ocppapi/events"
+	"github.com/evcorehq/tcsms/engineapi"
 	"google.golang.org/grpc"
 )
 
@@ -60,12 +59,13 @@ func followSessions(
 	logger *slog.Logger,
 ) func() {
 	store := postgres.NewSessions(conn)
+	client := events.NewEventsServiceClient(engine)
 
 	var group sync.WaitGroup
 
 	for _, source := range []session.Source{
-		session16.NewSource(events16.NewEventsServiceClient(engine)),
-		session201.NewSource(events201.NewEventsServiceClient(engine)),
+		session16.NewSource(client),
+		session201.NewSource(client),
 	} {
 		group.Go(func() {
 			session.NewFollower(source, store, logger).Run(ctx)

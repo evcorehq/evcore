@@ -2,7 +2,6 @@ package station
 
 import (
 	"cmp"
-	"context"
 
 	"github.com/evcorehq/evcore/backend/internal/enumtext"
 	data16 "github.com/evcorehq/ocppapi/ocpp16/data"
@@ -14,15 +13,8 @@ import (
 const noEVSE = 0
 
 // add16 adds what a station of OCPP 1.6 reported.
-func (d *Directory) add16(ctx context.Context, station *Station) error {
-	answer, err := d.points16.GetChargePoint(
-		ctx, &data16.GetChargePointRequest{StationId: station.ID},
-	)
-	if err != nil {
-		return err //nolint:wrapcheck // the caller reads the gRPC code
-	}
-
-	if boot := answer.GetChargePoint().GetBootNotification(); boot != nil {
+func add16(station *Station, reported *data16.ChargePoint) {
+	if boot := reported.GetBootNotification(); boot != nil {
 		station.Boot = &Boot{
 			Vendor: boot.GetChargePointVendor(),
 			Model:  boot.GetChargePointModel(),
@@ -34,7 +26,7 @@ func (d *Directory) add16(ctx context.Context, station *Station) error {
 		}
 	}
 
-	for _, connector := range answer.GetChargePoint().GetConnectors() {
+	for _, connector := range reported.GetConnectors() {
 		notification := connector.GetStatusNotification()
 		if notification == nil {
 			continue
@@ -47,21 +39,10 @@ func (d *Directory) add16(ctx context.Context, station *Station) error {
 			ConnectorID: connector.GetConnectorId(),
 		})
 	}
-
-	return nil
 }
 
 // add201 adds what a station of OCPP 2.0.1 reported.
-func (d *Directory) add201(ctx context.Context, station *Station) error {
-	answer, err := d.points.GetChargingStation(
-		ctx, &data201.GetChargingStationRequest{StationId: station.ID},
-	)
-	if err != nil {
-		return err //nolint:wrapcheck // the caller reads the gRPC code
-	}
-
-	reported := answer.GetChargingStation()
-
+func add201(station *Station, reported *data201.ChargingStation) {
 	if boot := reported.GetBootNotification(); boot != nil {
 		station.Boot = &Boot{
 			Vendor:       boot.GetChargingStation().GetVendorName(),
@@ -80,8 +61,6 @@ func (d *Directory) add201(ctx context.Context, station *Station) error {
 			ConnectorID: notification.GetConnectorId(),
 		})
 	}
-
-	return nil
 }
 
 // statusText returns the status as OCPP 1.6 writes it (section 7.7).

@@ -143,7 +143,11 @@ The Go module is in `backend/`:
 - **One bad event does not stop the others.** `csms` skips an update that the
   database can never take, and logs the id of its event.
 - **A transaction that a station never ends stays open.**
-- **`csms` uses the package `engineapi` of `reference-csms`** for the
+- **`csms` reads the one event stream of the engine once for each OCPP version.**
+  Each adapter keeps its own place in the stream, and passes over the events of
+  the other versions. So an upgrade goes on from the places that an older
+  version saved.
+- **`csms` uses the package `engineapi` of `tcsms`** for the
   connection to the engine, with its token and TLS.
 
 ### Station certificates
@@ -161,7 +165,7 @@ The Go module is in `backend/`:
   of `csms` has.
 - **The engine checks who a station is.** A certificate of a station has the
   serial number and the organization that the engine has for it. `csms` signs no
-  other request. The package `renewal` of `reference-csms` does this.
+  other request. The package `renewal` of `tcsms` does this.
 - **A certificate of a station is valid for one year.** `csms` asks the station
   for a new request 30 days before the end, and again every six hours until it
   comes. It keeps the end of each certificate that the station accepted.
@@ -175,9 +179,10 @@ The Go module is in `backend/`:
   call and every answer with it.
 - **The engine owns the stations.** The CSMS reads them there at each call, and
   adds only the site.
-- **An OCPP command keeps the words of its version.** The payload is the one of
-  the specification, so the API needs no change for a new command. The package
-  `commandapi` of `reference-csms` does this.
+- **An OCPP command has the words of OCPP 2.1**, for a station of every version.
+  The engine translates it to the version of the station. The payload is the one
+  of the specification, so the API needs no change for a new command. The
+  package `commandapi` of `tcsms` does this.
 - **Each call needs one permission**, which the contract names in
   `x-permission`. See [Users, roles and permissions](#users-roles-and-permissions).
 - **Every change is in the audit log**, also one that fails. `csms` writes the

@@ -10,21 +10,13 @@ package station
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/evcorehq/ocppapi/admin"
-	data16 "github.com/evcorehq/ocppapi/ocpp16/data"
-	data201 "github.com/evcorehq/ocppapi/ocpp201/data"
+	"github.com/evcorehq/ocppapi/data"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-)
-
-// The subprotocols of the versions that the engine has data of.
-const (
-	protocol16  = "ocpp1.6"
-	protocol201 = "ocpp2.0.1"
 )
 
 // Station is a charging station.
@@ -72,16 +64,14 @@ type Page struct {
 // safe for concurrent use. Its errors have the gRPC status of the engine.
 type Directory struct {
 	stations admin.AdministrationServiceClient
-	points16 data16.DataServiceClient
-	points   data201.DataServiceClient
+	reports  data.DataServiceClient
 }
 
 // NewDirectory returns the stations of the engine that conn reaches.
 func NewDirectory(conn grpc.ClientConnInterface) *Directory {
 	return &Directory{
 		stations: admin.NewAdministrationServiceClient(conn),
-		points16: data16.NewDataServiceClient(conn),
-		points:   data201.NewDataServiceClient(conn),
+		reports:  data.NewDataServiceClient(conn),
 	}
 }
 
@@ -153,23 +143,21 @@ func (d *Directory) Delete(ctx context.Context, id string) error {
 func (d *Directory) complete(
 	ctx context.Context, found *admin.Station,
 ) (Station, error) {
-	var (
-		station = fromEngine(found)
-		err     error
-	)
-
-	switch {
-	case strings.HasPrefix(station.Protocol, protocol16):
-		err = d.add16(ctx, &station)
-	case station.Protocol == protocol201:
-		err = d.add201(ctx, &station)
-	default:
+	station := fromEngine(found)
+	if station.Protocol == "" {
+		return station, nil
 	}
 
+	answer, err := d.reports.GetState(
+		ctx, &data.GetStateRequest{StationId: station.ID},
+	)
 	// A station that connected but did not boot yet has no data.
 	if err != nil && status.Code(err) != codes.NotFound {
 		return Station{}, fmt.Errorf("get what a station reported: %w", err)
 	}
+
+	add16(&station, answer.GetOcpp16())
+	add201(&station, answer.GetOcpp201())
 
 	return station, nil
 }

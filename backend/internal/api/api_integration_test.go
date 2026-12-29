@@ -451,7 +451,7 @@ func TestAPI_Commands(t *testing.T) {
 			resetOne, soft,
 			`{"status": "Accepted"}`, okay,
 		},
-		{"POST /stations/none/commands/Reset", soft, "", missing},
+		{"POST /stations/none/commands/Reset", soft, "", away},
 		{"POST /stations/CP001/commands/Dance", `{}`, "", missing},
 		{resetOne, `{"type": "Wet"}`, "", wrong},
 	})
@@ -644,7 +644,7 @@ func TestAPI_ChecksThePermission(t *testing.T) {
 	const (
 		guest  = "guest" // a role that a provider made up
 		helper = "helper"
-		start  = "POST /stations/CP001/commands/RemoteStartTransaction"
+		start  = "POST /stations/CP001/commands/RequestStartTransaction"
 	)
 
 	reads := []string{stations, "GET /audit"}
