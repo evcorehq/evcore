@@ -128,8 +128,6 @@ func listsSession(t *testing.T, getenv func(string) string, want string) {
 func savesEvent(t *testing.T, getenv func(string) string, want string) {
 	t.Helper()
 
-	const pause = 20 * time.Millisecond
-
 	conn, err := sql.Open("pgx", getenv(envDatabaseURL))
 	if err != nil {
 		t.Fatal(err)
@@ -138,26 +136,37 @@ func savesEvent(t *testing.T, getenv func(string) string, want string) {
 	defer func() { _ = conn.Close() }()
 
 	store := postgres.NewSessions(conn)
+	waitForEvent(t, store, session.OCPP16, want)
+	waitForEvent(t, store, session.OCPP201, want)
+}
 
-	for _, protocol := range []session.Protocol{
-		session.OCPP16, session.OCPP201,
-	} {
-		var last string
+// waitForEvent waits until want is the last event of the protocol.
+func waitForEvent(
+	t *testing.T, store *postgres.Sessions, protocol session.Protocol,
+	want string,
+) {
+	t.Helper()
 
-		deadline := time.Now().Add(stopTimeout)
-		for last != want && time.Now().Before(deadline) {
-			time.Sleep(pause)
+	const pause = 20 * time.Millisecond
 
-			last, err = store.LastEvent(t.Context(), protocol)
-			if err != nil {
-				t.Fatal(err)
-			}
+	var last string
+
+	for deadline := time.Now().Add(stopTimeout); time.Now().Before(deadline); {
+		var err error
+
+		last, err = store.LastEvent(t.Context(), protocol)
+		if err != nil {
+			t.Fatal(err)
 		}
 
-		if last != want {
-			t.Errorf("last event of %s = %q, want %q", protocol, last, want)
+		if last == want {
+			return
 		}
+
+		time.Sleep(pause)
 	}
+
+	t.Errorf("last event of %s = %q, want %q", protocol, last, want)
 }
 
 // followOnce runs the program until it lists the session and saved the event
