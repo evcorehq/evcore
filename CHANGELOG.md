@@ -8,6 +8,14 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### ⚠ BREAKING CHANGES
+
+- The package has ocpp v0.5.0. The engine now describes its own REST API in
+  `/openapi.json` as OpenAPI 3.1, and no longer as OpenAPI 2.0. The operation
+  ids, tags and schemas have new names, so generate your client again if you made
+  one from this document. The REST API of the engine and the API of `csms` do not
+  change.
+
 ### Build System
 
 - CI runs the tests on one Go version, the one that also builds the packages.

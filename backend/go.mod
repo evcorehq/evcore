@@ -12,7 +12,7 @@ tool (
 require (
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/evcorehq/ocppapi v0.4.0
+	github.com/evcorehq/ocppapi v0.5.0
 	github.com/evcorehq/reference-csms v0.1.0
 	github.com/evcorehq/testkit v0.1.0
 	github.com/getkin/kin-openapi v0.154.0
@@ -39,7 +39,7 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
-	github.com/evcorehq/ocpp v0.4.1 // indirect
+	github.com/evcorehq/ocpp v0.5.0 // indirect
 	github.com/evcorehq/ocpp16 v0.2.0 // indirect
 	github.com/evcorehq/ocpp16j v1.2.0 // indirect
 	github.com/evcorehq/ocpp16messages v1.3.0 // indirect
