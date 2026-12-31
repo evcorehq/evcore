@@ -8,6 +8,11 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### Build System
+
+- By default, `make test-fuzz` runs each target for a number of inputs, not for
+  a time. With a time, Go can fail when no input failed.
+
 ## [v0.3.0] - 2026-12-29
 
 This release brings the engine ocpp v0.6.1. Settings do not change. The upgrade
