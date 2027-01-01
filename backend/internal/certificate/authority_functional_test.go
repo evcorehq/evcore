@@ -110,10 +110,13 @@ func checkGateway(t *testing.T, name, other string) {
 func TestCreate_RevocationList(t *testing.T) {
 	t.Parallel()
 
-	folder := create(t, host)
-	authority := read(t, filepath.Join(folder, certificate.AuthorityFile))[0]
+	const own = 0
 
-	text, err := os.ReadFile(filepath.Join(folder, certificate.RevocationFile))
+	folder := create(t, host)
+	authority := read(t, filepath.Join(folder, certificate.AuthorityFile))[own]
+	path := filepath.Join(folder, certificate.RevocationFile)
+
+	text, err := os.ReadFile(path) //nolint:gosec // a folder of the test
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,9 +137,9 @@ func TestCreate_RevocationList(t *testing.T) {
 	}
 
 	if !list.NextUpdate.Equal(authority.NotAfter) ||
-		len(list.RevokedCertificateEntries) != 0 {
-		t.Errorf("the list ends at %v with %d entries, want %v and none",
-			list.NextUpdate, len(list.RevokedCertificateEntries),
+		list.RevokedCertificateEntries != nil {
+		t.Errorf("the list ends at %v with the entries %v, want %v and none",
+			list.NextUpdate, list.RevokedCertificateEntries,
 			authority.NotAfter)
 	}
 }
