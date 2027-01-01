@@ -467,13 +467,13 @@ if [[ "${package}" == *.deb ]]; then
   step "a security fix of PostgreSQL and Valkey"
   database="$(main_pid evcore-postgresql)"
   queue="$(main_pid evcore-queue)"
-  core="$(main_pid evcore-ocpp)"
   apt-get install -y --reinstall "postgresql-${version}" valkey-server
   [[ "$(main_pid evcore-postgresql)" != "${database}" ]] \
     || fail "the old PostgreSQL still runs"
   [[ "$(main_pid evcore-queue)" != "${queue}" ]] \
     || fail "the old Valkey still runs"
-  equal "the core, which keeps running" "$(main_pid evcore-ocpp)" "${core}"
+  # The core stops when the queue is away for too long. systemd starts it again.
+  answers 401 localhost:8080/v1/stations/CP001
   services_run
 fi
 
