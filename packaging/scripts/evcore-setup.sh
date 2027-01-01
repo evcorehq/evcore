@@ -6,6 +6,7 @@
 # /etc/evcore/evcore.env: it keeps what exists.
 #
 #   evcore-setup                      prepare and start everything
+#   evcore-setup database             prepare and start only the database
 #   evcore-setup station-certificates HOST
 #                                     give the stations certificates, and let
 #                                     them connect to wss://HOST:9443
@@ -194,11 +195,11 @@ start_services() {
 
 command="${1:-prepare}"
 case "${command}" in
-  prepare) ;;
+  prepare | database) ;;
   station-certificates)
     [ "$#" -eq 2 ] || fail "usage: evcore-setup station-certificates HOST"
     ;;
-  *) fail "usage: evcore-setup [station-certificates HOST]" ;;
+  *) fail "usage: evcore-setup [database | station-certificates HOST]" ;;
 esac
 
 [ "$(id -u)" -eq 0 ] || fail "run it as root: sudo evcore-setup"
@@ -227,6 +228,10 @@ if grep -qxF "$(grep '^OCPP_DATABASE_URL=' "${template}")" "${settings}"; then
   start_postgresql
 else
   systemctl disable --quiet --now evcore-postgresql.service
+fi
+
+if [ "${command}" = database ]; then
+  exit 0
 fi
 
 # A queue URL without the socket of EVCore names a server of their own.

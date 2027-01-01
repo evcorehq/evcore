@@ -189,7 +189,7 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
 | Back up the database | `sudo runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
-| Use a security fix of PostgreSQL or Valkey | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl restart evcore-postgresql evcore-queue` |
+| Use a security fix of PostgreSQL or Valkey | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl try-restart evcore-postgresql evcore-queue` |
 | Move to a later PostgreSQL | [Upgrade PostgreSQL](#upgrade-postgresql) |
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them, and the messages that wait in the queue. The database always stays, in `/var/opt/evcore` |
 
@@ -212,13 +212,7 @@ runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump \
   -h /run/evcore-postgresql evcore > evcore.sql
 systemctl stop evcore-postgresql
 mv /var/opt/evcore/postgresql/16 /var/opt/evcore/postgresql-16
-evcore-setup   # makes an empty database. Ignore the password that it prints
-systemctl stop evcore.target
-systemctl start evcore-postgresql
-for sql in 'DROP DATABASE evcore' 'CREATE DATABASE evcore OWNER evcore'; do
-  runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
-    -h /run/evcore-postgresql postgres -c "$sql"
-done
+evcore-setup database   # makes an empty one
 runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
   -h /run/evcore-postgresql -v ON_ERROR_STOP=1 evcore < evcore.sql
 systemctl start evcore.target
