@@ -227,7 +227,9 @@ The Go module and its Makefile are in `backend/`.
   calls the API as another program. It adds roles, and signs in as a user with
   each. A program with a role for one site sees only the station there. A
   station gets a certificate and connects with it. The repository
-  `evcore-zitadel` tests the two packages together.
+  `evcore-zitadel` tests the two packages together. This run is in the workflow
+  `packages.yml`: for each commit on `main`, by hand, and for a pull request that
+  changes the packages, a command or a migration.
 - Unit tests: `token`, `user`, `site`, the names in the API contract, the
   readings of `session`, and the command line of `cmd/csms`.
 - Functional tests: the Deciders of both versions, on the token table of
