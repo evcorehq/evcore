@@ -392,7 +392,8 @@ systemctl is-active --quiet evcore-csms.service && fail "the CSMS runs"
 systemctl enable --quiet --now evcore-csms.service
 
 step "a PostgreSQL without its data"
-systemctl stop evcore.target
+# Without the names of the services, this does not wait until they stopped.
+systemctl stop evcore.target 'evcore-*'
 mv "/var/opt/evcore/postgresql/${version}" /var/opt/evcore/old
 timeout 30 systemctl start evcore-postgresql.service 2>/dev/null \
   && fail "PostgreSQL starts without its data"

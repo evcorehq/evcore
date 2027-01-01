@@ -206,7 +206,7 @@ one. To move the data, for example from 16 to 17, install the new version and
 run as root:
 
 ```sh
-systemctl stop evcore.target
+systemctl stop evcore.target 'evcore-*'
 systemctl start evcore-postgresql
 runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump \
   -h /run/evcore-postgresql evcore > evcore.sql
