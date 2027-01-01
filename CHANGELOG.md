@@ -36,7 +36,8 @@ with the section names of Conventional Changelog. The project follows
 - `apt`, `dnf` and Homebrew install and update EVCore, from
   [evcorehq/packages](https://github.com/evcorehq/packages) and
   [evcorehq/homebrew-tap](https://github.com/evcorehq/homebrew-tap).
-- EVCore has a website: <https://evcore.co/>.
+- EVCore has a website: <https://evcore.co/>. Its source is in
+  [.github](https://github.com/evcorehq/.github).
 - Zitadel can sign the users in, and other providers that do not have the roles in
   the claim `roles`. `EVCORE_OIDC_ROLES_CLAIM` names the claim, and
   `EVCORE_OIDC_SCOPES` what the sign-in asks for.
