@@ -131,7 +131,7 @@ charge() {
   "${tools}/test-operator" -listen 127.0.0.1:8101 >/tmp/operator.log 2>&1 &
   local operator=$!
   ENGINE_API_ADDRESS=127.0.0.1:8080 ENGINE_API_TOKEN="$(token)" \
-    REFERENCE_CSMS_URL=http://127.0.0.1:8101 \
+    TCSMS_URL=http://127.0.0.1:8101 \
     CONTROL_LISTEN_ADDRESS=127.0.0.1:8100 "${tools}/engine-adapter" \
     >/tmp/adapter.log 2>&1 &
   local adapter=$! status=0

@@ -70,6 +70,8 @@ with the section names of Conventional Changelog. The project follows
   supports. `testkit` v0.2.0 starts it.
 - By default, `make test-fuzz` runs each target for a number of inputs, not for
   a time. With a time, Go can fail when no input failed.
+- The package tests use the conformance kit for ocpp v0.8.0. The older one sent
+  no `securityProfile` for profile 0, which the engine refuses now.
 - A pull request waits for the package tests only when it changes the packages, a
   command or a migration. `main` still runs them for each commit.
 
