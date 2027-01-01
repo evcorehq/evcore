@@ -14,8 +14,9 @@ ExecStart=/usr/lib/evcore/postgresql postgres \
   -c listen_addresses= \
   -c unix_socket_directories=/run/evcore-postgresql \
   -c hba_file=/usr/share/evcore/pg_hba.conf
-# The other services start when PostgreSQL answers.
-ExecStartPost=/bin/sh -c 'until /usr/lib/evcore/postgresql pg_isready -q -h /run/evcore-postgresql -d postgres; do sleep 0.1; done'
+# The other services start when PostgreSQL answers. The wait also ends when
+# PostgreSQL stops, for example without its data.
+ExecStartPost=/bin/sh -c 'until /usr/lib/evcore/postgresql pg_isready -q -h /run/evcore-postgresql -d postgres; do kill -0 ${MAINPID} || exit 1; sleep 0.1; done'
 # PostgreSQL can need a long time to recover after a crash, and to write its
 # data before it stops.
 TimeoutSec=infinity

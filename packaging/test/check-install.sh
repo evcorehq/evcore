@@ -447,6 +447,33 @@ evcore-setup
 systemctl is-active --quiet evcore-csms.service && fail "the CSMS runs"
 systemctl enable --quiet --now evcore-csms.service
 
+step "a PostgreSQL without its data"
+systemctl stop evcore.target
+mv "/var/opt/evcore/postgresql/${version}" /var/opt/evcore/old
+timeout 30 systemctl start evcore-postgresql.service 2>/dev/null \
+  && fail "PostgreSQL starts without its data"
+[[ "$(systemctl show --property SubState --value evcore-postgresql.service)" \
+  != start-post ]] || fail "the start waits for a PostgreSQL that stopped"
+systemctl stop evcore-postgresql.service
+
+step "move the data to a new database"
+evcore-setup database
+systemctl is-active --quiet evcore-ocpp.service \
+  && fail "the core runs before its data is there"
+as_postgres() {
+  (cd / && runuser -u evcore-postgres -- "${postgresql}" "$@" \
+    -h /run/evcore-postgresql)
+}
+for sql in 'DROP DATABASE evcore' 'CREATE DATABASE evcore OWNER evcore'; do
+  as_postgres psql postgres -c "${sql}"
+done
+as_postgres psql -v ON_ERROR_STOP=1 evcore </tmp/evcore.sql >/dev/null
+systemctl start evcore.target
+services_run
+answers 401 localhost:8080/v1/stations/CP001
+grep -q '^CARD-1 ' <<<"$(evcore-csms token list)" || fail "the token is gone"
+rm -r /var/opt/evcore/old
+
 step "restart with the target"
 core="$(main_pid evcore-ocpp)"
 systemctl restart evcore.target
