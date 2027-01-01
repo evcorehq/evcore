@@ -99,7 +99,7 @@
     }
 
     .box :global(svg) {
-        color: var(--orange);
+        color: var(--green);
     }
 
     .box .text {

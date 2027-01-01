@@ -147,7 +147,7 @@
 
     .wide button:hover,
     .wide > ul > li > :global(a:hover) {
-        color: var(--violet);
+        color: var(--blue);
     }
 
     .end {

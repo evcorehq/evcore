@@ -49,7 +49,7 @@
 
     li :global(svg) {
         grid-row: span 2;
-        color: #ff9a66;
+        color: #2df4c4;
     }
 
     strong {
@@ -66,7 +66,7 @@
         inset-inline-start: 1.75rem;
         width: 1px;
         height: 1rem;
-        background-color: #ff9a66;
+        background-color: #2df4c4;
         content: '';
     }
 </style>

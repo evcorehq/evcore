@@ -22,16 +22,16 @@
     --shade: #e8e7ec;
     --line: #d9d7df;
     --quiet: #626069;
-    --orange: #f2662b;
-    --violet: #6b3fc2;
+    --green: #16865c;
+    --blue: #1a6fb8;
     --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
     --edge: clamp(1.25rem, 4vw, 3rem);
     --glow-pale: linear-gradient(
         155deg,
-        #f6f3f6 20%,
-        #ffb98e 55%,
-        #ee7fae 80%,
-        #a78be6
+        #f1f7f8 20%,
+        #7cffd2 55%,
+        #21d4e8 80%,
+        #7fb0ff
     );
 
     color-scheme: light;
@@ -58,7 +58,7 @@ main:focus {
 }
 
 :focus-visible {
-    outline: 3px solid var(--violet);
+    outline: 3px solid var(--blue);
     outline-offset: 3px;
 }
 
@@ -116,11 +116,13 @@ p {
 }
 
 .dark {
+    --green: #2df4c4;
+
     color: var(--light);
     background-color: var(--dark);
 
     :focus-visible {
-        outline-color: #c4a8ff;
+        outline-color: #21d4e8;
     }
 }
 
@@ -154,7 +156,7 @@ p {
     width: 0.625rem;
     height: 0.625rem;
     margin-inline-end: 0.625rem;
-    background: linear-gradient(135deg, var(--orange), #b13bb5);
+    background: linear-gradient(135deg, var(--green), var(--blue));
     content: '';
 }
 
@@ -223,10 +225,10 @@ p {
     clip-path: inset(-10rem 0 0);
     isolation: isolate;
     background:
-        radial-gradient(ellipse at 8% 15%, #6a4fd0, transparent 42%),
-        radial-gradient(ellipse at 38% 70%, #d8349c, transparent 40%),
-        radial-gradient(ellipse at 68% 35%, #f4622d, transparent 46%),
-        radial-gradient(ellipse at 100% 90%, #ffb27c, transparent 45%), #f3e6ec;
+        radial-gradient(ellipse at 8% 15%, #4f6ad0, transparent 42%),
+        radial-gradient(ellipse at 38% 70%, #348fd8, transparent 40%),
+        radial-gradient(ellipse at 68% 35%, #2df4c4, transparent 46%),
+        radial-gradient(ellipse at 100% 90%, #7cffd2, transparent 45%), #e3f2f4;
 
     &::before {
         position: absolute;
@@ -303,7 +305,7 @@ p {
     padding-block: 0.25rem;
 
     &::marker {
-        color: var(--orange);
+        color: var(--green);
     }
 }
 
@@ -345,7 +347,7 @@ p {
 }
 
 .columns svg {
-    color: var(--orange);
+    color: var(--green);
 }
 
 pre {

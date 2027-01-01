@@ -49,8 +49,8 @@
         background:
             radial-gradient(
                 40rem 12rem at 100% 0,
-                #e5502f,
-                #8a3fc4 45%,
+                #16865c,
+                #1a6fb8 45%,
                 transparent 75%
             ),
             var(--dark);

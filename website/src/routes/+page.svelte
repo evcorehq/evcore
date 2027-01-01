@@ -257,12 +257,12 @@
         background:
             radial-gradient(
                 ellipse 50% 70% at 100% 0,
-                rgb(178 62 160 / 0.28),
+                rgb(52 143 216 / 0.28),
                 transparent
             ),
             radial-gradient(
                 ellipse 45% 60% at 0 100%,
-                rgb(226 84 40 / 0.2),
+                rgb(45 244 196 / 0.14),
                 transparent
             ),
             var(--dark);
@@ -302,7 +302,7 @@
         font-size: 1.125rem;
         font-weight: 600;
         text-decoration: none;
-        background: linear-gradient(100deg, #b8401a, #a3286f 55%, #5b3bb0);
+        background: linear-gradient(100deg, #1a6fb8, #087f8c, #16865c);
     }
 
     .hero :global(.start::after) {
@@ -342,7 +342,7 @@
     .hero li .label {
         display: block;
         margin-block-end: 0.75rem;
-        color: #ffab85;
+        color: #7cffd2;
     }
 
     .hero li strong {
@@ -474,7 +474,7 @@
         font-family: var(--mono);
         font-size: 2rem;
         color: transparent;
-        background: linear-gradient(100deg, #ff8a4c, #e65bb0);
+        background: linear-gradient(100deg, #3d8aff, #21d4e8, #32d583);
         background-clip: text;
     }
 
