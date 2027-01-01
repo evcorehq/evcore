@@ -100,7 +100,7 @@
     .number {
         font-family: var(--mono);
         font-size: 1.5rem;
-        color: #b8401a;
+        color: var(--green);
     }
 
     ol p {

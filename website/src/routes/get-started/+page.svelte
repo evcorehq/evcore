@@ -123,6 +123,6 @@ sudo dnf install ./dist/evcore_*_linux_amd64.rpm ./dist/evcore-zitadel-*.x86_64.
 
     li::marker {
         font-family: var(--mono);
-        color: #ff9a66;
+        color: var(--green);
     }
 </style>
