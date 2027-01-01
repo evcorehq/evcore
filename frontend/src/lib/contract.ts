@@ -216,72 +216,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    '/users': {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the users, ordered by their names
-         * @description Without the programs, which are clients in Keycloak.
-         */
-        get: operations['listUsers'];
-        put?: never;
-        /**
-         * Add a user
-         * @description The answer has the first password. No other call returns it, and the user has to change it at the first sign-in.
-         */
-        post: operations['createUser'];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    '/users/{id}': {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a user */
-        get: operations['getUser'];
-        /**
-         * Change a user
-         * @description A new role or a disabled account counts at once in the browsers of the user. Nobody can change their own account, or a user with more rights.
-         */
-        put: operations['replaceUser'];
-        post?: never;
-        /** Remove a user */
-        delete: operations['deleteUser'];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    '/users/{id}/password': {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Give a user a new password
-         * @description It signs the user out everywhere. The user has to change the password at the next sign-in.
-         */
-        post: operations['resetPassword'];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     '/roles': {
         parameters: {
             query?: never;
@@ -313,7 +247,10 @@ export interface paths {
          */
         put: operations['setRole'];
         post?: never;
-        /** Remove a role, and take it from its users */
+        /**
+         * Remove a role
+         * @description Remove it at the sign-in provider too. A new role with the same name counts for each user that still has it there.
+         */
         delete: operations['deleteRole'];
         options?: never;
         head?: never;
@@ -583,7 +520,6 @@ export interface components {
             | 'sessions.read'
             | 'audit.read'
             | 'users.read'
-            | 'users.write'
             | 'roles.write';
         RoleFields: {
             /** @description Whether the role counts for every site, for the ones that come later, and for what belongs to no site. */
@@ -606,49 +542,6 @@ export interface components {
         };
         Roles: {
             roles: components['schemas']['Role'][];
-        };
-        UserFields: {
-            email?: string;
-            firstName?: string;
-            lastName?: string;
-            /** @description A user that is not enabled cannot sign in. */
-            enabled: boolean;
-            /** @description The names of the roles. The user may do what any allows. */
-            roles: string[];
-        };
-        NewUser: {
-            /** @description What the user signs in with. It cannot change. */
-            name: string;
-            email?: string;
-            firstName?: string;
-            lastName?: string;
-            enabled: boolean;
-            roles: string[];
-        };
-        User: {
-            id: string;
-            name: string;
-            email: string;
-            firstName: string;
-            lastName: string;
-            enabled: boolean;
-            roles: string[];
-            /** Format: date-time */
-            createdAt: string;
-            /** @description An administrator of Keycloak, that only its console can change. */
-            keycloakAdmin: boolean;
-        };
-        Users: {
-            users: components['schemas']['User'][];
-            /** @description The pageToken of the next page. Empty on the last one. */
-            nextPageToken: string;
-        };
-        CreatedUser: {
-            user: components['schemas']['User'];
-            password: string;
-        };
-        Password: {
-            password: string;
         };
     };
     responses: {
@@ -678,11 +571,7 @@ export interface components {
         StationFilter: string;
         /** @description Only the sessions that did not end. */
         OpenFilter: boolean;
-        /** @description The ID of the user in Keycloak. */
-        UserID: string;
         RoleName: string;
-        /** @description Only the users with this text in a name or the email address. */
-        Search: string;
     };
     requestBodies: never;
     headers: never;
@@ -1237,184 +1126,6 @@ export interface operations {
             400: components['responses']['Error'];
             401: components['responses']['Error'];
             403: components['responses']['Error'];
-            503: components['responses']['Error'];
-        };
-    };
-    listUsers: {
-        parameters: {
-            query?: {
-                /** @description The most items that the answer may have. */
-                pageSize?: components['parameters']['PageSize'];
-                /** @description The nextPageToken of the page before. */
-                pageToken?: components['parameters']['PageToken'];
-                /** @description Only the users with this text in a name or the email address. */
-                search?: components['parameters']['Search'];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of the users. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Users'];
-                };
-            };
-            400: components['responses']['Error'];
-            401: components['responses']['Error'];
-            403: components['responses']['Error'];
-            409: components['responses']['Error'];
-            503: components['responses']['Error'];
-        };
-    };
-    createUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                'application/json': components['schemas']['NewUser'];
-            };
-        };
-        responses: {
-            /** @description The new user. */
-            201: {
-                headers: {
-                    /** @description The path of what the call made. */
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['CreatedUser'];
-                };
-            };
-            400: components['responses']['Error'];
-            401: components['responses']['Error'];
-            403: components['responses']['Error'];
-            409: components['responses']['Error'];
-            503: components['responses']['Error'];
-        };
-    };
-    getUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The ID of the user in Keycloak. */
-                id: components['parameters']['UserID'];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The user. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['User'];
-                };
-            };
-            401: components['responses']['Error'];
-            403: components['responses']['Error'];
-            404: components['responses']['Error'];
-            409: components['responses']['Error'];
-            503: components['responses']['Error'];
-        };
-    };
-    replaceUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The ID of the user in Keycloak. */
-                id: components['parameters']['UserID'];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                'application/json': components['schemas']['UserFields'];
-            };
-        };
-        responses: {
-            /** @description The user. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['User'];
-                };
-            };
-            400: components['responses']['Error'];
-            401: components['responses']['Error'];
-            403: components['responses']['Error'];
-            404: components['responses']['Error'];
-            409: components['responses']['Error'];
-            503: components['responses']['Error'];
-        };
-    };
-    deleteUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The ID of the user in Keycloak. */
-                id: components['parameters']['UserID'];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The user is gone. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components['responses']['Error'];
-            403: components['responses']['Error'];
-            404: components['responses']['Error'];
-            409: components['responses']['Error'];
-            503: components['responses']['Error'];
-        };
-    };
-    resetPassword: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The ID of the user in Keycloak. */
-                id: components['parameters']['UserID'];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The new password. No other call returns it. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    'application/json': components['schemas']['Password'];
-                };
-            };
-            401: components['responses']['Error'];
-            403: components['responses']['Error'];
-            404: components['responses']['Error'];
-            409: components['responses']['Error'];
             503: components['responses']['Error'];
         };
     };

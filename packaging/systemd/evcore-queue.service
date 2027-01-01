@@ -2,6 +2,8 @@
 Description=EVCore: queue between the OCPP core and the OCPP gateway
 Documentation=https://valkey.io/docs/
 PartOf=evcore.target
+# Each run of evcore-setup starts it again, however soon.
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec

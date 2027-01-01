@@ -52,17 +52,6 @@ func (q *Queries) LockLogin(ctx context.Context, key []byte) (CsmsLogin, error) 
 	return i, err
 }
 
-const recheckLogins = `-- name: RecheckLogins :exec
-UPDATE csms.login
-SET checked_until = now()
-WHERE subject = $1 AND checked_until > now()
-`
-
-func (q *Queries) RecheckLogins(ctx context.Context, subject string) error {
-	_, err := q.db.ExecContext(ctx, recheckLogins, subject)
-	return err
-}
-
 const removeLogin = `-- name: RemoveLogin :one
 DELETE FROM csms.login
 WHERE key = $1

@@ -14,8 +14,8 @@ of its login, and another program sends an access token. Every call that changes
 something goes to the audit log, before it runs.
 
 The API keeps the sites, the tokens, the sessions and the audit log in
-PostgreSQL. It asks the OCPP engine for the stations and sends it the commands,
-and it asks Keycloak for the users.
+PostgreSQL. It asks the OCPP engine for the stations and sends it the commands.
+The users are at the sign-in provider, which has its own pages for them.
 
 ## Reference
 

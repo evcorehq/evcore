@@ -41,9 +41,9 @@ EVCORE_PUBLIC_URL            The address of the web site in the browser,
                              without a path. Default
                              http://localhost:8081.
 EVCORE_OIDC_ISSUER           The OpenID Connect provider that signs the
-                             users in. Default the Keycloak on this host.
+                             users in. Default none: nobody can sign in.
 EVCORE_OIDC_CLIENT_ID        The name of this program there. Default csms.
-EVCORE_OIDC_CLIENT_SECRET    Required to serve. Its secret there.
+EVCORE_OIDC_CLIENT_SECRET    Its secret there. Required with a provider.
 EVCORE_OIDC_API_AUDIENCE     The audience of the access tokens that
                              other programs send. Default csms-api.
 EVCORE_OIDC_ROLES_CLAIM      The claim of a token with the roles: a list,
@@ -54,6 +54,14 @@ EVCORE_OIDC_SCOPES           What the sign-in asks for, with spaces
                              between. Default "openid profile". Add
                              offline_access when the provider gives a
                              refresh token only with it.
+EVCORE_OIDC_USERS_URL        The page of the provider that manages the
+                             users. The web site has a link to it. Default
+                             none.
+EVCORE_OIDC_PROXY_ADDRESS    The host and the port of a provider on this
+EVCORE_OIDC_PROXY_PATHS      host, and the starts of the paths that the
+                             web site forwards to it, with spaces between.
+                             Then the address of the web site is the one
+                             of the provider too. Default none.
 EVCORE_STATION_CA_CERT_FILE  The certificate authority that signs the
 EVCORE_STATION_CA_KEY_FILE   certificates of the stations, and its key.
                              Default none: a station that asks for a

@@ -10,10 +10,7 @@ const screens = [
     { path: '/audit', heading: 'Audit log' },
 ];
 
-const people = [
-    { path: '/users', heading: 'Users' },
-    { path: '/roles', heading: 'Roles' },
-];
+const roles = { path: '/roles', heading: 'Roles' };
 
 /** The buttons that a viewer may use. */
 const harmless = ['Sign out', 'Filter'];
@@ -37,7 +34,7 @@ for (const { path, heading } of screens) {
     });
 }
 
-for (const { path, heading } of [...screens, ...people]) {
+for (const { path, heading } of [...screens, roles]) {
     test(`${heading}: fits a narrow window`, async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 640 });
         await new FakeCsms(page).openAs('admin', path);

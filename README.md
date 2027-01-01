@@ -16,12 +16,19 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | `evcore-ocpp-gateway` | [ocppgateway](https://github.com/evcorehq/ocppgateway) | Holds the WebSocket connections of the stations |
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
-| `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
 | `evcore-ocpp-gateway-tls` | ocpp-gateway | [Optional](#give-the-stations-certificates): the same with TLS, on a port of its own |
 | `evcore-postgresql` | The [PostgreSQL](https://www.postgresql.org/) of the distribution | The database of the others |
 | `evcore-queue` | The [Valkey](https://valkey.io/) of the distribution | The queue between the engine and the gateways |
 
 `evcore.target` starts and stops the services together.
+
+A second package, [evcore-zitadel](https://github.com/evcorehq/evcore-zitadel),
+signs the users in. It adds the service `evcore-zitadel`, which runs
+[Zitadel](https://zitadel.com/): the users, their passwords and who has which
+role. Zitadel has the licence AGPL-3.0, so it is a package of its own. You can
+leave it out and use
+[another OpenID Connect provider](docs/design.md#a-provider-of-your-own), such as
+Keycloak.
 
 The CSMS is new. Its [web site](#first-charge) and its [API](#use-the-api)
 manage the stations, the sites and the tokens, and show the charging sessions.
@@ -32,14 +39,16 @@ OCPP 2.1.
 
 The package needs PostgreSQL 16 or later and Valkey, and `apt` or `dnf` installs
 them from your distribution. Get the package of a
-[release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64:
+[release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64, and
+the one of [evcore-zitadel](https://github.com/evcorehq/evcore-zitadel/releases):
 
 ```sh
-sudo apt install ./evcore_*_linux_amd64.deb   # Debian, Ubuntu
+# Debian, Ubuntu
+sudo apt install ./evcore_*_linux_amd64.deb ./evcore-zitadel_*_amd64.deb
 
 # Red Hat, Rocky, Alma. Version 9 needs the first line, and later ones do not.
 sudo dnf module enable postgresql:16
-sudo dnf install ./evcore_*_linux_amd64.rpm
+sudo dnf install ./evcore_*_linux_amd64.rpm ./evcore-zitadel-*.x86_64.rpm
 ```
 
 The install creates the database, starts the services, and prints the first
@@ -57,11 +66,10 @@ not use them, so you can turn them off when nothing else does:
 sudo systemctl disable --now postgresql valkey-server
 ```
 
-You can use a PostgreSQL 16 or later of your own, for the engine and the CSMS, for
-Keycloak, or for both. You can also use a Valkey or Redis server of your own,
-and another OpenID Connect provider in the place of Keycloak. Set them in
-`/etc/evcore/evcore.env`, then run `sudo evcore-setup`, which stops what you
-replaced. Your data does not move by itself.
+You can use a PostgreSQL 16 or later, a Valkey or Redis server, and an OpenID
+Connect provider of your own. Set them in `/etc/evcore/evcore.env`, then run
+`sudo evcore-setup`, which stops what you replaced. Your data does not move by
+itself.
 
 The package `ocpp` holds the same engine on the same ports. Remove it first.
 
@@ -69,42 +77,47 @@ The package `ocpp` holds the same engine on the same ports. Remove it first.
 
 Open `http://localhost:8081` on the host, or from another computer through
 `ssh -L 8081:localhost:8081 <host>`. Sign in as `admin` with the password that
-the install printed. Keycloak then asks for a new one.
+the install printed. Zitadel then asks for a new one.
 
 To open the web site to other computers, set a certificate, the listen address
-and `EVCORE_PUBLIC_URL` in the settings, or put a proxy with TLS in front.
+and `EVCORE_PUBLIC_URL` in the settings, or put a proxy with TLS in front. Then
+run `sudo evcore-setup`, because Zitadel needs the address too.
 
 ## Users and roles
 
-Add the other users on the page **Users**. EVCore shows the first password of a
-new user once, and the user changes it at the first sign-in. Each user has one
-or more roles:
+The link **Users** opens the pages of Zitadel. To add a user:
+
+1. Choose **New**, and enter the name and a first password.
+2. Under **Role Assignments** of the user, choose **New**, the project `EVCore`
+   and the role.
+
+These roles exist:
 
 | Role | What the user may do |
 | --- | --- |
-| `admin` | Everything, also the users and the roles |
+| `admin` | Everything, also the roles |
 | `operator` | Runs the stations, the sites and the tokens |
-| `viewer` | Sees everything but the users, and changes nothing |
+| `viewer` | Sees everything but the roles, and changes nothing |
 
-For other needs, add a role of your own on the page **Roles**, and choose its
-permissions. A role for the night shift, for example, can start and stop charges
-without a change of the stations.
+For other needs, add a role of your own on the page **Roles** of EVCore, and
+choose its permissions. Then add a role with the same name in Zitadel, in the
+project `EVCore`. A role for the night shift, for example, can start and stop
+charges without a change of the stations.
 
-- A change of a user or a role counts at once.
-- Nobody can give more than they may do themselves, or change a user who may do
-  more.
-- Nobody can change their own account on this page. So one admin always stays.
+- A change of what a role allows counts at once. A change of who has it, or a
+  user that you deactivate, counts after five minutes at most. With a provider of
+  your own, [that depends on its tokens](docs/design.md#sign-in).
+- Nobody can put more in a role than they may do themselves.
 - A role counts for every site, or only for the ones that you choose. With a role
   for some sites, a user sees and changes only the stations and the sessions
   there. The rest does not exist for them. A user can have several roles, for
   example one to see every site and one to run a single site.
-- Tokens, users and the audit log belong to no site, so they need a role for
+- Tokens, roles and the audit log belong to no site, so they need a role for
   every site. So do adding and deleting a site, and a station without a site.
 
-The user `admin` of the install is also an administrator of Keycloak, with a
-link to its console. Only the console changes that user, the programs that call
-the API, and the policy for the passwords. To give another user this right, give
-them the realm role `keycloak-admin` there.
+The role `admin` is for EVCore only. To let another user manage the users, make
+them an administrator of the organization in Zitadel, under **Administrator
+Roles** of that user. The user `admin` of the install is one already.
 
 ## First charge
 
@@ -160,27 +173,31 @@ without it, each station needs a new authority.
 ## Use the API
 
 The CSMS has a JSON API for stations, sites, tokens, charging sessions, OCPP
-commands, users, roles and the audit log. Its OpenAPI contract is at
+commands, roles and the audit log. Its OpenAPI contract is at
 `http://localhost:8081/api/v1/openapi.yaml`, and in
 [openapi.yaml](backend/internal/api/openapi.yaml).
 
-Each program that calls the API is a client in Keycloak, with a role of its
-own. To add one, open **Keycloak** as the user `admin`, then:
+Each program that calls the API has an account in Zitadel, with a role of its
+own. Open **Users** as the user `admin`, then:
 
-1. Under **Clients**, create a client, for example `billing`. Turn on **Client
-   authentication** and **Service account roles**, and turn off **Standard
-   flow**.
-2. Under **Service account roles**, assign a realm role, such as `viewer`,
-   `operator` or a role of your own.
-3. Copy the secret under **Credentials**.
+1. Under **Service Accounts**, create one, for example `billing`, with the access
+   token type **JWT**.
+2. Under **Role Assignments**, give it a role in the project `EVCore`, such as
+   `viewer`, `operator` or a role of your own.
+3. Under **Actions**, choose **Generate Client Secret**, and copy the secret.
+4. Copy the ID of the project `EVCore`. It is also `EVCORE_OIDC_API_AUDIENCE` in
+   `/etc/evcore/sign-in.env`.
 
 The program asks for an access token, which is valid for five minutes, and
 sends it with each call:
 
 ```sh
+project="<ID of the project>"
+scope="openid urn:zitadel:iam:org:project:id:$project:aud"
+scope="$scope urn:zitadel:iam:org:projects:roles"
 token="$(curl -s -u "billing:<secret>" -d grant_type=client_credentials \
-    localhost:8081/auth/realms/evcore/protocol/openid-connect/token \
-    | sed 's/.*"access_token":"\([^"]*\)".*/\1/')"
+    --data-urlencode "scope=$scope" localhost:8081/oauth/v2/token \
+    | jq -r .access_token)"
 curl -H "Authorization: Bearer $token" localhost:8081/api/v1/stations
 curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
     localhost:8081/api/v1/stations/CP001/commands/Reset
@@ -200,47 +217,53 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Read the log | `journalctl -u 'evcore-*'` |
 | Turn on `wss` | [Give the stations certificates](#give-the-stations-certificates) |
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
-| Back up the database | `sudo runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
+| Back up the database | `sudo runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump -h /run/evcore-postgresql evcore > evcore.sql`. Do the same with the database `evcore-zitadel`, and keep a copy of `/var/opt/evcore/zitadel`: without its key, nobody can read the secrets of Zitadel |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
 | Use a security fix of PostgreSQL or Valkey | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl try-restart evcore-postgresql evcore-queue` |
 | Move to a later PostgreSQL | [Upgrade PostgreSQL](#upgrade-postgresql) |
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them, and the messages that wait in the queue. The database always stays, in `/var/opt/evcore` |
 
 Only the gateways answer other hosts. The engine API (`8080`), the web site
-(`8081`), the Decider of the CSMS (`8082`) and Keycloak (`8083`) listen on
-`127.0.0.1`. The Decider has no authentication, so keep it there. PostgreSQL
-and Valkey listen on a socket only.
+(`8081`) and the Decider of the CSMS (`8082`) listen on `127.0.0.1`. The Decider
+has no authentication, so keep it there. PostgreSQL and Valkey listen on a socket
+only. Zitadel cannot listen on one address only, so its package closes the port
+`8083` to other hosts with a rule of nftables.
 
 ## Upgrade PostgreSQL
 
 Each major version of PostgreSQL has its own data format. EVCore keeps using the
 version that made its data while that version is installed, also next to a later
 one. To move the data, for example from 16 to 17, install the new version and
-run as root:
+run as root. Leave out the name of a database that this PostgreSQL does not have,
+for example `evcore-zitadel` when you use another provider:
 
 ```sh
 (
 set -e   # stop at the first step that fails
 systemctl stop evcore.target 'evcore-*'
 systemctl start evcore-postgresql
-# The copy has the password hashes, so only root may read it.
-install -m 0600 /dev/null evcore.sql
-runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump \
-  -h /run/evcore-postgresql evcore > evcore.sql
+for name in evcore evcore-zitadel; do
+  # The copies have secrets, so only root may read them.
+  install -m 0600 /dev/null "$name.sql"
+  runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump \
+    -h /run/evcore-postgresql "$name" > "$name.sql"
+done
 systemctl stop evcore-postgresql
 mv /var/opt/evcore/postgresql/16 /var/opt/evcore/postgresql-16
-evcore-setup database   # makes an empty one
-for sql in 'DROP DATABASE evcore' 'CREATE DATABASE evcore OWNER evcore'; do
+evcore-setup database   # makes empty ones
+for name in evcore evcore-zitadel; do
+  for sql in "DROP DATABASE \"$name\"" "CREATE DATABASE \"$name\" OWNER \"$name\""; do
+    runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
+      -h /run/evcore-postgresql postgres -c "$sql"
+  done
   runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
-    -h /run/evcore-postgresql postgres -c "$sql"
+    -h /run/evcore-postgresql -v ON_ERROR_STOP=1 "$name" < "$name.sql"
 done
-runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
-  -h /run/evcore-postgresql -v ON_ERROR_STOP=1 evcore < evcore.sql
 systemctl start evcore.target
 )
 ```
 
-Delete `evcore.sql` and `/var/opt/evcore/postgresql-16` when everything works.
+Delete the two copies and `/var/opt/evcore/postgresql-16` when everything works.
 
 ## Build
 
@@ -264,12 +287,6 @@ npm run dev
 It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
 because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
-
-The first build downloads Keycloak and Java.
-
-```sh
-packaging/keycloak/check-version.sh   # is there a later Keycloak or Java?
-```
 
 [AGENTS.md](AGENTS.md) has the rules for people and coding agents who change
 this repository.

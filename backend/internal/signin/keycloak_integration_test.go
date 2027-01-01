@@ -79,8 +79,8 @@ func (k *realKeycloak) config(t *testing.T, address string) signin.Config {
 
 	return signin.Config{
 		PublicURL: address, Issuer: k.address + realmPath,
-		DiscoveryURL: k.address + realmPath,
-		ClientID:     "csms", ClientSecret: keycloakSecret,
+		ProviderAddress: "",
+		ClientID:        "csms", ClientSecret: keycloakSecret,
 		APIAudience: "csms-api", RolesClaim: "", Scopes: "",
 	}
 }

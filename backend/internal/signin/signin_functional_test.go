@@ -58,8 +58,8 @@ func newBrowser(t *testing.T, address string) *browser {
 	client.now = time.Now()
 	client.config = signin.Config{
 		PublicURL: address, Issuer: client.provider.address,
-		DiscoveryURL: client.provider.address,
-		ClientID:     clientID, ClientSecret: clientSecret,
+		ProviderAddress: "",
+		ClientID:        clientID, ClientSecret: clientSecret,
 		APIAudience: audience, RolesClaim: "", Scopes: "",
 	}
 	client.restart()
@@ -196,6 +196,40 @@ func TestService_SignsIn(t *testing.T) {
 
 	if len(client.cookies) != len(client.store.Kept) {
 		t.Errorf("cookies = %v, want only the login", client.cookies)
+	}
+}
+
+// The issuer does not exist for this host, which reaches the provider at its
+// own address.
+func TestService_SignsInAtAProviderOnThisHost(t *testing.T) {
+	t.Parallel()
+
+	client := newBrowser(t, publicURL)
+	_, client.config.ProviderAddress, _ = strings.Cut(
+		client.provider.address, "://",
+	)
+	client.provider.address = "https://evcore.example" + issuerPath
+	client.config.Issuer = client.provider.address
+	client.restart()
+	client.signIn()
+
+	got, err := client.user()
+	if err != nil || !isAna(got, client.provider.roles...) {
+		t.Errorf(wrongUser, got, err)
+	}
+}
+
+func TestService_SaysThatThereIsNoProvider(t *testing.T) {
+	t.Parallel()
+
+	client := newBrowser(t, publicURL)
+	client.config.Issuer = ""
+	client.restart()
+
+	answer := client.open(http.MethodGet, startPath)
+	if answer.Code != http.StatusServiceUnavailable ||
+		!strings.Contains(answer.Body.String(), "evcore-zitadel") {
+		t.Errorf("start: %d %s", answer.Code, answer.Body)
 	}
 }
 

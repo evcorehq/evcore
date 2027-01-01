@@ -14,7 +14,6 @@
         { path: '/tokens', name: 'Tokens', needs: 'tokens.read' },
         { path: '/sites', name: 'Sites', needs: 'sites.read' },
         { path: '/audit', name: 'Audit log', needs: 'audit.read' },
-        { path: '/users', name: 'Users', needs: 'users.read' },
         { path: '/roles', name: 'Roles', needs: 'users.read' },
     ] as const;
 
@@ -59,14 +58,18 @@
                             </a>
                         </li>
                     {/each}
+                    {#if session.user.usersUrl && session.may('users.read')}
+                        <li>
+                            <a href={session.user.usersUrl} rel="external">
+                                Users
+                            </a>
+                        </li>
+                    {/if}
                 </ul>
             </nav>
         {/if}
         <div class="user">
             <span>{session.user.name}</span>
-            {#if session.user.console}
-                <a href={session.user.console} rel="external">Keycloak</a>
-            {/if}
             <button
                 class="button quiet"
                 type="button"

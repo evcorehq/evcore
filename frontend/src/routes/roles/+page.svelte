@@ -114,7 +114,9 @@
     {/if}
 </div>
 <p class="hint">
-    A user may do what any of their roles allows. A change counts at once.
+    A user may do what any of their roles allows. A change counts at once. The
+    sign-in provider gives the roles to the users, so add a role with the same
+    name there.
 </p>
 
 <DataTable
@@ -264,7 +266,7 @@
         <legend>Permissions</legend>
         <span class="hint" id="permissions-hint">
             Who may change something may also see it. You can only give what you
-            may do yourself. Tokens, users and the audit log need a role for
+            may do yourself. Tokens, roles and the audit log need a role for
             every site.
         </span>
         {#each permissions as permission (permission)}
@@ -288,7 +290,11 @@
     danger
     run={remove}
 >
-    <p>The users with this role lose what it allows.</p>
+    <p>
+        The users with this role lose what it allows. Remove it at the sign-in
+        provider too. If not, they get the rights of a later role with the same
+        name.
+    </p>
 </Dialog>
 
 <style>

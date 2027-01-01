@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +29,8 @@ const (
 	goodCode     = "good"
 	refreshToken = "refresh_token"
 	tokenLife    = 5 * time.Minute
+	// issuerPath is where the issuer can be. The other pages stay outside.
+	issuerPath = "/oidc"
 )
 
 // provider is an OpenID Connect provider with one user.
@@ -74,6 +77,9 @@ func newProvider(t *testing.T) *provider {
 	mux.Handle("GET /keys", keys)
 	mux.HandleFunc("POST /token", fake.token)
 	mux.HandleFunc("GET /.well-known/openid-configuration", fake.discover)
+	mux.HandleFunc(
+		"GET "+issuerPath+"/.well-known/openid-configuration", fake.discover,
+	)
 
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -84,12 +90,14 @@ func newProvider(t *testing.T) *provider {
 }
 
 func (p *provider) discover(writer http.ResponseWriter, _ *http.Request) {
+	host := strings.TrimSuffix(p.address, issuerPath)
+
 	writeJSON(writer, map[string]any{
 		"issuer":                                p.address,
-		"authorization_endpoint":                p.address + "/auth",
-		"token_endpoint":                        p.address + "/token",
-		"jwks_uri":                              p.address + "/keys",
-		"end_session_endpoint":                  p.address + "/logout",
+		"authorization_endpoint":                host + "/auth",
+		"token_endpoint":                        host + "/token",
+		"jwks_uri":                              host + "/keys",
+		"end_session_endpoint":                  host + "/logout",
 		"id_token_signing_alg_values_supported": []string{oidc.ES256},
 	})
 }

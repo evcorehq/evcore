@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/evcorehq/evcore/backend/internal/signin"
 	"github.com/evcorehq/evcore/backend/internal/user"
@@ -20,11 +19,8 @@ type Users interface {
 type me struct {
 	Name   string  `json:"name"`
 	Grants []grant `json:"grants"`
-	// ManagesUsers is false when another provider signs the users in.
-	ManagesUsers bool `json:"managesUsers"`
-	// Console is the page of Keycloak for its administrators. It is empty for
-	// the other users.
-	Console string `json:"console"`
+	// UsersURL is the page of the provider that manages the users, if any.
+	UsersURL string `json:"usersUrl"`
 }
 
 // grant is what one role allows, and where.
@@ -48,7 +44,7 @@ func grantsOf(roles []user.Role) []grant {
 }
 
 // newMe tells the page who is signed in: null when nobody is.
-func newMe(users Users, keycloak string) http.Handler {
+func newMe(users Users, usersURL string) http.Handler {
 	return http.HandlerFunc(func(
 		writer http.ResponseWriter, request *http.Request,
 	) {
@@ -62,16 +58,10 @@ func newMe(users Users, keycloak string) http.Handler {
 		case err != nil:
 			writer.WriteHeader(http.StatusServiceUnavailable)
 		default:
-			answer := me{
+			writeJSON(writer, &me{
 				Name: found.Name, Grants: grantsOf(found.Granted),
-				ManagesUsers: keycloak != "", Console: "",
-			}
-			if answer.ManagesUsers &&
-				slices.Contains(found.Roles, user.RoleKeycloakAdmin) {
-				answer.Console = keycloakConsole
-			}
-
-			writeJSON(writer, &answer)
+				UsersURL: usersURL,
+			})
 		}
 	})
 }

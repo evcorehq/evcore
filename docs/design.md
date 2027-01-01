@@ -25,7 +25,8 @@ the OCPP engine. This package is the full product.
 | Stations, credentials, protocol state | OCPP engine |
 | Parties, OCPI credentials tokens, endpoints | OCPI engine |
 | Sites, tokens, tariffs, sessions, charge detail records | CSMS |
-| Users, passwords, roles | Keycloak |
+| Users, passwords, who has which role | The OpenID Connect provider: Zitadel, or one of the operator |
+| What a role allows | CSMS |
 | Install, settings, upgrade, service control | This package |
 
 ## The package
@@ -37,23 +38,22 @@ flowchart LR
   core -- "Decider" --> csms["evcore-csms"]
   core -- "Events" --> csms
   browser["Browser"] --> csms
-  csms -- "Sign-in, /auth" --> keycloak["evcore-keycloak"]
-  csms -- "schema csms" --> database[("PostgreSQL")]
-  keycloak -- "schema keycloak" --> database
+  csms -- "Sign-in" --> zitadel["evcore-zitadel, a package of its own"]
+  csms -- "database evcore" --> database[("PostgreSQL")]
+  zitadel -- "database evcore-zitadel" --> database
 ```
 
 - **One settings file.** `/etc/evcore/evcore.env` holds the settings of every
   service. The programs already read environment variables.
-- **One database.** The engine, the CSMS and Keycloak share the database
-  `evcore`. The CSMS and Keycloak keep their tables in schemas of their own.
-- **Two secrets.** The install makes a random token for the engine API and a
-  random secret for the CSMS at Keycloak. Each one goes only to the services
-  that need it.
-- **Three users.** The engine and the CSMS run as the system user `evcore`.
-  PostgreSQL and Keycloak have their own, `evcore-postgres` and
-  `evcore-keycloak`, so no other service can read the files of the one or the
-  password hashes of the other. Each signs in to PostgreSQL through the local
-  socket without a password.
+- **One database.** The engine and the CSMS share the database `evcore`. The
+  CSMS keeps its tables in a schema of its own.
+- **Secrets stay apart.** The install makes a random token for the engine API. It,
+  and the secret of the CSMS at its provider, go only to the services that need
+  them.
+- **Two users.** The engine and the CSMS run as the system user `evcore`.
+  PostgreSQL has its own, `evcore-postgres`, so no other service can read its
+  files. Each signs in to PostgreSQL through the local socket without a
+  password, and only to the database with its own name.
 - **The programs are in `/usr/lib/evcore`.** They are services, not commands.
 - **It conflicts with the package `ocpp`.** Both run the same engine on the
   same ports.
@@ -125,8 +125,7 @@ The Go module is in `backend/`:
 | `internal/signin` | The sign-in with OpenID Connect |
 | `internal/user` | Who a user is, the permissions and the roles |
 | `internal/access` | What the user of a request may do |
-| `internal/keycloak` | The users and their roles, in the Keycloak of the package |
-| `internal/web` | The answers to a browser, and the way to Keycloak |
+| `internal/web` | The answers to a browser, and the way to the pages of the provider |
 
 ### Charging sessions
 
@@ -196,17 +195,13 @@ The Go module is in `backend/`:
 - **The password of a new station is in one answer only.** The engine keeps a
   hash.
 - **Other programs send an access token** of the OpenID Connect provider, with
-  the audience `csms-api`. `csms` checks it without a call to the provider, so a
+  the audience of the API. `csms` checks it without a call to the provider, so a
   token of a program that an admin removed works until it ends, after five
   minutes at most.
 - **An ID token does not open the API**, because it passes through the browser at
   a sign-out. It has the audience `csms`. Zitadel adds the audience of the API,
   so `csms` refuses each token with its own audience, a nonce or the hash of an
   access token.
-- **In Keycloak, a role gives the audience.** The client `csms-api` is not a
-  program. Each role of the realm includes a role of it, and Keycloak then
-  adds it to the audience of the access tokens. So an admin gives a program a
-  role, and nothing else.
 
 ## The web site
 
@@ -235,40 +230,42 @@ The Go module is in `backend/`:
   authorization code and PKCE. The tokens of the provider stay in the
   database, and the browser gets a random cookie that no script can read. The
   database has only the hash of the cookie.
-- **The provider confirms a user again every five minutes**, also when its tokens
-  are good for a day. So a new role, or a user that an admin disabled, reaches an
-  open page.
+- **`csms` asks the provider about a user again every five minutes**, also when
+  its tokens are good for a day. So a new role, or a user that an admin disabled,
+  reaches an open page. That needs two things from the provider: a refresh token,
+  and a new ID token in the answer to it. Without the first, a change counts when
+  the token ends. Without the second, a new role counts at the next sign-in.
 - **A failure of the provider is not a sign-out.** The page says that EVCore
   does not answer, and the login stays.
-- **Charging does not need Keycloak.** The Decider answers without it.
+- **Charging does not need the provider.** The Decider answers without it.
+- **`csms` uses only the OpenID Connect standard**, and no API of one product. So
+  an operator can change the provider with the settings alone.
 
 ### Users, roles and permissions
 
-- **Keycloak has the users and who has which role. EVCore has what a role
+- **The provider has the users and who has which role. EVCore has what a role
   allows**, in the table `csms.role`. The permissions belong to the calls of
-  EVCore, so they change with its code. Another provider only has to send the
+  EVCore, so they change with its code. The provider only has to send the
   names of the roles.
 - **The engine does not know the sites.** For a role with some sites, `csms`
   reads the ids of the stations from `csms.station_site` and asks the engine for
   each one.
-- **`csms` reads the roles at each request**, so a change counts at once. After a
-  change of a user, it asks Keycloak about their logins again at the next
-  request. A token of a program keeps its roles until it ends, after five
-  minutes at most.
+- **`csms` reads what a role allows at each request**, so a change counts at once.
+  It learns who has the role at the next confirmation by the provider, after
+  five minutes at most with Zitadel and Keycloak. So does a program, with its next
+  token.
+- **There is no page for the users in EVCore.** Each provider has one already, so
+  EVCore has a link to it. The API has no call for the users either: a program
+  uses the API of the provider.
 - **A permission to change something comes with what its screen reads.**
   `tokens.write`, for example, includes `tokens.read`.
 - **The built-in roles do not change**, so there is always one that allows
   everything, and an upgrade can add permissions to them.
 - **Nobody gets more rights than somebody gave them.** A caller needs every
-  permission of a role to give it, to change it, or to change a user who has it.
-  Without the last rule, a new password for an admin would be a way in.
-- **`admin` is no administrator of Keycloak.** The realm role `keycloak-admin`
-  is. EVCore does not change its users.
-- **`csms` has a standing right to manage the users and the roles of the
-  realm**, through the service account of its client. Keycloak refuses it the
-  role `keycloak-admin` and the clients. But who has the secret of `csms` can
-  make an admin of EVCore. The gateways still run as the same system user as
-  `csms`, so a user of its own for `csms` is a next step.
+  permission of a role to change it. Who gives a role to a user is a right at the
+  provider, and EVCore cannot limit it.
+- **`csms` has no right at the provider.** It signs users in, and no more. So who
+  reads its secret cannot make an admin.
 - **A role counts for every site, or for some.** The sites are a part of the
   role, not of the user. So a program and a user of another provider can have
   such a role too, and one name tells all.
@@ -283,34 +280,40 @@ The Go module is in `backend/`:
 - **A role loses a site that somebody deletes.** Without its last site, it allows
   nothing. It never becomes a role for every site.
 
-### Keycloak in the package
+### Zitadel, the default provider
 
-- **The official build**, with the Eclipse Temurin runtime of Java, for
-  Keycloak only. Both have a checksum in `packaging/keycloak/build.sh`.
-- **One address for the browser.** `csms` forwards the pages of the realm
-  `evcore` under `/auth`. The realm `master` stays on the host.
-- **No administrator of all realms.** The first admin manages the realm
-  `evcore` only. `evcore-setup` creates an administrator for the short time
-  that it needs one, and deletes it.
-- **It reaches PostgreSQL through the socket**, with junixsocket, because Java
-  has no such support for database drivers. So PostgreSQL needs no port and no
-  password.
-- **Keycloak supports PostgreSQL 14 to 18**, so 19 is without its support.
+- **Zitadel is small and complete.** It is one program of 180 MB without Java, and
+  needs about a quarter of a gigabyte of memory. It has the pages for the users,
+  second factors and programs.
+- **It is in a package of its own**,
+  [evcore-zitadel](https://github.com/evcorehq/evcore-zitadel), because its licence
+  is AGPL-3.0. `evcore` recommends that package and does not need it, so an
+  operator who does not accept the licence leaves it out. A security fix of
+  Zitadel needs a release of that package only.
+- **That package writes `/etc/evcore/sign-in.env`**, with the settings below for
+  its Zitadel. The settings in `evcore.env` win.
+- **One address for the browser.** `csms` forwards the pages of Zitadel, as
+  `EVCORE_OIDC_PROXY_ADDRESS` and `EVCORE_OIDC_PROXY_PATHS` say. So the operator
+  sets up TLS once. `csms` also talks to Zitadel there, without the way through
+  the public address.
 
 ### A provider of your own
 
 Set `EVCORE_OIDC_ISSUER`, `EVCORE_OIDC_CLIENT_ID` and
-`EVCORE_OIDC_CLIENT_SECRET`. The provider needs:
+`EVCORE_OIDC_CLIENT_SECRET` in `/etc/evcore/evcore.env`, and run
+`sudo evcore-setup`. `EVCORE_OIDC_USERS_URL` adds the link **Users** to the web
+site. The provider needs:
 
 - the redirect address `<EVCORE_PUBLIC_URL>/auth/csms/callback`, and
   `<EVCORE_PUBLIC_URL>/auth/csms/signed-out` after a sign-out;
 - a claim with the roles in the ID token: `admin`, `operator`, `viewer` or the
   name of a role of your own. It is a list, or an object with a name for each
-  role. `EVCORE_OIDC_ROLES_CLAIM` says which claim. The page of the users is off;
+  role. `EVCORE_OIDC_ROLES_CLAIM` says which claim;
 - the claim `preferred_username`, for the name on the page;
 - a refresh token. Without one, a user signs in again when the first token
   ends. Some providers give one only for the scope `offline_access`, which goes
-  in `EVCORE_OIDC_SCOPES`;
+  in `EVCORE_OIDC_SCOPES`. The answer to it needs a new ID token, or a new role
+  counts only at the next sign-in;
 - for other programs, access tokens that are signed JWTs, with the audience in
   `EVCORE_OIDC_API_AUDIENCE` and the same claim with the roles. Give them a
   short life: `csms` accepts such a token until it ends.
@@ -340,9 +343,9 @@ Each step gives a package that installs and works.
 
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
-   done. So are the sign-in, with Keycloak in the package, the charging
+   done. So are the sign-in, with Zitadel or another provider, the charging
    sessions, the JSON API, the screens, the certificates of the stations, and the
-   users with their roles and permissions, for every site or for some.
+   roles with their permissions, for every site or for some.
    Next: the rest of optional zero trust. That is one switch for each install, a
    second factor for each user, and a private network between hosts.
 3. Tariffs, and a charge detail record for each finished session.

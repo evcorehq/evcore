@@ -136,35 +136,6 @@ func TestLogins_Renew(t *testing.T) {
 	}
 }
 
-// After a change of a user, the provider has to say again who they are.
-func TestLogins_Recheck(t *testing.T) {
-	t.Parallel()
-
-	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey(cookie)
-	login := newLogin()
-	login.CheckedUntil = login.CheckedUntil.Add(time.Hour)
-
-	err := logins.Add(t.Context(), key, login)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, test := range []struct {
-		subject string
-		due     bool
-	}{{"another", false}, {login.User.Subject, true}} {
-		err := logins.Recheck(t.Context(), test.subject)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		got, err := logins.Get(t.Context(), key)
-		if err != nil || got.CheckedUntil.Before(time.Now()) != test.due {
-			t.Errorf("after %s: %v, %v", test.subject, got.CheckedUntil, err)
-		}
-	}
-}
-
 func TestLogins_RenewEndsALogin(t *testing.T) {
 	t.Parallel()
 

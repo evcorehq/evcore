@@ -13,10 +13,8 @@ export interface Grant {
 export interface User {
     name: string;
     grants: Grant[];
-    /** Whether EVCore manages the users, and not another provider. */
-    managesUsers: boolean;
-    /** The console of Keycloak, for its administrators. Else empty. */
-    console: string;
+    /** The page of the sign-in provider that manages the users. Or empty. */
+    usersUrl: string;
 }
 
 /** Who uses this page. */

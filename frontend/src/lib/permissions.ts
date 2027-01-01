@@ -13,8 +13,7 @@ export const permissionWords: Record<Permission, string> = {
     'tokens.write': 'Change the tokens',
     'sessions.read': 'See the sessions',
     'audit.read': 'See the audit log',
-    'users.read': 'See the users and the roles',
-    'users.write': 'Change the users',
+    'users.read': 'See the roles, and open the page with the users',
     'roles.write': 'Change the roles',
 };
 

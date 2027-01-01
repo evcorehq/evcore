@@ -47,6 +47,10 @@ func (v visitor) User(*http.Request) (user.User, error) {
 
 func (visitor) Register(*http.ServeMux) {}
 
+func noProvider() web.Provider {
+	return web.Provider{UsersURL: "", Address: "", Paths: nil}
+}
+
 // get returns the answer of the handler on a small site.
 func get(t *testing.T, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -63,7 +67,7 @@ func get(t *testing.T, method, path string) *httptest.ResponseRecorder {
 
 	recorder := httptest.NewRecorder()
 	web.NewHandler(
-		files, newVisitor(nil), http.NotFoundHandler(), "",
+		files, newVisitor(nil), http.NotFoundHandler(), noProvider(),
 	).ServeHTTP(
 		recorder, httptest.NewRequestWithContext(
 			t.Context(), method, path, http.NoBody,
@@ -131,53 +135,33 @@ func TestNewHandler_Refuses(t *testing.T) {
 func TestNewHandler_SaysWhoIsSignedIn(t *testing.T) {
 	t.Parallel()
 
-	const (
-		console = "/auth/admin/evcore/console/"
-		start   = `{"name":"ana","grants":[`
-		viewer  = start + `{"permissions":["stations.read","sites.read",` +
-			`"tokens.read","sessions.read","audit.read"],` +
-			`"sites":[],"everySite":true}],`
-	)
-
-	keycloak := "127.0.0.1:0"
+	const usersURL = "https://id.example/users"
 
 	for name, test := range map[string]struct {
-		visitor  visitor
-		keycloak string
-		body     string
-		status   int
+		visitor visitor
+		body    string
+		status  int
 	}{
-		"an administrator of Keycloak": {
-			visitor:  newVisitor(nil, user.RoleKeycloakAdmin),
-			keycloak: keycloak, status: http.StatusOK,
-			body: start + `],"managesUsers":true,"console":"` +
-				console + `"}`,
-		},
-		"a user of another provider": {
-			visitor: newVisitor(
-				nil, user.RoleViewer, user.RoleKeycloakAdmin,
-			),
-			keycloak: "", status: http.StatusOK,
-			body: viewer + `"managesUsers":false,"console":""}`,
-		},
 		"a viewer": {
-			visitor:  newVisitor(nil, user.RoleViewer),
-			keycloak: keycloak, status: http.StatusOK,
-			body: viewer + `"managesUsers":true,"console":""}`,
+			visitor: newVisitor(nil, user.RoleViewer),
+			status:  http.StatusOK,
+			body: `{"name":"ana","grants":[{"permissions":["stations.read",` +
+				`"sites.read","tokens.read","sessions.read","audit.read"],` +
+				`"sites":[],"everySite":true}],"usersUrl":"` + usersURL + `"}`,
 		},
 		"nobody": {
-			visitor:  newVisitor(signin.ErrSignedOut),
-			keycloak: keycloak, status: http.StatusOK, body: "null",
+			visitor: newVisitor(signin.ErrSignedOut),
+			status:  http.StatusOK, body: "null",
 		},
 		"a failure": {
-			visitor:  newVisitor(errAway),
-			keycloak: keycloak, status: http.StatusServiceUnavailable, body: "",
+			visitor: newVisitor(errAway),
+			status:  http.StatusServiceUnavailable, body: "",
 		},
 	} {
 		recorder := httptest.NewRecorder()
 		web.NewHandler(
 			fstest.MapFS{}, test.visitor, http.NotFoundHandler(),
-			test.keycloak,
+			web.Provider{UsersURL: usersURL, Address: "", Paths: nil},
 		).ServeHTTP(
 			recorder, httptest.NewRequestWithContext(
 				t.Context(), http.MethodGet, "/api/me", http.NoBody,
@@ -191,31 +175,34 @@ func TestNewHandler_SaysWhoIsSignedIn(t *testing.T) {
 	}
 }
 
-// The browser reaches the realm of EVCore, and no other one.
-func TestNewHandler_ForwardsToKeycloak(t *testing.T) {
+// The browser reaches the pages of the provider, and no other ones.
+func TestNewHandler_ForwardsToTheProvider(t *testing.T) {
 	t.Parallel()
 
-	keycloak := httptest.NewServer(http.HandlerFunc(func(
+	provider := httptest.NewServer(http.HandlerFunc(func(
 		writer http.ResponseWriter, request *http.Request,
 	) {
-		writer.Header().Set("From", request.Header.Get("X-Forwarded-For"))
+		writer.Header().Set("From",
+			request.Header.Get("X-Forwarded-For")+" "+request.Host)
 	}))
-	defer keycloak.Close()
+	defer provider.Close()
 
 	handler := web.NewHandler(
-		fstest.MapFS{}, newVisitor(nil),
-		http.NotFoundHandler(),
-		strings.TrimPrefix(keycloak.URL, "http://"),
+		fstest.MapFS{}, newVisitor(nil), http.NotFoundHandler(),
+		web.Provider{
+			UsersURL: "", Address: strings.TrimPrefix(provider.URL, "http://"),
+			Paths: []string{"/ui/", "/id."},
+		},
 	)
 
 	for path, want := range map[string]int{
-		"/auth/realms/evcore/account":        http.StatusOK,
-		"/auth/admin/evcore/console/":        http.StatusOK,
-		"/auth/admin/realms/evcore/users":    http.StatusOK,
-		"/auth/realms/master/account":        http.StatusNotFound,
-		"/auth/admin/master/console":         http.StatusNotFound,
-		"/auth/admin/realms/master/users":    http.StatusNotFound,
-		"/auth/realms/evcore/../master/here": http.StatusTemporaryRedirect,
+		"/ui/console":            http.StatusOK,
+		"/ui/login/":             http.StatusOK,
+		"/id.v1.Users/List":      http.StatusOK,
+		"/ui":                    http.StatusNotFound,
+		"/debug/metrics":         http.StatusNotFound,
+		"/ui/../debug/metrics":   http.StatusTemporaryRedirect,
+		"/ui/%2e%2e/debug/pprof": http.StatusNotFound,
 	} {
 		request := httptest.NewRequestWithContext(
 			t.Context(), http.MethodGet, path, http.NoBody,
@@ -230,9 +217,10 @@ func TestNewHandler_ForwardsToKeycloak(t *testing.T) {
 			t.Errorf("%s: status = %d, want %d", path, recorder.Code, want)
 		}
 
+		// Both are empty when the provider did not get the request.
 		from := recorder.Header().Get("From")
-		if from != "" && !strings.HasPrefix(request.RemoteAddr, from+":") {
-			t.Errorf("Keycloak got the address %q", from)
+		if from != "" && from != "192.0.2.1 "+request.Host {
+			t.Errorf("%s: the provider got the address %q", path, from)
 		}
 	}
 }
@@ -249,7 +237,7 @@ func TestNewHandler_RefusesAnotherSite(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	web.NewHandler(
 		fstest.MapFS{}, newVisitor(nil),
-		http.NotFoundHandler(), "",
+		http.NotFoundHandler(), noProvider(),
 	).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusForbidden {

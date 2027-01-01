@@ -7,8 +7,8 @@
 // to time, so a user that is blocked there loses the access here too. Another
 // program sends an access token of the provider instead of a cookie.
 //
-// The provider is the Keycloak of the package, or any other OpenID Connect
-// provider. [Config] says where its tokens have the roles.
+// The provider is any OpenID Connect provider. [Config] says where its tokens
+// have the roles.
 package signin
 
 import (
@@ -27,8 +27,7 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// The pages of the sign-in. They are under /auth, where Keycloak also is, so
-// the realm needs no address of the host.
+// The pages of the sign-in.
 const (
 	startPath     = "/auth/csms/sign-in"
 	callbackPath  = "/auth/csms/callback"
@@ -61,13 +60,14 @@ const (
 type Config struct {
 	// PublicURL is the address of the CSMS in the browser, without a path.
 	PublicURL string
-	// Issuer is the address of the provider in its tokens.
+	// Issuer is the address of the provider in its tokens. Without one, nobody
+	// can sign in.
 	Issuer string
-	// DiscoveryURL is where this program reaches the provider. It differs
-	// from Issuer for the Keycloak on the same host.
-	DiscoveryURL string
-	ClientID     string
-	ClientSecret string
+	// ProviderAddress is the host and the port of a provider on this host,
+	// without TLS. It is empty for one that this program reaches at Issuer.
+	ProviderAddress string
+	ClientID        string
+	ClientSecret    string
 	// APIAudience is the audience of the access tokens that other programs
 	// send. It must not be ClientID: the ID tokens have that one, and they
 	// pass through the browser.
@@ -190,6 +190,12 @@ func (s *Service) start(writer http.ResponseWriter, request *http.Request) {
 	}
 
 	found, err := s.provider.endpoints(request.Context())
+	if errors.Is(err, errNoProvider) {
+		http.Error(writer, noProviderPage, http.StatusServiceUnavailable)
+
+		return
+	}
+
 	if err != nil {
 		s.fail(writer, request, http.StatusBadGateway, err)
 
@@ -312,6 +318,11 @@ func (s *Service) end(ctx context.Context, key Key) (string, error) {
 
 	return next, nil
 }
+
+// noProviderPage is for the operator, who sees it after the install.
+const noProviderPage = "EVCore has no sign-in provider yet. Install the " +
+	"package evcore-zitadel,\nor set EVCORE_OIDC_ISSUER in " +
+	"/etc/evcore/evcore.env for a provider of your own."
 
 var (
 	errUnknownAttempt = errors.New("no sign-in with this state is in progress")

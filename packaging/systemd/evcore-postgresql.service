@@ -2,6 +2,8 @@
 Description=EVCore: PostgreSQL
 Documentation=https://www.postgresql.org/docs/
 PartOf=evcore.target
+# Each run of evcore-setup starts it again, however soon.
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec

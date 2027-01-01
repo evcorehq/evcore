@@ -29,6 +29,7 @@ const (
 )
 
 var (
+	errNoProvider   = errors.New("no provider signs the users in")
 	errNoIDToken    = errors.New("the provider sent no ID token")
 	errWrongNonce   = errors.New("the ID token is for another sign-in")
 	errOtherSubject = errors.New("the ID token is for another user")
@@ -60,10 +61,41 @@ func newProvider(config Config, now func() time.Time) *provider {
 	client := new(http.Client)
 	client.Timeout = providerTimeout
 
+	if config.ProviderAddress != "" {
+		client.Transport = nearby{
+			issuer: origin(config.Issuer), address: config.ProviderAddress,
+		}
+	}
+
 	return &provider{
 		client: client, found: nil, now: now, config: config,
 		lock: sync.Mutex{},
 	}
+}
+
+// nearby reaches a provider on this host. The provider answers as if the
+// request came through its public address, which this host may not reach.
+type nearby struct{ issuer, address string }
+
+// origin is the part of an address before the path. A provider can have some
+// of its pages outside the path of the issuer.
+func origin(address string) string {
+	scheme, rest, _ := strings.Cut(address, "://")
+	host, _, _ := strings.Cut(rest, home)
+
+	return scheme + "://" + host
+}
+
+// RoundTrip sends a request for the host of the issuer to the address.
+func (n nearby) RoundTrip(request *http.Request) (*http.Response, error) {
+	if origin(request.URL.String()) == n.issuer {
+		request = request.Clone(request.Context())
+		request.Host = request.URL.Host
+		request.URL.Scheme, request.URL.Host = "http", n.address
+	}
+
+	//nolint:wrapcheck // the caller gets the error of the standard library
+	return http.DefaultTransport.RoundTrip(request)
 }
 
 // endpoints returns what the provider says about itself.
@@ -75,13 +107,14 @@ func (p *provider) endpoints(ctx context.Context) (*endpoints, error) {
 		return p.found, nil
 	}
 
-	// The provider keeps this context, to read new signing keys later.
-	ctx = p.context(context.WithoutCancel(ctx))
-	if p.config.DiscoveryURL != p.config.Issuer {
-		ctx = oidc.InsecureIssuerURLContext(ctx, p.config.Issuer)
+	if p.config.Issuer == "" {
+		return nil, errNoProvider
 	}
 
-	discovered, err := oidc.NewProvider(ctx, p.config.DiscoveryURL)
+	// The provider keeps this context, to read new signing keys later.
+	ctx = p.context(context.WithoutCancel(ctx))
+
+	discovered, err := oidc.NewProvider(ctx, p.config.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("find the provider: %w", err)
 	}

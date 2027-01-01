@@ -211,8 +211,8 @@ func (z *realZitadel) config(t *testing.T, address string) signin.Config {
 
 	return signin.Config{
 		PublicURL: address, Issuer: z.admin.address,
-		DiscoveryURL: z.admin.address,
-		ClientID:     client.ClientID, ClientSecret: client.ClientSecret,
+		ProviderAddress: "",
+		ClientID:        client.ClientID, ClientSecret: client.ClientSecret,
 		APIAudience: z.projectID,
 		RolesClaim:  "urn:zitadel:iam:org:project:" + z.projectID + ":roles",
 		Scopes:      "openid profile offline_access",

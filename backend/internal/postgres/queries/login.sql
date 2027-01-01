@@ -32,8 +32,3 @@ RETURNING *;
 -- name: RemoveUnusedLogins :exec
 DELETE FROM csms.login
 WHERE checked_until < now() - interval '1 day';
-
--- name: RecheckLogins :exec
-UPDATE csms.login
-SET checked_until = now()
-WHERE subject = sqlc.arg(subject) AND checked_until > now();

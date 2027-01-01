@@ -45,17 +45,6 @@ func (l *Logins) Add(
 	return nil
 }
 
-// Recheck has the provider confirm the user at the next request of each
-// browser. So a new role or a disabled account counts at once.
-func (l *Logins) Recheck(ctx context.Context, subject string) error {
-	err := l.queries.RecheckLogins(ctx, subject)
-	if err != nil {
-		return fmt.Errorf("postgres: recheck logins: %w", err)
-	}
-
-	return nil
-}
-
 // Get returns the login, or [signin.ErrSignedOut].
 func (l *Logins) Get(
 	ctx context.Context, key signin.Key,
