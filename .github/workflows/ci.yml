@@ -250,7 +250,7 @@ jobs:
           npx playwright install --with-deps chromium
           npm test
 
-  # GoReleaser builds the programs and the web site, and adds Keycloak.
+  # GoReleaser builds the programs and the web site.
   packages:
     name: Packages
     runs-on: ubuntu-latest

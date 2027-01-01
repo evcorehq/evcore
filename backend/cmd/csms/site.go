@@ -19,7 +19,6 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/evcorehq/evcore/backend/internal/access"
 	"github.com/evcorehq/evcore/backend/internal/api"
-	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/signin"
 	"github.com/evcorehq/evcore/backend/internal/web"
@@ -27,16 +26,11 @@ import (
 )
 
 const (
-	defaultWebAddress = "127.0.0.1:8081"
-	defaultWebDir     = "/usr/share/evcore/web"
-	defaultPublicURL  = "http://localhost:8081"
-	defaultClientID   = "csms"
-	// defaultAPIAudience is a client of the realm that is no program.
+	defaultWebAddress  = "127.0.0.1:8081"
+	defaultWebDir      = "/usr/share/evcore/web"
+	defaultPublicURL   = "http://localhost:8081"
+	defaultClientID    = "csms"
 	defaultAPIAudience = "csms-api"
-	// keycloakAddress is where the Keycloak of the package listens, and
-	// keycloakRealm is the path of its realm.
-	keycloakAddress = "127.0.0.1:8083"
-	keycloakRealm   = "/auth/realms/evcore"
 	// headerTimeout bounds how long a browser gets to send its headers.
 	headerTimeout = 10 * time.Second
 )
@@ -45,6 +39,7 @@ var (
 	errRequired  = errors.New("it is required")
 	errAudience  = errors.New("it must differ from " + envClientID)
 	errScopes    = errors.New("it must have " + oidc.ScopeOpenID)
+	errPaths     = errors.New("each one must start with / and have a name")
 	errPublicURL = errors.New(
 		"it must be http:// or https:// and a host, without a path",
 	)
@@ -60,16 +55,9 @@ func newSite(
 		return nil, err
 	}
 
-	address := ""
-
-	var directory *keycloak.Directory
-
-	if getenv(envIssuer) == "" {
-		address = keycloakAddress
-		directory = keycloak.New(
-			"http://"+keycloakAddress+"/auth", config.ClientID,
-			config.ClientSecret,
-		)
+	provider, err := readProvider(getenv)
+	if err != nil {
+		return nil, err
 	}
 
 	server := new(http.Server)
@@ -80,7 +68,7 @@ func newSite(
 	)
 	server.Handler = web.NewHandler(
 		os.DirFS(cmp.Or(getenv(envWebDir), defaultWebDir)), users,
-		api.NewHandler(users, directory, conn, engine, logger), address,
+		api.NewHandler(users, conn, engine, logger), provider,
 	)
 
 	certFile, keyFile := getenv(envWebCertFile), getenv(envWebKeyFile)
@@ -115,19 +103,19 @@ func readSignIn(getenv func(string) string) (signin.Config, error) {
 	}
 
 	secret := getenv(envClientSecret)
-	if secret == "" {
+	if secret == "" && getenv(envIssuer) != "" {
 		return signin.Config{}, settingError(envClientSecret, errRequired)
 	}
 
 	config := signin.Config{
-		PublicURL:    public,
-		Issuer:       getenv(envIssuer),
-		DiscoveryURL: getenv(envIssuer),
-		ClientID:     cmp.Or(getenv(envClientID), defaultClientID),
-		ClientSecret: secret,
-		APIAudience:  cmp.Or(getenv(envAPIAudience), defaultAPIAudience),
-		RolesClaim:   getenv(envRolesClaim),
-		Scopes:       getenv(envScopes),
+		PublicURL:       public,
+		Issuer:          getenv(envIssuer),
+		ProviderAddress: getenv(envProxyAddress),
+		ClientID:        cmp.Or(getenv(envClientID), defaultClientID),
+		ClientSecret:    secret,
+		APIAudience:     cmp.Or(getenv(envAPIAudience), defaultAPIAudience),
+		RolesClaim:      getenv(envRolesClaim),
+		Scopes:          getenv(envScopes),
 	}
 
 	err = checkTokens(config)
@@ -135,12 +123,24 @@ func readSignIn(getenv func(string) string) (signin.Config, error) {
 		return signin.Config{}, err
 	}
 
-	if config.Issuer == "" {
-		config.Issuer = public + keycloakRealm
-		config.DiscoveryURL = "http://" + keycloakAddress + keycloakRealm
+	return config, nil
+}
+
+// readProvider returns what the web site does for the provider.
+func readProvider(getenv func(string) string) (web.Provider, error) {
+	paths := strings.Fields(getenv(envProxyPaths))
+
+	for _, path := range paths {
+		// With "/", the web site would have no page of its own.
+		if !strings.HasPrefix(path, "/") || path == "/" {
+			return web.Provider{}, settingError(envProxyPaths, errPaths)
+		}
 	}
 
-	return config, nil
+	return web.Provider{
+		UsersURL: getenv(envUsersURL), Address: getenv(envProxyAddress),
+		Paths: paths,
+	}, nil
 }
 
 // checkTokens refuses settings that give no ID token, or one that opens the

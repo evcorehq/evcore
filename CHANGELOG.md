@@ -15,9 +15,21 @@ with the section names of Conventional Changelog. The project follows
   ./evcore.rpm`: `dpkg -i` and `rpm -i` do not install what it needs.
 - The database of an earlier version is PostgreSQL 19. This version does not
   move its data.
+- Keycloak and Java are no longer in the package. Install the package
+  [evcore-zitadel](https://github.com/evcorehq/evcore-zitadel) with it, or set an
+  OpenID Connect provider of your own. Without one, nobody can sign in, and
+  charging works. The users of an earlier version do not move.
+- The page **Users** is a link to the pages of the provider. The calls of the API
+  under `/users` and the permission `users.write` are gone. `users.read` shows
+  the roles and the link.
+- The settings `KC_DB_URL`, `KC_DB_USERNAME` and `KC_DB_PASSWORD` are gone.
 
 ### Features
 
+- The package `evcore` recommends `evcore-zitadel`, which signs the users in with
+  Zitadel, and does not need it. The download is 33 MB, not 264 MB.
+- `EVCORE_OIDC_USERS_URL` is the page of your provider for the link **Users**, and
+  `EVCORE_OIDC_PROXY_PATHS` the pages of it that EVCore forwards.
 - PostgreSQL 16 or later works, not only 19.
 - Zitadel can sign the users in, and other providers that do not have the roles in
   the claim `roles`. `EVCORE_OIDC_ROLES_CLAIM` names the claim, and
@@ -25,6 +37,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- `evcore-setup` can run many times in a row. Before, systemd refused to start
+  PostgreSQL after the fifth start in ten seconds.
 - A new role, or a user that an admin disabled, reaches an open page after five
   minutes, also when the tokens of the provider are good for longer.
 - The API refuses an ID token that has the audience of the API too.

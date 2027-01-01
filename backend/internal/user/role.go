@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strings"
 	"unicode/utf8"
 )
 
@@ -15,20 +14,9 @@ const (
 	RoleViewer   = "viewer"
 )
 
-// The names of the roles in Keycloak that are not roles of EVCore.
-const (
-	// RoleKeycloakAdmin may use the console of Keycloak.
-	RoleKeycloakAdmin = "keycloak-admin"
-	// RoleAPI puts the API in the audience of an access token. Each role of
-	// EVCore has it.
-	RoleAPI = "csms-api"
-	// defaultRoles starts the name of the role that each user has.
-	defaultRoles = "default-roles"
-)
-
 const maxDescription = 255
 
-// roleName is what Keycloak, a URL and a claim all take.
+// roleName is what a provider, a URL and a claim all take.
 var roleName = regexp.MustCompile(`^[a-z][a-z0-9-]{1,39}$`)
 
 // Role is a name for some permissions. A user can have more than one role.
@@ -57,7 +45,7 @@ func BuiltInRoles() []Role {
 			BuiltIn:     true,
 			Scope:       Everywhere(),
 			Permissions: AllPermissions(),
-			Description: "Everything, also the users and the roles",
+			Description: "Everything, also the roles",
 		},
 		{
 			Name: RoleOperator, BuiltIn: true, Scope: Everywhere(),
@@ -69,7 +57,7 @@ func BuiltInRoles() []Role {
 			BuiltIn:     true,
 			Scope:       Everywhere(),
 			Permissions: ordered(reads),
-			Description: "Sees everything but the users, and changes nothing",
+			Description: "Sees everything but the roles, and changes nothing",
 		},
 	}
 }
@@ -112,8 +100,7 @@ func NewRole(
 }
 
 func isReserved(name string) bool {
-	return name == RoleKeycloakAdmin || name == RoleAPI ||
-		strings.HasPrefix(name, defaultRoles) || slices.ContainsFunc(
+	return slices.ContainsFunc(
 		BuiltInRoles(), func(role Role) bool { return role.Name == name },
 	)
 }

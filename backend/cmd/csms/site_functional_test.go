@@ -13,15 +13,19 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/evcorehq/evcore/backend/internal/signin"
+	"github.com/evcorehq/evcore/backend/internal/web"
 )
 
 const (
 	secret   = "secret"
 	provider = "https://id.example"
+	public   = "https://csms.example"
+	nearby   = "127.0.0.1:8083"
 	certName = "CERTIFICATE"
 	keyName  = "PRIVATE KEY"
 )
@@ -38,15 +42,22 @@ func TestReadSignIn(t *testing.T) {
 		values map[string]string
 		want   signin.Config
 	}{
-		"the Keycloak of the package": {
+		"no provider": {
+			values: map[string]string{envPublicURL: public},
+			want: signin.Config{
+				PublicURL: public, Issuer: "", ProviderAddress: "",
+				ClientID: defaultClientID, ClientSecret: "",
+				APIAudience: defaultAPIAudience, RolesClaim: "", Scopes: "",
+			},
+		},
+		"a provider on this host": {
 			values: map[string]string{
-				envPublicURL: "https://csms.example", envClientSecret: secret,
+				envPublicURL: public, envIssuer: public,
+				envClientSecret: secret, envProxyAddress: nearby,
 			},
 			want: signin.Config{
-				PublicURL:    "https://csms.example",
-				Issuer:       "https://csms.example/auth/realms/evcore",
-				DiscoveryURL: "http://127.0.0.1:8083/auth/realms/evcore",
-				ClientID:     defaultClientID, ClientSecret: secret,
+				PublicURL: public, Issuer: public, ProviderAddress: nearby,
+				ClientID: defaultClientID, ClientSecret: secret,
 				APIAudience: defaultAPIAudience, RolesClaim: "", Scopes: "",
 			},
 		},
@@ -58,7 +69,7 @@ func TestReadSignIn(t *testing.T) {
 			},
 			want: signin.Config{
 				PublicURL: defaultPublicURL, Issuer: provider,
-				DiscoveryURL: provider, ClientID: "evcore",
+				ProviderAddress: "", ClientID: "evcore",
 				ClientSecret: secret, APIAudience: "evcore-api",
 				RolesClaim: "groups", Scopes: "openid offline_access",
 			},
@@ -86,7 +97,9 @@ func TestReadSignIn_Refuses(t *testing.T) {
 		}
 	}
 
-	_, err := readSignIn(environment(nil))
+	_, err := readSignIn(environment(map[string]string{
+		envIssuer: provider,
+	}))
 	if !errors.Is(err, errRequired) {
 		t.Errorf("without a secret: error = %v", err)
 	}
@@ -104,6 +117,33 @@ func TestReadSignIn_Refuses(t *testing.T) {
 	}))
 	if !errors.Is(err, errScopes) {
 		t.Errorf("without the scope of OpenID Connect: error = %v", err)
+	}
+}
+
+func TestReadProvider(t *testing.T) {
+	t.Parallel()
+
+	got, err := readProvider(environment(map[string]string{
+		envUsersURL: provider, envProxyAddress: nearby,
+		envProxyPaths: "/ui/ /oauth/",
+	}))
+	want := web.Provider{
+		UsersURL: provider, Address: nearby,
+		Paths: []string{"/ui/", "/oauth/"},
+	}
+
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("readProvider = %+v, %v; want %+v", got, err, want)
+	}
+
+	// These would hide the web site.
+	for _, paths := range []string{"/", "/ui/ /", "ui/"} {
+		_, err = newSite(environment(map[string]string{
+			envProxyPaths: paths,
+		}), nil, nil, slog.Default())
+		if !errors.Is(err, errPaths) {
+			t.Errorf("%q: error = %v", paths, err)
+		}
 	}
 }
 

@@ -15,16 +15,16 @@ person has a [Login], which the provider confirms again from time to time, so a
 user that is blocked there loses the access here too. Another program sends an
 access token of the provider instead of a cookie.
 
-The provider is the Keycloak of the package, or any other OpenID Connect
-provider. [Config] says where its tokens have the roles.
+The provider is any OpenID Connect provider. [Config] says where its tokens have
+the roles.
 
 ## Config
 
 | Field | Type | What it holds |
 | --- | --- | --- |
 | `PublicURL` | `string` | PublicURL is the address of the CSMS in the browser, without a path. |
-| `Issuer` | `string` | Issuer is the address of the provider in its tokens. |
-| `DiscoveryURL` | `string` | DiscoveryURL is where this program reaches the provider. It differs from Issuer for the Keycloak on the same host. |
+| `Issuer` | `string` | Issuer is the address of the provider in its tokens. Without one, nobody can sign in. |
+| `ProviderAddress` | `string` | ProviderAddress is the host and the port of a provider on this host, without TLS. It is empty for one that this program reaches at Issuer. |
 | `ClientID` | `string` |  |
 | `ClientSecret` | `string` |  |
 | `APIAudience` | `string` | APIAudience is the audience of the access tokens that other programs send. It must not be ClientID: the ID tokens have that one, and they pass through the browser. |

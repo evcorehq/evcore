@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/evcorehq/evcore/backend/internal/session"
-	"github.com/evcorehq/evcore/backend/internal/testutil"
 	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
@@ -197,7 +196,7 @@ func TestAPI_GivesOnlyTheOwnSites(t *testing.T) {
 	tested := newNorth(t, seeing)
 
 	tested.users.role = user.RoleAdmin
-	tested.define(manager, `"users.write", "roles.write"`)
+	tested.define(manager, `"roles.write"`)
 
 	tested.users.role, tested.users.other = northRole, manager
 	tested.run([]step{
@@ -209,13 +208,7 @@ func TestAPI_GivesOnlyTheOwnSites(t *testing.T) {
 		{newOne, role + atNorth + end, `{"name": "new",
 			"description": "", "permissions": ["stations.read"],
 			"builtIn": false, ` + atNorth + end, okay},
-		{
-			"POST /users/" + testutil.KeycloakAna + password, noBody, notYours,
-			refused,
-		},
 	})
-	tested.do(addUser, `{"name": "eva", "enabled": true, "roles": ["new"]}`,
-		new(any))
 }
 
 func TestAPI_RefusesWrongSitesOfARole(t *testing.T) {

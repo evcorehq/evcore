@@ -10,9 +10,6 @@ export type Token = Schemas['Token'];
 export type TokenFields = Schemas['TokenFields'];
 export type Charge = Schemas['Session'];
 export type Entry = Schemas['Entry'];
-/** A person who can sign in. */
-export type Account = Schemas['User'];
-export type AccountFields = Schemas['UserFields'];
 export type Role = Schemas['Role'];
 
 /** An answer of the API that is not a success. */

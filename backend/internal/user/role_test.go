@@ -31,9 +31,9 @@ func TestNewRole_AddsWhatComesWithAPermission(t *testing.T) {
 				user.ReadSites, user.ReadTokens, user.WriteTokens,
 			},
 		},
-		"users": {
-			given: []string{"users.write"},
-			want:  user.Permissions{user.ReadUsers, user.WriteUsers},
+		"roles": {
+			given: []string{"roles.write"},
+			want:  user.Permissions{user.ReadUsers, user.WriteRoles},
 		},
 		"nothing": {given: nil, want: user.Permissions{}},
 	} {
@@ -64,9 +64,6 @@ func TestNewRole_Refuses(t *testing.T) {
 		{name: "a/b", description: "", permissions: nil},
 		{name: longName, description: "", permissions: nil},
 		{name: user.RoleAdmin, description: "", permissions: nil},
-		{name: user.RoleAPI, description: "", permissions: nil},
-		{name: user.RoleKeycloakAdmin, description: "", permissions: nil},
-		{name: "default-roles-evcore", description: "", permissions: nil},
 		{
 			name: support, description: strings.Repeat("ñ", longText),
 			permissions: nil,
@@ -136,7 +133,7 @@ func TestBuiltInRoles(t *testing.T) {
 	}
 
 	for _, permission := range []user.Permission{
-		user.ReadUsers, user.WriteUsers, user.WriteRoles,
+		user.ReadUsers, user.WriteRoles,
 	} {
 		if operator.Include(permission) {
 			t.Errorf("an operator has %s", permission)

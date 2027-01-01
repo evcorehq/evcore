@@ -7,7 +7,8 @@
 //
 // The API keeps the sites, the tokens, the sessions and the audit log in
 // PostgreSQL. It asks the OCPP engine for the stations and sends it the
-// commands, and it asks Keycloak for the users.
+// commands. The users are at the sign-in provider, which has its own pages for
+// them.
 package api
 
 import (
@@ -20,7 +21,6 @@ import (
 	"time"
 
 	"github.com/evcorehq/evcore/backend/internal/audit"
-	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/station"
 	"github.com/evcorehq/evcore/backend/internal/user"
@@ -54,19 +54,15 @@ type handler struct {
 	audit        *postgres.Audit
 	certificates *postgres.Certificates
 	roles        *postgres.Roles
-	logins       *postgres.Logins
-	// directory is nil when another provider signs the users in.
-	directory *keycloak.Directory
-	commands  http.Handler
-	logger    *slog.Logger
+	commands     http.Handler
+	logger       *slog.Logger
 }
 
 // NewHandler answers the paths under [Prefix]. It keeps its data in conn, and
-// reaches the OCPP engine through engine. directory is nil when another
-// provider signs the users in: then the calls for the users only say so.
+// reaches the OCPP engine through engine.
 func NewHandler(
-	users Users, directory *keycloak.Directory, conn *sql.DB,
-	engine grpc.ClientConnInterface, logger *slog.Logger,
+	users Users, conn *sql.DB, engine grpc.ClientConnInterface,
+	logger *slog.Logger,
 ) http.Handler {
 	calls := &handler{
 		users:        users,
@@ -77,8 +73,6 @@ func NewHandler(
 		audit:        postgres.NewAudit(conn),
 		certificates: postgres.NewCertificates(conn),
 		roles:        postgres.NewRoles(conn),
-		logins:       postgres.NewLogins(conn),
-		directory:    directory,
 		commands:     http.StripPrefix(Prefix, commandapi.NewHandler(engine)),
 		logger:       logger,
 	}

@@ -16,7 +16,6 @@ This file is for people and coding agents who change `evcore`.
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/postgresql/` | Who can sign in to the PostgreSQL of EVCore |
 | `packaging/valkey/` | The settings of Valkey, the queue of the engine |
-| `packaging/keycloak/` | The build of Keycloak and Java, with their versions, and the realm |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
 | `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
 | `packaging/test/` | The install test, on a clean host in a container |
@@ -24,7 +23,8 @@ This file is for people and coding agents who change `evcore`.
 
 What belongs to another repository: every OCPP and OCPI rule. A fix of an
 engine goes to that engine, and its new version comes here through
-`backend/go.mod`.
+`backend/go.mod`. The package of Zitadel, and its version, are in
+[evcore-zitadel](https://github.com/evcorehq/evcore-zitadel).
 
 ## Commands
 
@@ -51,14 +51,17 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 
 - The distribution ships PostgreSQL and Valkey. Use nothing that PostgreSQL 16
   or Valkey 7.2 does not have: Ubuntu 24.04 has these versions.
-- Keycloak and Java get a new version in `packaging/keycloak/build.sh`, with
-  the checksums.
-- `packaging/keycloak/realm.json` makes the realm of a new install only. After
-  the first release, a change also needs a step for the installs that exist.
+- The code knows OpenID Connect, and no product. What only one provider needs
+  goes in its settings.
+- The package `evcore-zitadel` uses `/etc/evcore/sign-in.env`, the socket of
+  PostgreSQL, `/usr/lib/evcore/postgresql` and the calls of
+  `/usr/lib/evcore/zitadel-setup` in `evcore-setup`. A change of one needs a
+  change there too.
 - A change of the API starts in `backend/internal/api/openapi.yaml`. A client
   must be able to ignore what is new: never remove or rename a field in
-  `/api/v1` after the first release. The one exception is v0.3.0, which
-  changed the OCPP commands. It is not a precedent.
+  `/api/v1` after the first release. There are two exceptions: v0.3.0
+  changed the OCPP commands, and v0.4.0 removes `/users`, because the users are
+  at the provider. They are no precedent.
 - [docs/testing.md](docs/testing.md) says how to test the Go code.
 - A released migration never changes. Add a new one.
 - A new setting that an operator needs goes in `packaging/evcore.env`, with

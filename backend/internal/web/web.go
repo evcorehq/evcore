@@ -1,5 +1,5 @@
 // Package web answers the browser: the files of the frontend, the JSON API,
-// the sign-in and the Keycloak of the package.
+// the sign-in and the pages of a sign-in provider on the same host.
 //
 // Everything has one address, so the browser needs no other host and the site
 // needs no Node. The files of the frontend are static: the program serves them
@@ -30,27 +30,20 @@ type SignIn interface {
 }
 
 // NewHandler answers the browser. files has index.html as the first page.
-// api answers the paths under /api/v1. keycloak is the address of the Keycloak
-// of the package, or empty when another provider signs the users in.
+// api answers the paths under /api/v1. provider signs the users in.
 func NewHandler(
-	files fs.FS, signIn SignIn, api http.Handler, keycloak string,
+	files fs.FS, signIn SignIn, api http.Handler, provider Provider,
 ) http.Handler {
 	own := http.NewServeMux()
 	own.Handle(root, newFiles(files))
 	own.Handle("/api/v1/", api)
 	signIn.Register(own)
 
-	mux := http.NewServeMux()
+	own.Handle("GET /api/me", newMe(signIn, provider.UsersURL))
 
-	if keycloak != "" {
-		registerKeycloak(mux, keycloak)
-	}
-
-	own.Handle("GET /api/me", newMe(signIn, keycloak))
 	// A page of another site cannot make a change with the login of the user.
-	mux.Handle(root, http.NewCrossOriginProtection().Handler(own))
-
-	return mux
+	// The provider protects its own pages.
+	return provider.forward(http.NewCrossOriginProtection().Handler(own))
 }
 
 // newFiles serves the files of the frontend.

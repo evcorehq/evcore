@@ -11,8 +11,9 @@ StartLimitIntervalSec=0
 Type=exec
 User=evcore
 Group=evcore
+# The settings of the package evcore-zitadel. The ones of the operator win.
+EnvironmentFile=-/etc/evcore/sign-in.env
 EnvironmentFile=/etc/evcore/evcore.env
-UnsetEnvironment=KC_DB_PASSWORD
 ExecStart=/usr/lib/evcore/csms
 Restart=on-failure
 RestartSec=5

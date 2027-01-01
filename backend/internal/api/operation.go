@@ -77,7 +77,7 @@ func callerOf(ctx context.Context) user.User {
 func (h *handler) operations() []operation {
 	return slices.Concat(
 		h.stationCalls(), h.siteAndTokenCalls(), h.recordCalls(),
-		h.userCalls(),
+		h.roleCalls(),
 	)
 }
 
@@ -117,7 +117,6 @@ func (h *handler) stationCalls() []operation {
 	}
 }
 
-//nolint:dupl // two tables with the same columns
 func (h *handler) siteAndTokenCalls() []operation {
 	return []operation{
 		{
@@ -187,33 +186,8 @@ func (h *handler) recordCalls() []operation {
 	}
 }
 
-//nolint:dupl // two tables with the same columns
-func (h *handler) userCalls() []operation {
+func (h *handler) roleCalls() []operation {
 	return []operation{
-		{
-			h.withUsers(h.listUsers), "listUsers", "GET /users",
-			everywhere(), user.ReadUsers,
-		},
-		{
-			h.withUsers(h.createUser), "createUser", "POST /users",
-			everywhere(), user.WriteUsers,
-		},
-		{
-			h.withUsers(h.getUser), "getUser", "GET /users/{id}",
-			everywhere(), user.ReadUsers,
-		},
-		{
-			h.withUsers(h.replaceUser), "replaceUser", "PUT /users/{id}",
-			everywhere(), user.WriteUsers,
-		},
-		{
-			h.withUsers(h.deleteUser), "deleteUser", "DELETE /users/{id}",
-			everywhere(), user.WriteUsers,
-		},
-		{
-			h.withUsers(h.resetPassword), "resetPassword",
-			"POST /users/{id}/password", everywhere(), user.WriteUsers,
-		},
 		{
 			h.answer(h.listRoles),
 			"listRoles",

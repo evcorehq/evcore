@@ -19,7 +19,6 @@ import (
 	"github.com/evcorehq/evcore/backend/internal/access"
 	"github.com/evcorehq/evcore/backend/internal/api"
 	"github.com/evcorehq/evcore/backend/internal/certificate"
-	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/session"
 	"github.com/evcorehq/evcore/backend/internal/signin"
@@ -107,7 +106,6 @@ type client struct {
 	contract routers.Router
 	conn     *sql.DB
 	users    *caller
-	keycloak *testutil.Keycloak
 	handler  http.Handler
 }
 
@@ -138,25 +136,19 @@ func newClient(t *testing.T) *client {
 			role:    user.RoleOperator,
 			other:   noRole,
 		},
-		keycloak: testutil.NewKeycloak(t),
-		handler:  nil,
+		handler: nil,
 	}
-	tested.handler = tested.newHandler(
-		keycloak.New(tested.keycloak.Address, "csms", "secret"),
-		testutil.DialEngine(t),
-	)
+	tested.handler = tested.newHandler(testutil.DialEngine(t))
 
 	return tested
 }
 
-func (c *client) newHandler(
-	directory *keycloak.Directory, engine grpc.ClientConnInterface,
-) http.Handler {
+func (c *client) newHandler(engine grpc.ClientConnInterface) http.Handler {
 	c.t.Helper()
 
 	return api.NewHandler(
-		access.New(c.users, postgres.NewRoles(c.conn)), directory, c.conn,
-		engine, slog.New(slog.NewTextHandler(c.t.Output(), nil)),
+		access.New(c.users, postgres.NewRoles(c.conn)), c.conn, engine,
+		slog.New(slog.NewTextHandler(c.t.Output(), nil)),
 	)
 }
 
@@ -651,7 +643,7 @@ func TestAPI_ChecksThePermission(t *testing.T) {
 	changes := []string{
 		addSite, "PUT /tokens/CARD-1", "DELETE /stations/CP001", resetOne,
 	}
-	people := []string{"GET /users", "GET /roles", "POST /users"}
+	people := []string{"GET /roles", "DELETE /roles/helper"}
 	tested := newClient(t)
 
 	tested.users.role = user.RoleAdmin
@@ -737,7 +729,7 @@ func TestAPI_SaysThatTheEngineIsAway(t *testing.T) {
 
 	tested := newClient(t)
 	// Nothing listens there.
-	tested.handler = tested.newHandler(nil, testutil.Dial(t, "127.0.0.1:1"))
+	tested.handler = tested.newHandler(testutil.Dial(t, "127.0.0.1:1"))
 
 	tested.run([]step{
 		{stations, noBody, "the engine is away", away},

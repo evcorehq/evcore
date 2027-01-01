@@ -27,9 +27,9 @@ const (
 	WriteTokens     Permission = "tokens.write"
 	ReadSessions    Permission = "sessions.read"
 	ReadAudit       Permission = "audit.read"
-	// ReadUsers reads the users and the roles.
+	// ReadUsers reads the roles, and shows the page of the provider that
+	// manages the users.
 	ReadUsers  Permission = "users.read"
-	WriteUsers Permission = "users.write"
 	WriteRoles Permission = "roles.write"
 )
 
@@ -41,11 +41,11 @@ func AllPermissions() Permissions {
 	return Permissions{
 		ReadStations, WriteStations, SecureStations, CommandStations,
 		ControlCharging, ReadSites, WriteSites, ReadTokens, WriteTokens,
-		ReadSessions, ReadAudit, ReadUsers, WriteUsers, WriteRoles,
+		ReadSessions, ReadAudit, ReadUsers, WriteRoles,
 	}
 }
 
-// atSites returns the permissions for what a site has. The tokens, the users
+// atSites returns the permissions for what a site has. The tokens, the roles
 // and the audit log belong to no site.
 func atSites() Permissions {
 	return Permissions{
@@ -65,7 +65,7 @@ func included(permission Permission) Permissions {
 		return Permissions{ReadSites}
 	case WriteTokens:
 		return Permissions{ReadTokens}
-	case WriteUsers, WriteRoles:
+	case WriteRoles:
 		return Permissions{ReadUsers}
 	case ReadStations, ReadSites, ReadTokens, ReadSessions, ReadAudit,
 		ReadUsers:

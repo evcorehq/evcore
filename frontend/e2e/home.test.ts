@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { everywhere, FakeCsms, roles } from './fake.ts';
+import { everywhere, FakeCsms, usersUrl } from './fake.ts';
 
 test('a visitor can sign in', async ({ page }) => {
     const csms = new FakeCsms(page);
@@ -15,20 +15,16 @@ test('a visitor can sign in', async ({ page }) => {
     expect(csms.errors).toEqual([]);
 });
 
-test('an administrator opens Keycloak, and signs out', async ({ page }) => {
+test('an admin opens the page with the users, and signs out', async ({
+    page,
+}) => {
     const csms = new FakeCsms(page);
-    const console = '/auth/admin/evcore/console/';
-    await csms.open('/', {
-        name: 'ana',
-        grants: [everywhere(roles.admin)],
-        managesUsers: true,
-        console,
-    });
+    await csms.openAs('admin', '/');
 
     await expect(page.getByText('ana', { exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Keycloak' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Users' })).toHaveAttribute(
         'href',
-        console,
+        usersUrl,
     );
     expect(csms.errors).toEqual([]);
 
@@ -46,7 +42,6 @@ test('a user without a role knows what to do', async ({ page }) => {
 
     await expect(page.getByText('Ask an admin for one')).toBeVisible();
     await expect(page.getByRole('navigation')).toBeHidden();
-    await expect(page.getByRole('link', { name: 'Keycloak' })).toBeHidden();
     expect(csms.calls).toEqual([]);
 });
 
@@ -56,10 +51,22 @@ test('a user finds only the pages that they may see', async ({ page }) => {
 
     await expect(page.getByText('You may not see this page')).toBeVisible();
     await expect(page.getByRole('navigation').getByRole('link')).toHaveText([
-        'Users',
         'Roles',
+        'Users',
     ]);
     expect(csms.calls).toEqual([]);
+});
+
+test('a provider without a known page has no link', async ({ page }) => {
+    await new FakeCsms(page).open('/roles', {
+        name: 'ana',
+        grants: [everywhere(['users.read'])],
+        usersUrl: '',
+    });
+
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveText([
+        'Roles',
+    ]);
 });
 
 test('a failure says so', async ({ page }) => {

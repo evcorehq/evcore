@@ -80,7 +80,7 @@ func TestNewRole_ForSomeSites(t *testing.T) {
 		)
 		refused := slices.Contains([]user.Permission{
 			user.ReadTokens, user.WriteTokens, user.ReadAudit, user.ReadUsers,
-			user.WriteUsers, user.WriteRoles,
+			user.WriteRoles,
 		}, permission)
 
 		if errors.Is(err, user.ErrInvalid) != refused {

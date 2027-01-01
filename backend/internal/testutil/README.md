@@ -8,9 +8,9 @@ Only this module can import this package.
 
 Package testutil has a token table in memory and an OCPP engine, for the tests.
 
-[DialEngine] starts the engine with some stations, [NewKeycloak] starts a
-Keycloak with some users, and a [Table] holds one token of each kind. Nothing
-here needs Docker. The integration tests use a real PostgreSQL instead.
+[DialEngine] starts the engine with some stations, and a [Table] holds one token
+of each kind. Nothing here needs Docker. The integration tests use a real
+PostgreSQL instead.
 
 ## Reference
 
@@ -19,16 +19,10 @@ here needs Docker. The integration tests use a real PostgreSQL instead.
 | [`Dial`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Dial) | Dial returns a connection to address that closes when the test ends. |
 | [`DialEngine`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#DialEngine) | DialEngine starts an engine with four stations, and returns a connection to it: CP001 of OCPP 1.6, CS001 and CS002 of OCPP 2.0.1, and NEW, which never connected. |
 | [`Now`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Now) | Now returns the time of the tests. |
-| [`Keycloak`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Keycloak) | Keycloak is one that keeps its realm in memory. |
-| [`NewKeycloak`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#NewKeycloak) | NewKeycloak starts a Keycloak with the users of the tests. |
 | [`Logins`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Logins) | Logins is a store of the sign-in that keeps its logins in memory. |
 | [`NewLogins`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#NewLogins) | NewLogins returns a store without a login. |
 | [`Signer`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Signer) | Signer signs the requests of the stations that are not empty. |
 | [`Table`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Table) | Table is a token table. |
-| [`KeycloakBoss`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#KeycloakBoss) | The users of the Keycloak of the tests. |
-| [`KeycloakAna`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#KeycloakAna) | The users of the Keycloak of the tests. |
-| [`KeycloakGrouped`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#KeycloakGrouped) | The users of the Keycloak of the tests. |
-| [`KeycloakProgram`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#KeycloakProgram) | The users of the Keycloak of the tests. |
 | [`Accepted`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Accepted) | The tokens that every Table holds. |
 | [`Blocked`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Blocked) | The tokens that every Table holds. |
 | [`Expired`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Expired) | The tokens that every Table holds. |
@@ -46,5 +40,4 @@ _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
 [DialEngine]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#DialEngine
-[NewKeycloak]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#NewKeycloak
 [Table]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Table

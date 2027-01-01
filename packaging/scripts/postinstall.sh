@@ -23,9 +23,8 @@ settings=/etc/evcore/evcore.env
 # This file tells an upgrade from an install. The removal deletes it.
 installed=/var/lib/evcore/installed
 
-# PostgreSQL and Keycloak have users of their own, so that no other service
-# reads their data.
-for user in evcore evcore-postgres evcore-keycloak; do
+# PostgreSQL has a user of its own, so that no other service reads its data.
+for user in evcore evcore-postgres; do
   if ! getent passwd "${user}" >/dev/null; then
     useradd --system --user-group --no-create-home --home-dir /nonexistent \
       --shell /usr/sbin/nologin "${user}"
@@ -42,13 +41,12 @@ fi
 
 random() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
 
-# The settings file holds secrets, so it is made here and never replaced.
+# The settings file holds a secret, so it is made here and never replaced.
 if [ ! -e "${settings}" ]; then
   mkdir -p /etc/evcore
   (
     umask 077
-    sed -e "s/^OCPP_API_TOKEN=\"\"$/OCPP_API_TOKEN=\"$(random)\"/" \
-      -e "s/^EVCORE_OIDC_CLIENT_SECRET=\"\"$/EVCORE_OIDC_CLIENT_SECRET=\"$(random)\"/" \
+    sed "s/^OCPP_API_TOKEN=\"\"$/OCPP_API_TOKEN=\"$(random)\"/" \
       /usr/share/evcore/evcore.env >"${settings}.new"
   )
   chown root:evcore "${settings}.new"
@@ -68,5 +66,6 @@ mkdir -p /var/lib/evcore
 : >"${installed}"
 
 # A service that does not start is not a failed install: evcore-setup says
-# what to do next.
-evcore-setup || true
+# what to do next. The package evcore-zitadel runs evcore-setup too, once it is
+# complete.
+EVCORE_WITHOUT_ZITADEL=yes evcore-setup || true

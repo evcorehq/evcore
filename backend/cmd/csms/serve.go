@@ -45,7 +45,6 @@ func serve(
 
 	defer func() { _ = engine.Close() }()
 
-	//nolint:contextcheck // the site lives as long as the program
 	site, err := newSite(getenv, conn, engine, logger)
 	if err != nil {
 		return err
