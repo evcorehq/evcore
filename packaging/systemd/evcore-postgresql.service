@@ -1,6 +1,6 @@
 [Unit]
 Description=EVCore: PostgreSQL
-Documentation=https://www.postgresql.org/docs/19/
+Documentation=https://www.postgresql.org/docs/
 PartOf=evcore.target
 
 [Service]
@@ -10,13 +10,12 @@ Group=evcore-postgres
 RuntimeDirectory=evcore-postgresql
 # Only this host connects, through the socket. These settings are not in
 # postgresql.conf, so that file is free for the operator.
-ExecStart=/opt/evcore/embedded/postgresql/bin/postgres \
-  -D /var/opt/evcore/postgresql/19 \
+ExecStart=/usr/lib/evcore/postgresql postgres \
   -c listen_addresses= \
   -c unix_socket_directories=/run/evcore-postgresql \
-  -c hba_file=/opt/evcore/embedded/postgresql/pg_hba.conf
+  -c hba_file=/usr/share/evcore/pg_hba.conf
 # The other services start when PostgreSQL answers.
-ExecStartPost=/bin/sh -c 'until /opt/evcore/embedded/postgresql/bin/pg_isready -q -h /run/evcore-postgresql -d postgres; do sleep 0.1; done'
+ExecStartPost=/bin/sh -c 'until /usr/lib/evcore/postgresql pg_isready -q -h /run/evcore-postgresql -d postgres; do sleep 0.1; done'
 # PostgreSQL can need a long time to recover after a crash, and to write its
 # data before it stops.
 TimeoutSec=infinity

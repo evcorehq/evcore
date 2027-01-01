@@ -12,7 +12,7 @@
 // keep the charging sessions. It also serves the web site and the JSON API. It
 // reads its settings from the environment:
 //
-//	OCPP_DATABASE_URL            Required. The PostgreSQL 19 database.
+//	OCPP_DATABASE_URL            Required. The database, PostgreSQL 16 or later.
 //	OCPP_DECIDER_LISTEN_ADDRESS  Where the Decider listens. Default
 //	                             127.0.0.1:8082.
 //	OCPP_API_TOKEN               Required to serve. The token of the engine

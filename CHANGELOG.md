@@ -8,8 +8,22 @@ with the section names of Conventional Changelog. The project follows
 
 ## [Unreleased]
 
+### ⚠ BREAKING CHANGES
+
+- The package depends on the PostgreSQL and the Valkey of the distribution, and no
+  longer holds its own. Install it with `apt install ./evcore.deb` or `dnf install
+  ./evcore.rpm`: `dpkg -i` and `rpm -i` do not install what it needs.
+- The database of an earlier version is PostgreSQL 19. This version does not
+  move its data.
+
+### Features
+
+- PostgreSQL 16 or later works, not only 19.
+
 ### Build System
 
+- The distribution ships the security fixes of PostgreSQL and Valkey, so they
+  need no release of this package.
 - By default, `make test-fuzz` runs each target for a number of inputs, not for
   a time. With a time, Go can fail when no input failed.
 

@@ -5,6 +5,18 @@ set -eu
 # dpkg also calls this script to undo a failed removal or upgrade.
 case "${1:-}" in
   abort-*) exit 0 ;;
+  # The distribution upgraded PostgreSQL or Valkey, so run the new version.
+  triggered)
+    if [ -d /run/systemd/system ]; then
+      case "$2" in
+        *postgres*) systemctl try-restart evcore-postgresql.service ;;
+      esac
+      case "$2" in
+        *valkey*) systemctl try-restart evcore-queue.service ;;
+      esac
+    fi
+    exit 0
+    ;;
 esac
 
 settings=/etc/evcore/evcore.env

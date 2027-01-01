@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the Keycloak of the package, on the PostgreSQL of the package unless
+# Runs the Keycloak of the package, on the PostgreSQL of EVCore unless
 # the settings name another database. The service and evcore-setup use it.
 set -eu
 

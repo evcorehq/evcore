@@ -12,8 +12,6 @@ project_name: evcore
 
 before:
   hooks:
-    - packaging/postgresql/build.sh
-    - packaging/valkey/build.sh
     - packaging/keycloak/build.sh
     - npm --prefix frontend ci
     - npm --prefix frontend run build
@@ -80,21 +78,16 @@ nfpms:
     bindir: /usr/lib/evcore
     description: |-
       Charging Station Management System with its OCPP engine
-      The OCPP core, the OCPP gateway and a CSMS, with the PostgreSQL 19
-      database, the Valkey queue and the Keycloak that they need, as systemd services.
+      The OCPP core, the OCPP gateway and a CSMS, as systemd services. They run
+      on the PostgreSQL and the Valkey of the distribution. Keycloak, for the
+      users, is in the package.
     # The package ocpp runs the same engine on the same ports.
     conflicts: [ocpp]
     contents:
-      - src: build/postgresql/{{ .Arch }}
-        dst: /opt/evcore/embedded/postgresql
-        type: tree
       - src: packaging/postgresql/pg_hba.conf
-        dst: /opt/evcore/embedded/postgresql/pg_hba.conf
-      - src: build/valkey/{{ .Arch }}
-        dst: /opt/evcore/embedded/valkey
-        type: tree
+        dst: /usr/share/evcore/pg_hba.conf
       - src: packaging/valkey/queue.conf
-        dst: /opt/evcore/embedded/valkey/queue.conf
+        dst: /usr/share/evcore/queue.conf
       - src: build/keycloak/server
         dst: /opt/evcore/embedded/keycloak
         type: tree
@@ -105,6 +98,10 @@ nfpms:
         dst: /usr/share/evcore/realm.json
       - src: packaging/scripts/keycloak.sh
         dst: /usr/lib/evcore/keycloak
+        file_info:
+          mode: 0755
+      - src: packaging/scripts/postgresql.sh
+        dst: /usr/lib/evcore/postgresql
         file_info:
           mode: 0755
       - src: frontend/build
@@ -145,9 +142,25 @@ nfpms:
       postremove: packaging/scripts/postremove.sh
     overrides:
       deb:
-        dependencies: [libc6 (>= 2.34), passwd]
+        dependencies:
+          - passwd
+          - postgresql (>= 16)
+          - valkey-server
+          - libc6 (>= 2.34)
       rpm:
-        dependencies: [glibc >= 2.34, shadow-utils, util-linux]
+        dependencies:
+          - shadow-utils
+          - util-linux
+          - postgresql-server >= 16
+          - valkey
+          - glibc >= 2.34
+    # After an upgrade of one of these files, the post-install script restarts
+    # its service. rpm has no such trigger here: README.md says what to do.
+    deb:
+      triggers:
+        interest_noawait:
+          - /usr/lib/postgresql
+          - /usr/bin/valkey-server
 
 checksum:
   name_template: checksums.txt

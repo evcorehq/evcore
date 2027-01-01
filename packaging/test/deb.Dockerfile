@@ -3,5 +3,5 @@ ARG BASE=debian:13
 FROM ${BASE}
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl systemd systemd-sysv
+ && apt-get install -y --no-install-recommends curl iproute2 systemd systemd-sysv
 CMD ["/sbin/init"]

@@ -12,17 +12,19 @@ set -euo pipefail
 package="$1"
 tools="$2"
 settings=/etc/evcore/evcore.env
-programs=/opt/evcore/embedded/postgresql/bin
+postgresql=/usr/lib/evcore/postgresql
 
+# apt and dnf install the packages that evcore depends on.
 case "${package}" in
   *.deb)
-    install_package() { dpkg -i "${package}"; }
-    upgrade_package() { dpkg -i "${package}"; }
+    export DEBIAN_FRONTEND=noninteractive
+    install_package() { apt-get install -y "${package}"; }
+    upgrade_package() { apt-get install -y --reinstall "${package}"; }
     remove_package() { dpkg -r evcore; }
     ;;
   *.rpm)
-    install_package() { rpm -i "${package}"; }
-    upgrade_package() { rpm -U --replacepkgs "${package}"; }
+    install_package() { dnf install -y "${package}"; }
+    upgrade_package() { dnf reinstall -y "${package}"; }
     remove_package() { rpm -e evcore; }
     ;;
   *)
@@ -72,8 +74,9 @@ services_run() {
   done
 }
 
-# first_password prints the password in the output of evcore-setup.
-first_password() { sed -n '/as the user admin/{n;s/^ *//p}' "$1"; }
+# first_password prints the password in the output of evcore-setup. apt gives
+# the scripts a terminal, which adds a carriage return to each line.
+first_password() { tr -d '\r' <"$1" | sed -n '/as the user admin/{n;s/^ *//p}'; }
 
 all_permissions='"stations.read","stations.write","stations.secure"'
 all_permissions+=',"stations.command","charging.control","sites.read","sites.write"'
@@ -100,7 +103,7 @@ main_pid() { systemctl show --property MainPID --value "$1.service"; }
 
 # queue_ping prints the answer of the queue to a system user, or nothing.
 queue_ping() {
-  runuser -u "$1" -- /opt/evcore/embedded/valkey/bin/valkey-cli \
+  runuser -u "$1" -- valkey-cli \
     -s /run/evcore-queue/queue.sock ping 2>/dev/null || true
 }
 
@@ -139,6 +142,7 @@ charge() {
 step "install on a host without PostgreSQL"
 command -v postgres psql && fail "this host has a PostgreSQL already"
 install_package | tee /tmp/install.log
+version="$("${postgresql}" version)"
 services_run
 equal "mode of the settings" "$(stat -c '%a %U %G' "${settings}")" "640 root evcore"
 equal "length of the token" "$(token | tr -d '\n' | wc -c)" 64
@@ -157,18 +161,21 @@ for port in 8080 8081 8082 8083; do
 done
 (exec 3<>"/dev/tcp/${address}/9000") 2>/dev/null \
   || fail "the gateway does not answer on ${address}"
-(exec 3<>/dev/tcp/127.0.0.1/5432) 2>/dev/null \
-  && fail "PostgreSQL listens on a port, not only on its socket"
-runuser -u nobody -- "${programs}/psql" -h /run/evcore-postgresql -U evcore \
+# The packages of PostgreSQL and Valkey can start servers of their own, so this
+# looks at the processes of EVCore.
+for service in evcore-postgresql evcore-queue; do
+  grep -q "pid=$(main_pid "${service}")," \
+    <<<"$(ss --listening --tcp --numeric --processes)" \
+    && fail "${service} listens on a port, not only on its socket"
+done
+runuser -u nobody -- "${postgresql}" psql -h /run/evcore-postgresql -U evcore \
   -d evcore -c 'SELECT 1' >/dev/null 2>&1 \
   && fail "another system user can sign in to PostgreSQL"
 equal "mode of the data" \
-  "$(stat -c '%a %U' /var/opt/evcore/postgresql/19)" "700 evcore-postgres"
+  "$(stat -c '%a %U' "/var/opt/evcore/postgresql/${version}")" "700 evcore-postgres"
 
 equal "the queue for the user evcore" "$(queue_ping evcore)" PONG
 equal "the queue for another system user" "$(queue_ping nobody)" ""
-(exec 3<>/dev/tcp/127.0.0.1/6379) 2>/dev/null \
-  && fail "the queue listens on a port, not only on its socket"
 equal "mode of the queue data" \
   "$(stat -c '%a %U' /var/lib/evcore/queue)" "700 evcore"
 
@@ -180,7 +187,7 @@ for service in evcore-ocpp evcore-ocpp-gateway evcore-keycloak; do
   grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' "/proc/$(main_pid "${service}")/environ" \
     && fail "${service} has the secret of the CSMS"
 done
-runuser -u evcore -- "${programs}/psql" -h /run/evcore-postgresql evcore \
+runuser -u evcore -- "${postgresql}" psql -h /run/evcore-postgresql evcore \
   -c 'SELECT 1 FROM keycloak.credential' >/dev/null 2>&1 \
   && fail "the services can read the passwords of the users"
 
@@ -428,7 +435,7 @@ gateway=http://localhost:9000
 equal "a station without TLS" "$(station CP001)" 101
 
 step "back up"
-(cd / && runuser -u evcore-postgres -- "${programs}/pg_dump" \
+(cd / && runuser -u evcore-postgres -- "${postgresql}" pg_dump \
   -h /run/evcore-postgresql evcore) >/tmp/evcore.sql
 for table in csms.token csms.session csms.audit keycloak.user_entity; do
   grep -q "^COPY ${table} " /tmp/evcore.sql || fail "the backup has no ${table}"
@@ -451,10 +458,10 @@ services_run
 step "a PostgreSQL of your own"
 own=/var/tmp/own
 as_own() { runuser -u evcore-postgres -- "$@"; }
-as_own "${programs}/initdb" -D "${own}" --auth=trust --username=evcore >/dev/null
-as_own "${programs}/pg_ctl" -D "${own}" -l /var/tmp/own.log -w \
+as_own "${postgresql}" initdb -D "${own}" --auth=trust --username=evcore >/dev/null
+as_own "${postgresql}" pg_ctl -D "${own}" -l /var/tmp/own.log -w \
   -o "-c listen_addresses=127.0.0.1 -c port=5433 -k /var/tmp" start >/dev/null
-"${programs}/psql" -h 127.0.0.1 -p 5433 -U evcore postgres \
+"${postgresql}" psql -h 127.0.0.1 -p 5433 -U evcore postgres \
   -c 'CREATE SCHEMA keycloak' >/dev/null
 cp -p "${settings}" /root/evcore.env
 sed -i 's|^OCPP_DATABASE_URL=.*|OCPP_DATABASE_URL="postgres://evcore@127.0.0.1:5433/postgres?sslmode=disable"|' \
@@ -472,11 +479,11 @@ equal "the tokens in the other database" "$(evcore-csms token list | wc -l)" 1
 cp -p /root/evcore.env "${settings}"
 evcore-setup
 services_run
-as_own "${programs}/pg_ctl" -D "${own}" -m immediate stop >/dev/null
+as_own "${postgresql}" pg_ctl -D "${own}" -m immediate stop >/dev/null
 signs_in "the sign-in on the first database again" Third-12345678
 
 step "a queue of your own"
-runuser -u evcore -- /opt/evcore/embedded/valkey/bin/valkey-server --port 6380 \
+runuser -u evcore -- valkey-server --port 6380 \
   --bind 127.0.0.1 --dir /var/tmp --appendonly no --save '' --daemonize yes \
   >/dev/null
 sed -i 's|^OCPP_QUEUE_URL=.*|OCPP_QUEUE_URL="redis://127.0.0.1:6380/0"|' \
@@ -488,7 +495,7 @@ equal "a station on the other queue" "$(station CP001)" 101
 cp -p /root/evcore.env "${settings}"
 evcore-setup
 services_run
-/opt/evcore/embedded/valkey/bin/valkey-cli -p 6380 shutdown nosave || true
+valkey-cli -p 6380 shutdown nosave || true
 equal "a station on the first queue again" "$(station CP001)" 101
 
 step "a provider of your own"
@@ -512,6 +519,20 @@ answers 401 localhost:8080/v1/stations/CP001
 equal "the token after an upgrade" "$(token)" "${before}"
 [[ "$(main_pid evcore-ocpp)" != "${core}" ]] \
   || fail "the upgrade did not restart the core"
+
+if [[ "${package}" == *.deb ]]; then
+  step "a security fix of PostgreSQL and Valkey"
+  database="$(main_pid evcore-postgresql)"
+  queue="$(main_pid evcore-queue)"
+  core="$(main_pid evcore-ocpp)"
+  apt-get install -y --reinstall "postgresql-${version}" valkey-server
+  [[ "$(main_pid evcore-postgresql)" != "${database}" ]] \
+    || fail "the old PostgreSQL still runs"
+  [[ "$(main_pid evcore-queue)" != "${queue}" ]] \
+    || fail "the old Valkey still runs"
+  equal "the core, which keeps running" "$(main_pid evcore-ocpp)" "${core}"
+  services_run
+fi
 
 step "start with the host"
 for unit in evcore.target evcore-ocpp.service evcore-ocpp-gateway.service \
@@ -544,7 +565,7 @@ if [[ "${package}" == *.deb ]]; then
   step "purge"
   dpkg --purge evcore
   [[ ! -e /etc/evcore ]] || fail "the purge left /etc/evcore"
-  [[ -s /var/opt/evcore/postgresql/19/PG_VERSION ]] \
+  [[ -s /var/opt/evcore/postgresql/${version}/PG_VERSION ]] \
     || fail "the purge deleted the database"
 
   step "install after a purge: the users are still there"
