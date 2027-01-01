@@ -1,4 +1,4 @@
-// Package postgres keeps the data of the CSMS in PostgreSQL 19, in the schema
+// Package postgres keeps the data of the CSMS in PostgreSQL, in the schema
 // csms. The engine has its own tables in the same database.
 //
 // [Migrate] makes the tables, and runs at each start. Then there is one type

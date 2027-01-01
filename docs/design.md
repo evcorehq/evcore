@@ -2,7 +2,7 @@
 
 ## Goal
 
-One package installs everything an operator needs to run charging stations.
+One command installs everything an operator needs to run charging stations.
 Each component can be replaced.
 
 `reference-csms` is a separate tool, for people who only want to use and test
@@ -15,8 +15,8 @@ the OCPP engine. This package is the full product.
 - Each engine is its own product and runs without `evcore`.
 - `backend/go.mod` pins the version of each engine program in the package, with a
   `tool` line. To ship a new version, change it there.
-- The package holds everything it needs, as GitLab's does. Each component can
-  be replaced by one of the operator.
+- The package depends on what the distribution has, and holds only what it does
+  not have. Each component can be replaced by one of the operator.
 
 ## Who owns what
 
@@ -58,41 +58,42 @@ flowchart LR
 - **It conflicts with the package `ocpp`.** Both run the same engine on the
   same ports.
 
-## PostgreSQL in the package
+## PostgreSQL
 
-- **We build it from source.** The distributions have older versions, and the
-  engine needs 19. `packaging/postgresql/build.sh` pins the version and the
-  commit.
-- **One build for every distribution.** It needs only the C library, 2.34 or
-  later. The build fails when a program needs a newer one.
-- **The sort order is the built-in C.UTF-8.** An upgrade of the C library of
-  the host cannot change it, so it cannot damage an index.
-- **It is apart from a PostgreSQL of the host.** It has its own folder,
-  `/opt/evcore/embedded/postgresql`, its own data in
-  `/var/opt/evcore/postgresql/19`, and its own socket. It listens on no port.
-- **No OpenSSL.** Nothing connects to it over a network. The programs of the
-  engine bring their own TLS for a database on another host.
+- **It comes from the distribution**, as a dependency of the package. So its
+  security fixes come from there too, without a release of `evcore`.
+- **PostgreSQL 16 or later.** Ubuntu 24.04 has 16 and Debian 13 has 17, so the
+  host needs no other repository.
+- **EVCore runs a server of its own** with these programs, as the service
+  `evcore-postgresql`. It has its own data in `/var/opt/evcore/postgresql` and
+  its own socket, and listens on no port. So EVCore never changes the settings
+  or the data of a server that other programs use.
+- **`/usr/lib/evcore/postgresql` finds the programs**, because each distribution
+  has them in another folder. The folder of the data has the major version in its
+  name. While that version is installed, EVCore stays on it, also next to a
+  later one.
+- **The sort order does not depend on the C library of the host**, so an upgrade
+  of the host cannot damage an index. It is the built-in C.UTF-8, and C on
+  PostgreSQL 16, which does not have it.
 - **The operator tunes it** in `postgresql.conf` in the data folder. The
-  settings that the package needs are in the service, and win.
-- **Its security fixes are ours to ship.** The daily workflow fails when there
-  is a later release of version 19.
-- **Not there yet:** the move to PostgreSQL 20. It needs `pg_upgrade` with the
-  programs of both versions, so the data folder has the version in its name.
+  settings that EVCore needs are in the service, and win.
+- **An upgrade to another major version is a step of the operator**, with an
+  export and an import. The README has the commands.
+- **SELinux stays on.** The policy of Red Hat limits PostgreSQL and Valkey to
+  their own folders. The `.rpm` adds a small module to it, `evcore.cil`, which
+  gives the folders of EVCore the same labels.
 
-## Valkey in the package
+## Valkey
 
 - **The engine needs a queue server** between the core and the gateways: Valkey
-  or Redis. One package installs everything, so it brings Valkey, which has a
-  BSD licence.
-- **We build it from source**, as PostgreSQL. `packaging/valkey/build.sh` pins
-  the version and the commit. It needs only the C library, 2.34 or later.
-- **It listens on a socket only**, and only the user `evcore` can open it.
+  or Redis. The package depends on the Valkey of the distribution.
+- **EVCore runs a server of its own** with this program, as the service
+  `evcore-queue`. It listens on a socket only, and only the user `evcore` can
+  open it.
 - **It loses no message in a restart or a power cut.** Each message is in
   `/var/lib/evcore/queue` before the sender gets its answer. Valkey never
   deletes a message to free memory.
 - **Another server works too.** Set `OCPP_QUEUE_URL` and run `evcore-setup`.
-- **Its security fixes are ours to ship.** The daily workflow fails when there
-  is a later release of version 9.
 
 ## The CSMS
 
@@ -291,9 +292,7 @@ The Go module is in `backend/`:
 - **It reaches PostgreSQL through the socket**, with junixsocket, because Java
   has no such support for database drivers. So PostgreSQL needs no port and no
   password.
-- **Keycloak supports PostgreSQL 14 to 18**, and the engine needs 19. The
-  install test signs in, changes passwords and signs in again on 19, for each
-  change of this repository.
+- **Keycloak supports PostgreSQL 14 to 18**, so 19 is without its support.
 
 ### A provider of your own
 

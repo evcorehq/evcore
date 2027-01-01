@@ -1,11 +1,12 @@
 #!/bin/sh
-# evcore-setup makes EVCore ready for stations. It starts the PostgreSQL and
-# the queue of the package, creates the database and the users of Keycloak,
+# evcore-setup makes EVCore ready for stations. It starts a PostgreSQL and a
+# queue for EVCore only, creates the database and the users of Keycloak,
 # then starts the services. The install of the package runs it. Run it again
 # after you change a database, the queue or EVCORE_OIDC_ISSUER in
 # /etc/evcore/evcore.env: it keeps what exists.
 #
 #   evcore-setup                      prepare and start everything
+#   evcore-setup database             prepare and start only the database
 #   evcore-setup new-admin-password   give the user admin a new password
 #   evcore-setup station-certificates HOST
 #                                     give the stations certificates, and let
@@ -14,7 +15,7 @@ set -eu
 
 settings=/etc/evcore/evcore.env
 template=/usr/share/evcore/evcore.env
-programs=/opt/evcore/embedded/postgresql/bin
+postgresql=/usr/lib/evcore/postgresql
 data=/var/opt/evcore/postgresql
 socket=/run/evcore-postgresql
 keycloak_data=/var/lib/evcore/keycloak
@@ -34,21 +35,43 @@ as_postgres() { runuser -u evcore-postgres -- "$@"; }
 # query runs one SQL statement as the administrator of PostgreSQL, in the
 # database postgres or the one in the second argument.
 query() {
-  as_postgres "${programs}/psql" -h "${socket}" -d "${2:-postgres}" \
+  as_postgres "${postgresql}" psql -h "${socket}" -d "${2:-postgres}" \
     -XtAq -v ON_ERROR_STOP=1 -c "$1"
 }
 
-# start_postgresql starts the PostgreSQL of the package and creates what is
+# start_postgresql starts the PostgreSQL of EVCore and creates what is
 # missing. The folder has the major version in its name, because each one has
 # its own data format.
 start_postgresql() {
   mkdir -p "${data%/*}"
   install -d -m 0700 -o evcore-postgres -g evcore-postgres "${data}"
+  # The SELinux module of the package has the label of this folder.
+  if command -v restorecon >/dev/null; then
+    restorecon -R "${data}"
+  fi
 
-  if ! as_postgres test -s "${data}/19/PG_VERSION"; then
-    as_postgres "${programs}/initdb" -D "${data}/19" --auth=peer \
-      --encoding=UTF8 --locale=C --locale-provider=builtin \
-      --builtin-locale=C.UTF-8 >/dev/null
+  version="$("${postgresql}" version)" || fail "install PostgreSQL 16 or later"
+
+  if ! as_postgres test -s "${data}/${version}/PG_VERSION"; then
+    # A new database next to an old one would look like lost data.
+    for old in "${data}"/*/PG_VERSION; do
+      if [ -e "${old}" ]; then
+        fail "the data in ${old%/*} needs the PostgreSQL of that version." \
+          "Install it, or move the data as" \
+          "https://github.com/evcorehq/evcore#upgrade-postgresql says"
+      fi
+    done
+
+    # The sort order does not depend on the C library of the host, so an
+    # upgrade of the host cannot damage an index. PostgreSQL 17 brought the
+    # built-in one, which also knows the letters outside ASCII.
+    if [ "${version}" -ge 17 ]; then
+      set -- --locale-provider=builtin --builtin-locale=C.UTF-8
+    else
+      set --
+    fi
+    as_postgres "${postgresql}" initdb -D "${data}/${version}" --auth=peer \
+      --encoding=UTF8 --locale=C "$@" >/dev/null
   fi
 
   systemctl enable --quiet evcore-postgresql.service
@@ -260,11 +283,11 @@ start_services() {
 
 command="${1:-prepare}"
 case "${command}" in
-  prepare | new-admin-password) ;;
+  prepare | database | new-admin-password) ;;
   station-certificates)
     [ "$#" -eq 2 ] || fail "usage: evcore-setup station-certificates HOST"
     ;;
-  *) fail "usage: evcore-setup [new-admin-password | station-certificates HOST]" ;;
+  *) fail "usage: evcore-setup [database | new-admin-password | station-certificates HOST]" ;;
 esac
 
 [ "$(id -u)" -eq 0 ] || fail "run it as root: sudo evcore-setup"
@@ -302,7 +325,11 @@ else
   systemctl disable --quiet --now evcore-postgresql.service
 fi
 
-# A queue URL without the socket of the package names a server of their own.
+if [ "${command}" = database ]; then
+  exit 0
+fi
+
+# A queue URL without the socket of EVCore names a server of their own.
 case "$(setting OCPP_QUEUE_URL)" in
   *unix:///run/evcore-queue/queue.sock*)
     systemctl enable --quiet evcore-queue.service

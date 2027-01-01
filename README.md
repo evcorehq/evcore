@@ -18,8 +18,8 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
 | `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
 | `evcore-ocpp-gateway-tls` | ocpp-gateway | [Optional](#give-the-stations-certificates): the same with TLS, on a port of its own |
-| `evcore-postgresql` | [PostgreSQL](https://www.postgresql.org/) 19 | The database of the others |
-| `evcore-queue` | [Valkey](https://valkey.io/) 9 | The queue between the engine and the gateways |
+| `evcore-postgresql` | The [PostgreSQL](https://www.postgresql.org/) of the distribution | The database of the others |
+| `evcore-queue` | The [Valkey](https://valkey.io/) of the distribution | The queue between the engine and the gateways |
 
 `evcore.target` starts and stops the services together.
 
@@ -30,21 +30,34 @@ OCPP 2.1.
 
 ## Install
 
-One package holds everything, so the host needs no database, no queue server
-and no internet connection. Install the package of a
+The package needs PostgreSQL 16 or later and Valkey, and `apt` or `dnf` installs
+them from your distribution. Get the package of a
 [release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64:
 
 ```sh
-sudo dpkg -i evcore_*_linux_amd64.deb   # Debian, Ubuntu
-sudo rpm -i evcore_*_linux_amd64.rpm    # Red Hat, Rocky, Alma
+sudo apt install ./evcore_*_linux_amd64.deb   # Debian, Ubuntu
+
+# Red Hat, Rocky, Alma. Version 9 needs the first line, and later ones do not.
+sudo dnf module enable postgresql:16
+sudo dnf install ./evcore_*_linux_amd64.rpm
 ```
 
 The install creates the database, starts the services, and prints the first
 password of the user `admin`. It takes about a minute. The host needs 1 GB of
 free memory, and Debian 13, Ubuntu 24.04, Enterprise Linux 9, or a later
-version. A PostgreSQL that is on the host already stays as it is.
+version.
 
-You can use a PostgreSQL 19 of your own, for the engine and the CSMS, for
+EVCore runs a PostgreSQL and a Valkey of its own, with the programs of the
+distribution. Each has its own data and listens on a socket only. A server that
+is on the host already stays as it is. On Debian and Ubuntu, the packages of
+PostgreSQL and Valkey also start a server with their own settings. EVCore does
+not use them, so you can turn them off when nothing else does:
+
+```sh
+sudo systemctl disable --now postgresql valkey-server
+```
+
+You can use a PostgreSQL 16 or later of your own, for the engine and the CSMS, for
 Keycloak, or for both. You can also use a Valkey or Redis server of your own,
 and another OpenID Connect provider in the place of Keycloak. Set them in
 `/etc/evcore/evcore.env`, then run `sudo evcore-setup`, which stops what you
@@ -187,8 +200,10 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Read the log | `journalctl -u 'evcore-*'` |
 | Turn on `wss` | [Give the stations certificates](#give-the-stations-certificates) |
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
-| Back up the database | `sudo runuser -u evcore-postgres -- /opt/evcore/embedded/postgresql/bin/pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
+| Back up the database | `sudo runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump -h /run/evcore-postgresql evcore > evcore.sql` |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
+| Use a security fix of PostgreSQL or Valkey | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl try-restart evcore-postgresql evcore-queue` |
+| Move to a later PostgreSQL | [Upgrade PostgreSQL](#upgrade-postgresql) |
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them, and the messages that wait in the queue. The database always stays, in `/var/opt/evcore` |
 
 Only the gateways answer other hosts. The engine API (`8080`), the web site
@@ -196,9 +211,40 @@ Only the gateways answer other hosts. The engine API (`8080`), the web site
 `127.0.0.1`. The Decider has no authentication, so keep it there. PostgreSQL
 and Valkey listen on a socket only.
 
+## Upgrade PostgreSQL
+
+Each major version of PostgreSQL has its own data format. EVCore keeps using the
+version that made its data while that version is installed, also next to a later
+one. To move the data, for example from 16 to 17, install the new version and
+run as root:
+
+```sh
+(
+set -e   # stop at the first step that fails
+systemctl stop evcore.target 'evcore-*'
+systemctl start evcore-postgresql
+# The copy has the password hashes, so only root may read it.
+install -m 0600 /dev/null evcore.sql
+runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump \
+  -h /run/evcore-postgresql evcore > evcore.sql
+systemctl stop evcore-postgresql
+mv /var/opt/evcore/postgresql/16 /var/opt/evcore/postgresql-16
+evcore-setup database   # makes an empty one
+for sql in 'DROP DATABASE evcore' 'CREATE DATABASE evcore OWNER evcore'; do
+  runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
+    -h /run/evcore-postgresql postgres -c "$sql"
+done
+runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
+  -h /run/evcore-postgresql -v ON_ERROR_STOP=1 evcore < evcore.sql
+systemctl start evcore.target
+)
+```
+
+Delete `evcore.sql` and `/var/opt/evcore/postgresql-16` when everything works.
+
 ## Build
 
-You need Go 1.26 or later, Node 26 or later, Docker and
+You need Go 1.26 or later, Node 26 or later, Docker for the tests, and
 [GoReleaser](https://goreleaser.com/) v2.20.7:
 
 ```sh
@@ -219,13 +265,10 @@ It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
 because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
 
-The first build compiles PostgreSQL and Valkey, downloads Keycloak and Java, and
-takes some minutes.
+The first build downloads Keycloak and Java.
 
 ```sh
-packaging/postgresql/check-version.sh   # is there a later PostgreSQL 19?
-packaging/valkey/check-version.sh       # is there a later Valkey 9?
-packaging/keycloak/check-version.sh     # is there a later Keycloak or Java?
+packaging/keycloak/check-version.sh   # is there a later Keycloak or Java?
 ```
 
 [AGENTS.md](AGENTS.md) has the rules for people and coding agents who change

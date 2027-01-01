@@ -7,9 +7,10 @@ PartOf=evcore.target
 Type=exec
 User=evcore
 Group=evcore
-ExecStart=/opt/evcore/embedded/valkey/bin/valkey-server /opt/evcore/embedded/valkey/queue.conf
-# The other services start when the queue answers.
-ExecStartPost=/bin/sh -c 'until /opt/evcore/embedded/valkey/bin/valkey-cli -s /run/evcore-queue/queue.sock ping 2>/dev/null | grep -q PONG; do sleep 0.1; done'
+ExecStart=/usr/bin/valkey-server /usr/share/evcore/queue.conf
+# The other services start when the queue answers. The wait also ends when the
+# queue stops.
+ExecStartPost=/bin/sh -c 'until /usr/bin/valkey-cli -s /run/evcore-queue/queue.sock ping 2>/dev/null | grep -q PONG; do kill -0 ${MAINPID} || exit 1; sleep 0.1; done'
 Restart=always
 RestartSec=5
 LimitNOFILE=65536

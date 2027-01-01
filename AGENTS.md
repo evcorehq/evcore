@@ -14,8 +14,8 @@ This file is for people and coding agents who change `evcore`.
 | `frontend/` | The web site: SvelteKit in TypeScript, built to static files |
 | `.goreleaser.yaml` | How the programs and the packages are built |
 | `packaging/evcore.env` | The settings, with their default values |
-| `packaging/postgresql/` | The build of PostgreSQL, with its version |
-| `packaging/valkey/` | The build of Valkey, the queue of the engine, with its version |
+| `packaging/postgresql/` | Who can sign in to the PostgreSQL of EVCore |
+| `packaging/valkey/` | The settings of Valkey, the queue of the engine |
 | `packaging/keycloak/` | The build of Keycloak and Java, with their versions, and the realm |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
 | `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
@@ -40,17 +40,17 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 | `npm ci` | Install the tools of the web site. Needs the Node version of `frontend/.nvmrc` |
 | `npm run dev` | Serve the web site with live reload |
 | `npm run lint && npm run check && npm test` | Lint, check the types, and load the page in a browser |
-| `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Docker, for PostgreSQL and Valkey, and Node |
+| `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Node |
 | `packaging/test/test-package.sh <package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
+| `packaging/test/test-package-vm.sh <.rpm file>` | The same on a virtual machine with SELinux. Needs KVM and Go |
 | `shellcheck packaging/*/*.sh scripts/*.sh backend/scripts/*.sh` | Lint the scripts |
 | `bats scripts backend/scripts` | Test the scripts |
 | `npx markdownlint-cli@0.45.0 --config .markdownlint.json --ignore frontend/node_modules '**/*.md'` | Lint the Markdown files |
 
 ## Rules
 
-- PostgreSQL gets a new version in `packaging/postgresql/build.sh`. A new major
-  version also needs `pg_upgrade`: `docs/design.md` says why.
-- Valkey gets a new version in `packaging/valkey/build.sh`.
+- The distribution ships PostgreSQL and Valkey. Use nothing that PostgreSQL 16
+  or Valkey 7.2 does not have: Ubuntu 24.04 has these versions.
 - Keycloak and Java get a new version in `packaging/keycloak/build.sh`, with
   the checksums.
 - `packaging/keycloak/realm.json` makes the realm of a new install only. After

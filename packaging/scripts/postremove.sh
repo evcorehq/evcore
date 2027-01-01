@@ -9,6 +9,9 @@ case "${1:-}" in
     if [ -d /run/systemd/system ]; then
       systemctl daemon-reload
     fi
+    if command -v semodule >/dev/null && selinuxenabled; then
+      semodule -r evcore || true
+    fi
     ;;
   purge)
     rm -rf /etc/evcore /var/lib/evcore \
