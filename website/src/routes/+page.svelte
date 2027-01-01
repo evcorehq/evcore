@@ -2,6 +2,7 @@
     import { asset } from '$app/paths';
     import Parts from '#lib/components/Parts.svelte';
     import To from '#lib/components/To.svelte';
+    import { repository } from '#lib/links.ts';
 </script>
 
 <svelte:head>
@@ -60,6 +61,25 @@
         <li>OpenAPI</li>
         <li>MIT licence</li>
     </ul>
+</section>
+
+<section class="band">
+    <div class="inner split">
+        <h2>Still in development. Try it early.</h2>
+        <div>
+            <p class="lede">
+                The CSMS is not ready for production yet, and settings can still
+                change. Feel free to install it, and tell us what works, what
+                does not and what you miss.
+            </p>
+            <div class="actions">
+                <To class="button" href="/get-started/">Install it</To>
+                <To class="more" href="{repository}/issues/new">
+                    Give early feedback
+                </To>
+            </div>
+        </div>
+    </div>
 </section>
 
 <section class="band blocks">

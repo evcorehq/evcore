@@ -72,6 +72,25 @@ sudo dnf install ./dist/evcore_*_linux_amd64.rpm ./dist/evcore-zitadel-*.x86_64.
     </div>
 </section>
 
+<section class="band" id="feedback">
+    <div class="inner split">
+        <h2>Give us early feedback</h2>
+        <div>
+            <p class="lede">
+                The CSMS is still in development, and not ready for production
+                yet. Install it on a test server, and tell us what works, what
+                does not and what you miss.
+            </p>
+            <div class="actions">
+                <To class="button" href="{repository}/issues/new">
+                    Open an issue on GitHub
+                </To>
+                <To class="more" href="/roadmap/">See what works today</To>
+            </div>
+        </div>
+    </div>
+</section>
+
 <section class="band">
     <div class="inner split">
         <h2>No station at hand?</h2>

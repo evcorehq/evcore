@@ -9,6 +9,9 @@ on [the website](https://evcore.co/).
 
 > **Status:** in development, before v1.0.0. Settings can change in any
 > release. [CHANGELOG.md](CHANGELOG.md) lists each change.
+>
+> Feel free to install it and give us early feedback: open an
+> [issue](https://github.com/evcorehq/evcore/issues/new).
 
 ## What is in the package
 

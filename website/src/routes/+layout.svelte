@@ -26,8 +26,10 @@
 
 <a class="skip" href="#content">Skip to the content</a>
 <aside aria-label="Announcement">
-    <strong>EVcore is in development, and not ready for production yet.</strong>
-    <To href="/roadmap/">See what works today</To>
+    <strong>The CSMS is still in development.</strong>
+    <To href="/get-started/">
+        Feel free to install it and give us early feedback
+    </To>
 </aside>
 <Header />
 <main id="content" tabindex="-1">
