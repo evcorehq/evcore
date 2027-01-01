@@ -23,6 +23,7 @@ const (
 	auth0Prefix  = "evcore-test-"
 	auth0API     = "/api/v2"
 	auth0Clients = "/clients"
+	auth0Lists   = "/connections"
 	auth0Actions = "/actions/actions"
 	auth0Roles   = "https://evcore.example/roles"
 	// auth0Pause keeps the test below the two calls in a second that the free
@@ -169,18 +170,26 @@ func (a *realAuth0) addPerson(t *testing.T, application string) {
 
 	var list created
 
-	a.call(t, http.MethodPost, "/connections", map[string]any{
+	a.call(t, http.MethodPost, auth0Lists, map[string]any{
 		nameField: a.name, "strategy": "auth0",
 		"options": map[string]bool{
 			"requires_username": true, "disable_signup": true,
 		},
 	}, &list)
-	a.call(t, http.MethodPatch, "/connections/"+list.ID+"/clients",
-		[]map[string]any{
-			{clientField: application, "status": true},
-			// Auth0 lets only a program of the list add a user.
-			{clientField: os.Getenv("AUTH0_CLIENT_ID"), "status": true},
-		}, nil)
+	a.setList(t, list.ID, application, true)
+	// Auth0 lets only a program of the list add a user.
+	a.setList(t, list.ID, os.Getenv("AUTH0_CLIENT_ID"), true)
+
+	// Auth0 gives a new application the lists of the account too.
+	var lists []auth0Item
+
+	a.call(t, http.MethodGet, auth0Lists, nil, &lists)
+
+	for _, other := range lists {
+		if other.ID != list.ID {
+			a.setList(t, other.ID, application, false)
+		}
+	}
 
 	//nolint:tagliatelle // the name of Auth0
 	var one struct {
@@ -196,6 +205,15 @@ func (a *realAuth0) addPerson(t *testing.T, application string) {
 		"app_metadata":   map[string][]string{"roles": {user.RoleOperator}},
 	}, &one)
 	a.personPath = "/users/" + url.PathEscape(one.ID)
+}
+
+// setList says whether the users of a list can use an application.
+func (a *realAuth0) setList(
+	t *testing.T, list, application string, on bool,
+) {
+	t.Helper()
+	a.call(t, http.MethodPatch, auth0Lists+"/"+list+"/clients",
+		[]map[string]any{{clientField: application, "status": on}}, nil)
 }
 
 // addActions adds the two programs that put the roles into the tokens.
@@ -301,7 +319,7 @@ func (a *realAuth0) clean(t *testing.T) {
 	a.remove(t, auth0Actions, actions.Actions)
 
 	for _, path := range []string{
-		auth0Clients, "/connections", "/resource-servers",
+		auth0Clients, auth0Lists, "/resource-servers",
 	} {
 		var items []auth0Item
 

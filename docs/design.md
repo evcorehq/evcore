@@ -337,7 +337,9 @@ user and calls the API as a program. It runs with these three:
   `urn:zitadel:iam:org:project:id:<ID of the project>:aud` and
   `urn:zitadel:iam:org:projects:roles`.
 - **Auth0** needs an application of the type Regular Web Application with the
-  grant "Refresh Token", and an API with the signing algorithm RS256. Two
+  grant "Refresh Token", and an API with the signing algorithm RS256. A new
+  application takes the users of every connection of the account: turn off the
+  ones that EVCore doesn't need. Two
   Actions put the roles into the tokens:
   [auth0-login.js](../backend/internal/signin/testdata/auth0-login.js) at the
   trigger `post-login`, and
