@@ -12,7 +12,7 @@ A test's level is set by what it depends on, never by its runner or its size.
 | --- | --- | --- | --- |
 | Unit | Nothing: no mocks, no I/O, no clock, no env, no disk | A function's logic | Type and message constructors, enum parsers, spec rules, OCPP-J frame parsing from bytes |
 | Functional | Hand-written fakes, `httptest`, in-memory stores, temp files, `testdata` files | A feature through its interface, collaborators replaced | Engine handlers on the in-memory store; websocket transport on `httptest`; gateway against a fake core; schema checks that read `testdata/` |
-| Integration | Real PostgreSQL 19 in Testcontainers, started by `testdb` | Our code with the real database | sqlc repositories, migrations, Data API on a real database |
+| Integration | Real PostgreSQL 16 in Testcontainers, started by `testdb` | Our code with the real database | sqlc repositories, migrations, Data API on a real database |
 | End-to-end | The whole running system | A certification journey | Octane stories run by `ocpp-conformance` against the engine (and against CitrineOS for the reference record) |
 
 Tie-breakers:
@@ -108,7 +108,7 @@ It cannot see a fake written as a plain function; review catches those.
 - `testdb.Pool(t)` returns a `*sql.DB` on a fresh database cloned from a
   migrated template, dropped in `t.Cleanup`. Tests never see each other's
   rows.
-- `testdb` starts PostgreSQL 19 with `testcontainers-go`: one container per
+- `testdb` starts PostgreSQL 16 with `testcontainers-go`: one container per
   package. The image tag comes from one place: the `Image` constant in
   `testkit/testdb`. `testcontainers-go` is the one third-party test
   dependency allowed (decided 2026-12-20); each repository that uses it
@@ -236,7 +236,7 @@ The Go module and its Makefile are in `backend/`.
   Keycloak of `internal/testutil`; `internal/access`, with roles in the test;
   `internal/session`, with an Events API of each version in the test; and what
   `internal/web` serves and forwards.
-- Integration tests, on PostgreSQL 19 from `testdb`:
+- Integration tests, on PostgreSQL 16 from `testdb`:
   - `internal/postgres`: the token and the login tables, the renewal of one
     login by many requests at once, the updates of a session in any order,
     the certificates that end soon, and a second `Migrate`.
