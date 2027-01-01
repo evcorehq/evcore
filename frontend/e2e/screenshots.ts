@@ -1,6 +1,6 @@
 /**
- * Takes the pictures of the website in ../website: each screen in light and
- * dark, with sample data.
+ * Takes the pictures of the website: each screen in light and dark, with sample
+ * data. The website is in the repository evcorehq/.github.
  */
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';
@@ -8,7 +8,7 @@ import { everywhere, FakeCsms, roles, usersUrl } from './fake.ts';
 
 /** The folder of the pictures, also when its name has spaces. */
 const folder = decodeURIComponent(
-    new URL('../../website/static/screens/', import.meta.url).pathname,
+    new URL('../screens/', import.meta.url).pathname,
 );
 
 const sites = [
