@@ -33,6 +33,9 @@ with the section names of Conventional Changelog. The project follows
 - `EVCORE_OIDC_USERS_URL` is the page of your provider for the link **Users**, and
   `EVCORE_OIDC_PROXY_PATHS` the pages of it that EVCore forwards.
 - PostgreSQL 16 or later works, not only 19.
+- `apt`, `dnf` and Homebrew install and update EVCore, from
+  [evcorehq/packages](https://github.com/evcorehq/packages) and
+  [evcorehq/homebrew-tap](https://github.com/evcorehq/homebrew-tap).
 - EVCore has a website: <https://evcore.co/>.
 - Zitadel can sign the users in, and other providers that do not have the roles in
   the claim `roles`. `EVCORE_OIDC_ROLES_CLAIM` names the claim, and
