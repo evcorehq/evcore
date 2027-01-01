@@ -13,8 +13,11 @@ the OCPP engine. This package is the full product.
 - This repository imports no engine package in its own code. A program here
   talks to the engines through their public APIs.
 - Each engine is its own product and runs without `evcore`.
-- `backend/go.mod` pins the version of each engine program in the package, with a
-  `tool` line. To ship a new version, change it there.
+- The engines are packages of their own, and `evcore` depends on them. So
+  everybody gets the same programs, with or without the CSMS.
+- `backend/go.mod` pins the version of each engine that the tests install, with a
+  `tool` line. When `evcore` needs a later version, change the dependency in
+  `.goreleaser.yaml` too.
 - The package depends on what the distribution has, and holds only what it does
   not have. Each component can be replaced by one of the operator.
 
@@ -33,8 +36,7 @@ the OCPP engine. This package is the full product.
 
 ```mermaid
 flowchart LR
-  station["Charging station"] --> gateway["evcore-ocpp-gateway"]
-  gateway -- "queue in Valkey" --> core["evcore-ocpp"]
+  station["Charging station"] --> core["evcore-ocpp"]
   core -- "Decider" --> csms["evcore-csms"]
   core -- "Events" --> csms
   browser["Browser"] --> csms
@@ -55,8 +57,26 @@ flowchart LR
   files. Each signs in to PostgreSQL through the local socket without a
   password, and only to the database with its own name.
 - **The programs are in `/usr/lib/evcore`.** They are services, not commands.
-- **It conflicts with the package `ocpp`.** Both run the same engine on the
-  same ports.
+
+## The OCPP engine
+
+- **It comes from the package `ocpp`**, as a dependency. `evcore` holds no copy.
+- **EVCore runs an engine of its own** with these programs, as the service
+  `evcore-ocpp`. It has the user, the database and the settings of EVCore. The
+  service `ocpp` of the other package stays off: `evcore` has the file
+  `/usr/share/ocpp/managed`, which tells `ocpp` that another package runs the
+  engine.
+- **One host runs one engine**, because both use the same ports. When the service
+  `ocpp` runs already, `evcore-setup` stops and says so.
+- **An upgrade of `ocpp` restarts `evcore-ocpp`**, with a trigger of dpkg. rpm has
+  no such trigger, so the README has the command.
+- **The engine is one service** by default. It has the connections of the
+  stations too, and needs no queue server
+  ([ADR 0049 of ocpp](https://github.com/evcorehq/ocpp/blob/main/docs/adr/0049-small-install-in-one-program.md)).
+  A restart of it makes the stations connect again.
+- **A Valkey or Redis of the operator makes it two services.** Set
+  `OCPP_QUEUE_URL` and run `evcore-setup`. `evcore-ocpp-gateway` then has the
+  connections, and keeps them while the engine restarts.
 
 ## PostgreSQL
 
@@ -79,21 +99,9 @@ flowchart LR
   settings that EVCore needs are in the service, and win.
 - **An upgrade to another major version is a step of the operator**, with an
   export and an import. The README has the commands.
-- **SELinux stays on.** The policy of Red Hat limits PostgreSQL and Valkey to
-  their own folders. The `.rpm` adds a small module to it, `evcore.cil`, which
+- **SELinux stays on.** The policy of Red Hat limits PostgreSQL to its own
+  folders. The `.rpm` adds a small module to it, `evcore.cil`, which
   gives the folders of EVCore the same labels.
-
-## Valkey
-
-- **The engine needs a queue server** between the core and the gateways: Valkey
-  or Redis. The package depends on the Valkey of the distribution.
-- **EVCore runs a server of its own** with this program, as the service
-  `evcore-queue`. It listens on a socket only, and only the user `evcore` can
-  open it.
-- **It loses no message in a restart or a power cut.** Each message is in
-  `/var/lib/evcore/queue` before the sender gets its answer. Valkey never
-  deletes a message to free memory.
-- **Another server works too.** Set `OCPP_QUEUE_URL` and run `evcore-setup`.
 
 ## The CSMS
 
@@ -154,14 +162,14 @@ The Go module is in `backend/`:
 
 - **They are optional.** Without an authority, `csms` rejects each request of a
   station for a certificate, and there is no port with TLS.
-- **A second gateway serves TLS**, on port 9443, because one gateway serves one
-  port. Both use the same database. So an operator moves one station at a time.
+- **A second port serves TLS**, 9443, next to the one without TLS. So an operator
+  moves one station at a time.
 - **The authority is a key on this host, or one of the operator.** `csms
   authority create` makes it, valid for ten years, with the certificates of the
   gateway: one with an ECDSA key and one with an RSA key, because stations
   support different ones.
-- **Only `csms` reads the key of the authority.** The gateways face the network
-  and run as the same user, so the key belongs to a group that only the service
+- **Only `csms` reads the key of the authority.** The engine faces the network
+  and runs as the same user, so the key belongs to a group that only the service
   of `csms` has.
 - **The engine checks who a station is.** A certificate of a station has the
   serial number and the organization that the engine has for it. `csms` signs no
@@ -169,8 +177,11 @@ The Go module is in `backend/`:
 - **A certificate of a station is valid for one year.** `csms` asks the station
   for a new request 30 days before the end, and again every six hours until it
   comes. It keeps the end of each certificate that the station accepted.
-- **Not there yet: revocation.** The gateway and the engine read no revocation
-  list. A deleted station, or one with another subject, may not connect.
+- **Not there yet: revocation.** The engine refuses a station with a certificate
+  when its authority has no current revocation list (A00.FR.705). So `csms
+  authority create` makes an empty one, valid as long as the authority, and
+  nothing adds to it yet. With an authority of the operator, the operator can. A
+  deleted station, or one with another subject, may not connect.
 
 ## The API
 

@@ -13,6 +13,7 @@ on:
       - .github/workflows/packages.yml
       - .goreleaser.yaml
       - packaging/**
+      - backend/go.mod
       - backend/cmd/**
       - backend/internal/postgres/migrations/**
       - backend/scripts/test-*/**
@@ -50,11 +51,18 @@ jobs:
         with:
           node-version-file: frontend/.nvmrc
 
-      - name: Build the packages
+      - name: Install GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.7
-          args: release --snapshot --clean --skip=sign
+          install-only: true
+
+      - name: Build the packages
+        run: goreleaser release --snapshot --clean --skip=sign
+
+      # evcore depends on the package of the engine.
+      - name: Build the packages of ocpp
+        run: packaging/build-ocpp.sh dist/ocpp
 
       - name: Keep the packages
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -63,6 +71,7 @@ jobs:
           path: |
             dist/*.deb
             dist/*.rpm
+            dist/ocpp
           retention-days: 7
 
   # Each package is installed, used for a charge, upgraded and removed on a
@@ -105,8 +114,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
           sudo chmod 666 /dev/kvm
-          packaging/test/test-package-vm.sh dist/*_linux_${{ matrix.arch }}.rpm
+          packaging/test/test-package-vm.sh dist/evcore_*_linux_${{ matrix.arch }}.rpm dist/ocpp/ocpp_*_linux_${{ matrix.arch }}.rpm
 
       - name: Install, charge, upgrade and remove
         if: ${{ matrix.format == 'deb' }}
-        run: packaging/test/test-package.sh dist/*_linux_${{ matrix.arch }}.${{ matrix.format }} ${{ matrix.image }}
+        run: packaging/test/test-package.sh dist/evcore_*_linux_${{ matrix.arch }}.${{ matrix.format }} dist/ocpp/ocpp_*_linux_${{ matrix.arch }}.${{ matrix.format }} ${{ matrix.image }}

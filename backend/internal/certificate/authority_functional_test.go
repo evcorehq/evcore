@@ -105,6 +105,45 @@ func checkGateway(t *testing.T, name, other string) {
 	}
 }
 
+// The gateway takes a revocation list only while it is current, and refuses
+// every station without one. So the list lives as long as the authority.
+func TestCreate_RevocationList(t *testing.T) {
+	t.Parallel()
+
+	const own = 0
+
+	folder := create(t, host)
+	authority := read(t, filepath.Join(folder, certificate.AuthorityFile))[own]
+	path := filepath.Join(folder, certificate.RevocationFile)
+
+	text, err := os.ReadFile(path) //nolint:gosec // a folder of the test
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	block, _ := pem.Decode(text)
+	if block == nil || block.Type != "X509 CRL" {
+		t.Fatalf("no revocation list in %q", text)
+	}
+
+	list, err := x509.ParseRevocationList(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = list.CheckSignatureFrom(authority)
+	if err != nil {
+		t.Error(err)
+	}
+
+	if !list.NextUpdate.Equal(authority.NotAfter) ||
+		list.RevokedCertificateEntries != nil {
+		t.Errorf("the list ends at %v with the entries %v, want %v and none",
+			list.NextUpdate, list.RevokedCertificateEntries,
+			authority.NotAfter)
+	}
+}
+
 func TestCreate_KeepsTheKeysSecret(t *testing.T) {
 	t.Parallel()
 

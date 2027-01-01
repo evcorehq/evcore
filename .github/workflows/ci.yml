@@ -56,7 +56,7 @@ jobs:
 
       - name: Lint the scripts
         if: ${{ !cancelled() }}
-        run: shellcheck packaging/*/*.sh scripts/*.sh backend/scripts/*.sh
+        run: shellcheck packaging/*.sh packaging/*/*.sh scripts/*.sh backend/scripts/*.sh
 
       - name: Test the scripts
         if: ${{ !cancelled() }}

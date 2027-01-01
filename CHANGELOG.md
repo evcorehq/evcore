@@ -10,8 +10,37 @@ with the section names of Conventional Changelog. The project follows
 
 ### ⚠ BREAKING CHANGES
 
-- The package depends on the PostgreSQL and the Valkey of the distribution, and no
-  longer holds its own. Install it with `apt install ./evcore.deb` or `dnf install
+- The package depends on the package
+  [ocpp](https://github.com/evcorehq/ocpp) and no longer holds a copy of the
+  engine. Before, the two could not be on one host.
+- The engine is one service, `evcore-ocpp`, without a queue server. The services
+  `evcore-queue` and `evcore-ocpp-gateway-tls` are gone. A restart makes the
+  stations connect again. With a Valkey or Redis of your own, the service
+  `evcore-ocpp-gateway` keeps them connected while the engine restarts. In the
+  settings of an earlier version, set `OCPP_QUEUE_URL="memory://"`, and run
+  `sudo evcore-setup`.
+- An authority of an earlier version has no revocation list, and the engine needs
+  one. Make it with the key of the authority, so the stations keep their
+  certificates. `HOST` is the name that the stations use:
+
+  ```sh
+  sudo bash -c 'cd /etc/evcore/certificates && openssl ca -gencrl \
+      -config <(printf "%s\n" "[ca]" "default_ca=own" "[own]" \
+          "database=/dev/null" "default_md=sha256" "crl_extensions=ext" \
+          "[ext]" "authorityKeyIdentifier=keyid") \
+      -crldays 3650 -cert authority.crt -keyfile authority.key \
+      -out authority.crl && chmod 0644 authority.crl'
+  sudo rm /etc/evcore/station-tls.env
+  sudo evcore-setup station-certificates HOST
+  ```
+
+- With an authority of your own, the file `authority.crl` is required in
+  `/etc/evcore/certificates`: the engine refuses a certificate without a current
+  revocation list (OCPP 2.0.1 and 2.1, A00.FR.705).
+- A station of OCPP 2.0.1 or 2.1 on security profile 0 may not connect: the spec
+  does not consider it a valid implementation.
+- The package depends on the PostgreSQL of the distribution, and no longer holds
+  its own. Install it with `apt install ./evcore.deb` or `dnf install
   ./evcore.rpm`: `dpkg -i` and `rpm -i` do not install what it needs.
 - The database of an earlier version is PostgreSQL 19. This version does not
   move its data.
@@ -25,11 +54,12 @@ with the section names of Conventional Changelog. The project follows
   under `/users` and the permission `users.write` are gone. `users.read` shows
   the roles and the link.
 - The settings `KC_DB_URL`, `KC_DB_USERNAME` and `KC_DB_PASSWORD` are gone.
-- The package has the engine ocpp v0.8.0. Its API refuses more wrong requests: a
-  ClearChargingProfile that breaks its use case, for a station of OCPP 2.0.1 or 2.1
+- The engine is the development version of ocpp after v0.11.1. Since v0.8.0, its
+  API refuses more wrong requests: a ClearChargingProfile that breaks its use
+  case, for a station of OCPP 2.0.1 or 2.1
   (Part 2, K10.FR.02 and K10.FR.06), an empty list, and a SetSecurityProfile
   without `securityProfile`. See the
-  [changelog of ocpp](https://github.com/evcorehq/ocpp/blob/v0.8.0/CHANGELOG.md).
+  [changelog of ocpp](https://github.com/evcorehq/ocpp/blob/main/CHANGELOG.md).
 
 ### Features
 

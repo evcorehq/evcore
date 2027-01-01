@@ -1,9 +1,8 @@
 #!/bin/sh
-# evcore-setup makes EVCore ready for stations. It starts a PostgreSQL and a
-# queue for EVCore only, creates the database, prepares Zitadel when the
-# package evcore-zitadel is there, then starts the services. The install of the
-# package runs it. Run it again after you change a database, the queue,
-# EVCORE_PUBLIC_URL or EVCORE_OIDC_ISSUER in /etc/evcore/evcore.env: it keeps
+# evcore-setup makes EVCore ready for stations. It starts a PostgreSQL for
+# EVCore only, creates the database, prepares Zitadel when the package
+# evcore-zitadel is there, then starts the services. The install of the package
+# runs it. Run it again after each change of /etc/evcore/evcore.env: it keeps
 # what exists.
 #
 #   evcore-setup                      prepare and start everything
@@ -99,36 +98,41 @@ setting() {
 # prepare_certificates makes the certificate authority of the stations and the
 # certificates of the gateway, unless the operator put their own in the folder.
 prepare_certificates() {
+  # The new port would take the certificate, and leave the first port without TLS.
+  [ -z "$(setting OCPP_TLS_CERT_FILE)" ] || fail \
+    "the port of the stations has TLS already. To use two ports, remove" \
+    "OCPP_TLS_CERT_FILE and OCPP_TLS_KEY_FILE from ${settings} first"
+
   install -d -m 0750 -o root -g evcore "${certificates}"
 
   if [ ! -e "${certificates}/authority.crt" ]; then
     /usr/lib/evcore/csms authority create "${certificates}" "$1"
   fi
 
-  for file in gateway.crt gateway.key; do
+  for file in authority.crl gateway.crt gateway.key; do
     [ -e "${certificates}/${file}" ] || fail \
-      "with an authority of your own, put gateway.crt and gateway.key in ${certificates} too"
+      "with an authority of your own, put ${file} in ${certificates} too"
   done
   chown root:evcore "${certificates}/gateway.key"
   chmod 0640 "${certificates}/gateway.key"
 
   if [ ! -e "${station_tls}" ]; then
     cat >"${station_tls}" <<TEXT
-# The gateway for stations with security profile 2 or 3. After a change, run:
-#   sudo systemctl restart evcore-ocpp-gateway-tls
-OCPP_STATION_LISTEN_ADDRESS=":9443"
+# The port for stations with security profile 2 or 3. The stations without TLS
+# keep OCPP_STATION_LISTEN_ADDRESS. After a change, run: sudo evcore-setup
+OCPP_STATION_TLS_LISTEN_ADDRESS=":9443"
 OCPP_TLS_CERT_FILE="${certificates}/gateway.crt"
 OCPP_TLS_KEY_FILE="${certificates}/gateway.key"
-# The authorities that sign the certificates of the stations.
+# The authorities that sign the certificates of the stations, and the
+# certificates that they revoked.
 OCPP_STATION_CA_FILE="${certificates}/authority.crt"
-# Each gateway on a queue needs a name of its own.
-OCPP_GATEWAY_ID="$(uname -n)-tls"
+OCPP_STATION_CRL_FILE="${certificates}/authority.crl"
 TEXT
   fi
 
   # Without the key, another program signs the certificates. The CSMS and the
-  # gateways run as one user, so a group that only the CSMS gets keeps the key
-  # from the gateways, which face the network.
+  # engine run as one user, so a group that only the CSMS gets keeps the key from
+  # the engine, which faces the network.
   if [ -e "${certificates}/authority.key" ]; then
     getent group evcore-authority >/dev/null || groupadd --system evcore-authority
     chown root:evcore-authority "${certificates}/authority.key"
@@ -144,23 +148,15 @@ TEXT
   fi
 
   systemctl daemon-reload
-  systemctl enable --quiet evcore-ocpp-gateway-tls.service
-  systemctl restart evcore-ocpp-gateway-tls.service
-  systemctl try-restart evcore-csms.service
-  sleep 1
-
-  for service in evcore-ocpp-gateway-tls evcore-csms; do
-    if systemctl is-enabled --quiet "${service}.service"; then
-      systemctl is-active --quiet "${service}.service" || fail \
-        "${service} does not run. See: journalctl -u ${service}"
-    fi
-  done
+  systemctl restart evcore-ocpp.service
+  systemctl try-restart evcore-ocpp-gateway.service evcore-csms.service
+  wait_for_services
 }
 
 core_serves() {
   OCPP_API_LISTEN_ADDRESS="$(setting OCPP_API_LISTEN_ADDRESS)" \
     OCPP_API_TLS_CERT_FILE="$(setting OCPP_API_TLS_CERT_FILE)" \
-    /usr/lib/evcore/ocpp healthcheck >/dev/null 2>&1
+    /usr/bin/ocpp healthcheck >/dev/null 2>&1
 }
 
 start_services() {
@@ -168,28 +164,39 @@ start_services() {
   # disabled stays disabled.
   if ! systemctl is-enabled --quiet evcore.target 2>/dev/null; then
     systemctl enable --quiet evcore.target evcore-ocpp.service \
-      evcore-ocpp-gateway.service evcore-csms.service
-    if [ -e "${station_tls}" ]; then
-      systemctl enable --quiet evcore-ocpp-gateway-tls.service
-    fi
+      evcore-csms.service
   fi
   systemctl restart evcore.target
+  wait_for_services
+}
 
+# wait_for_services waits until the engine serves, and checks the others.
+wait_for_services() {
   tries=30
   until core_serves; do
     tries=$((tries - 1))
     if [ "${tries}" -eq 0 ]; then
-      fail "the core does not serve yet. See: journalctl -u evcore-ocpp"
+      fail "the engine does not serve yet. See: journalctl -u evcore-ocpp"
     fi
     sleep 1
   done
 
-  for service in evcore-ocpp-gateway evcore-ocpp-gateway-tls \
-    evcore-csms; do
+  for service in evcore-ocpp-gateway evcore-csms; do
     if systemctl is-enabled --quiet "${service}.service"; then
       systemctl is-active --quiet "${service}.service" || fail \
         "${service} does not run. See: journalctl -u ${service}"
     fi
+  done
+}
+
+# retire_services stops the services of an earlier version. An upgrade removes
+# their units, and systemd leaves the processes running.
+retire_services() {
+  for service in evcore-ocpp-gateway-tls evcore-queue; do
+    if systemctl is-active --quiet "${service}.service"; then
+      systemctl stop "${service}.service"
+    fi
+    rm -f "/etc/systemd/system/evcore.target.wants/${service}.service"
   done
 }
 
@@ -220,6 +227,17 @@ if [ ! -d /run/systemd/system ]; then
   fail "systemd does not run here, so start the programs in /usr/lib/evcore yourself"
 fi
 
+if [ "$(setting OCPP_QUEUE_URL)" = unix:///run/evcore-queue/queue.sock ]; then
+  fail "EVCore has no queue server any more. Set OCPP_QUEUE_URL=\"memory://\"" \
+    "in ${settings}, then run: sudo evcore-setup"
+fi
+if grep -qs '^OCPP_STATION_LISTEN_ADDRESS=' "${station_tls}"; then
+  fail "${station_tls} is from an earlier version, and would take the port" \
+    "of the stations without TLS. Delete it, then run:" \
+    "sudo evcore-setup station-certificates HOST"
+fi
+retire_services
+
 if [ "${command}" = station-certificates ]; then
   prepare_certificates "$2"
   cat <<TEXT
@@ -231,6 +249,14 @@ TEXT
 fi
 
 systemctl daemon-reload
+
+# The package ocpp can run on this host already, with the same ports.
+for service in ocpp ocpp-gateway; do
+  if systemctl is-active --quiet "${service}.service"; then
+    fail "the package ocpp runs an engine of its own here. Stop it with" \
+      "\"systemctl disable --now ocpp ocpp-gateway\", then run: sudo evcore-setup"
+  fi
+done
 
 # Zitadel signs the users in when it is there, and the settings name no other
 # provider. During an install of both packages, its files come before its user.
@@ -267,14 +293,11 @@ if [ "${command}" = database ]; then
   exit 0
 fi
 
-# A queue URL without the socket of EVCore names a server of their own.
+# A queue server belongs to the operator. The gateway is then a service of its
+# own, and keeps the stations connected while the core restarts.
 case "$(setting OCPP_QUEUE_URL)" in
-  *unix:///run/evcore-queue/queue.sock*)
-    systemctl enable --quiet evcore-queue.service
-    systemctl start evcore-queue.service || fail \
-      "the queue does not start. See: journalctl -u evcore-queue"
-    ;;
-  *) systemctl disable --quiet --now evcore-queue.service ;;
+  memory://) systemctl disable --quiet --now evcore-ocpp-gateway.service ;;
+  *) systemctl enable --quiet evcore-ocpp-gateway.service ;;
 esac
 
 # Charging does not need the sign-in, so a failure of Zitadel does not stop the

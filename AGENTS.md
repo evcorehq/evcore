@@ -10,12 +10,12 @@ This file is for people and coding agents who change `evcore`.
 | Path | What it holds |
 | --- | --- |
 | `backend/` | The Go module: the CSMS, in `cmd/csms` and `internal/`. `docs/design.md` lists its packages |
-| `backend/go.mod` | The version of each engine program in the package, in the `tool` lines |
+| `backend/go.mod` | The version of each engine that the tests install, in the `tool` lines |
 | `frontend/` | The web site: SvelteKit in TypeScript, built to static files |
 | `.goreleaser.yaml` | How the programs and the packages are built |
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/postgresql/` | Who can sign in to the PostgreSQL of EVCore |
-| `packaging/valkey/` | The settings of Valkey, the queue of the engine |
+| `packaging/build-ocpp.sh` | Builds the package `ocpp`, which `evcore` depends on |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
 | `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
 | `packaging/test/` | The install test, on a clean host in a container |
@@ -35,7 +35,7 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 
 | Command | What it does |
 | --- | --- |
-| `go get -tool github.com/evcorehq/ocpp/cmd/ocpp@<version>` | Ship another version of a program. Run `go mod tidy` after it |
+| `go get -tool github.com/evcorehq/ocpp/cmd/ocpp@<version>` | Test with another version of the engine. Run `go mod tidy` after it |
 | `make check` | Lint, test and build the Go code. Needs Docker and golangci-lint |
 | `make readmes` | Write the README of each Go package from its comments and examples. Change those, not the README. CI checks it |
 | `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate` | Generate `internal/postgres/gen` after a change of the SQL |
@@ -44,16 +44,17 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 | `npm run lint && npm run check && npm test` | Lint, check the types, and load the page in a browser |
 | `npm run screenshots` | In `frontend/`: take the pictures of the website into `screens/`, after a change of a screen |
 | `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Node |
-| `packaging/test/test-package.sh <package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
-| `packaging/test/test-package-vm.sh <.rpm file>` | The same on a virtual machine with SELinux. Needs KVM and Go |
-| `shellcheck packaging/*/*.sh scripts/*.sh backend/scripts/*.sh` | Lint the scripts |
+| `packaging/build-ocpp.sh dist/ocpp` | Build the packages of the engine in `dist/ocpp/`. Run it after `goreleaser`, which empties `dist/` |
+| `packaging/test/test-package.sh <package file> <ocpp package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
+| `packaging/test/test-package-vm.sh <.rpm file> <ocpp .rpm file>` | The same on a virtual machine with SELinux. Needs KVM and Go |
+| `shellcheck packaging/*.sh packaging/*/*.sh scripts/*.sh backend/scripts/*.sh` | Lint the scripts |
 | `bats scripts backend/scripts` | Test the scripts |
 | `npx markdownlint-cli@0.45.0 --config .markdownlint.json --ignore frontend/node_modules '**/*.md'` | Lint the Markdown files |
 
 ## Rules
 
-- The distribution ships PostgreSQL and Valkey. Use nothing that PostgreSQL 16
-  or Valkey 7.2 does not have: Ubuntu 24.04 has these versions.
+- The distribution ships PostgreSQL. Use nothing that PostgreSQL 16 does not have:
+  Ubuntu 24.04 has this version.
 - The code knows OpenID Connect, and no product. What only one provider needs
   goes in its settings.
 - The package `evcore-zitadel` uses `/etc/evcore/sign-in.env`, the socket of

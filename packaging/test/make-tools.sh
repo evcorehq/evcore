@@ -13,7 +13,7 @@ folder="$1"
 # These programs only test the package. They stay out of go.mod, so they
 # cannot change the versions of the programs in it.
 octane=github.com/evcorehq/octane@v0.1.2-0.20261225182645-68671271d968
-conformance=github.com/evcorehq/ocpp-conformance@v0.1.1-0.20261229223240-13dbdfcb96ec
+conformance=github.com/evcorehq/ocpp-conformance@865a05825bd86c918958f170b98b52217d4892bd
 
 # Each story needs the ones before it.
 stories=(

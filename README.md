@@ -3,8 +3,8 @@
 [![CI](https://github.com/evcorehq/evcore/actions/workflows/ci.yml/badge.svg)](https://github.com/evcorehq/evcore/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-`evcore` is one Linux package that runs charging stations: the EVCore protocol
-engines and a Charging Station Management System (CSMS) on top of them. See it
+`evcore` is a Linux package that runs charging stations: a Charging Station
+Management System (CSMS) on top of the EVCore protocol engines. See it
 on [the website](https://evcore.co/).
 
 > **Status:** in development, before v1.0.0. Settings can change in any
@@ -13,16 +13,14 @@ on [the website](https://evcore.co/).
 > Feel free to install it and give us early feedback: open an
 > [issue](https://github.com/evcorehq/evcore/issues/new).
 
-## What is in the package
+## What it runs
 
 | Service | Program | What it does |
 | --- | --- | --- |
-| `evcore-ocpp-gateway` | [ocppgateway](https://github.com/evcorehq/ocppgateway) | Holds the WebSocket connections of the stations |
-| `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
+| `evcore-ocpp` | The package [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1. It has the WebSocket connections of the stations |
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
-| `evcore-ocpp-gateway-tls` | ocpp-gateway | [Optional](#give-the-stations-certificates): the same with TLS, on a port of its own |
 | `evcore-postgresql` | The [PostgreSQL](https://www.postgresql.org/) of the distribution | The database of the others |
-| `evcore-queue` | The [Valkey](https://valkey.io/) of the distribution | The queue between the engine and the gateways |
+| `evcore-ocpp-gateway` | The package `ocpp` | Optional, with [a Valkey of your own](#keep-the-stations-connected): has the connections in place of `evcore-ocpp` |
 
 `evcore.target` starts and stops the services together.
 
@@ -49,21 +47,26 @@ Node, curl, [GoReleaser](https://goreleaser.com/) v2.20.7 and
 ```sh
 git clone https://github.com/evcorehq/evcore
 git clone https://github.com/evcorehq/evcore-zitadel
-(cd evcore && goreleaser release --snapshot --clean --skip=sign)
+(cd evcore && goreleaser release --snapshot --clean --skip=sign \
+    && packaging/build-ocpp.sh dist/ocpp)
 (cd evcore-zitadel && ./build.sh)
 ```
 
-`apt` or `dnf` also installs PostgreSQL 16 or later and Valkey from your
-distribution. On arm64, write `arm64` in place of `amd64`, and `aarch64` in place
-of `x86_64`:
+The second command builds the package `ocpp`, the engine that `evcore` needs.
+`apt` or `dnf` also installs PostgreSQL 16 or later from your distribution. On
+arm64, write `arm64` in place of `amd64`, and `aarch64` in place of `x86_64`:
 
 ```sh
 # Debian, Ubuntu
-sudo apt install ./evcore/dist/evcore_*_linux_amd64.deb ./evcore-zitadel/dist/evcore-zitadel_*_amd64.deb
+sudo apt install ./evcore/dist/evcore_*_linux_amd64.deb \
+    ./evcore/dist/ocpp/ocpp_*_linux_amd64.deb \
+    ./evcore-zitadel/dist/evcore-zitadel_*_amd64.deb
 
 # Red Hat, Rocky, Alma. Version 9 needs the first line, and later ones do not.
 sudo dnf module enable postgresql:16
-sudo dnf install ./evcore/dist/evcore_*_linux_amd64.rpm ./evcore-zitadel/dist/evcore-zitadel-*.x86_64.rpm
+sudo dnf install ./evcore/dist/evcore_*_linux_amd64.rpm \
+    ./evcore/dist/ocpp/ocpp_*_linux_amd64.rpm \
+    ./evcore-zitadel/dist/evcore-zitadel-*.x86_64.rpm
 ```
 
 The install creates the database, starts the services, and prints the first
@@ -71,22 +74,33 @@ password of the user `admin`. It takes about a minute. The host needs 1 GB of
 free memory, and Debian 13, Ubuntu 24.04, Enterprise Linux 9, or a later
 version.
 
-EVCore runs a PostgreSQL and a Valkey of its own, with the programs of the
-distribution. Each has its own data and listens on a socket only. A server that
-is on the host already stays as it is. On Debian and Ubuntu, the packages of
-PostgreSQL and Valkey also start a server with their own settings. EVCore does
-not use them, so you can turn them off when nothing else does:
+EVCore runs a PostgreSQL of its own, with the programs of the distribution. It
+has its own data and listens on a socket only. A server that is on the host
+already stays as it is. On Debian and Ubuntu, the package of PostgreSQL also
+starts a server with its own settings. EVCore does not use it, so you can turn it
+off when nothing else does:
 
 ```sh
-sudo systemctl disable --now postgresql valkey-server
+sudo systemctl disable --now postgresql
 ```
 
-You can use a PostgreSQL 16 or later, a Valkey or Redis server, and an OpenID
-Connect provider of your own. Set them in `/etc/evcore/evcore.env`, then run
+You can use a PostgreSQL 16 or later and an OpenID Connect provider of your own.
+Set them in `/etc/evcore/evcore.env`, then run
 `sudo evcore-setup`, which stops what you replaced. Your data does not move by
 itself.
 
-The package `ocpp` holds the same engine on the same ports. Remove it first.
+One host runs one engine. When you already use the package `ocpp` alone, its data
+does not move to EVCore. Stop it first with
+`sudo systemctl disable --now ocpp ocpp-gateway`.
+
+### Keep the stations connected
+
+A restart or an upgrade of the engine makes the stations connect again. To keep
+them connected, install a Valkey or Redis server with `appendonly yes` and
+`maxmemory-policy noeviction`, and set its address in `OCPP_QUEUE_URL`. Then run
+`sudo evcore-setup`. It starts the service `evcore-ocpp-gateway`, which has the
+connections. It restarts when you upgrade the package `evcore` or `ocpp`, and when
+you run `sudo evcore-setup`.
 
 ## Sign in
 
@@ -179,10 +193,11 @@ before you run the command:
 | File | What it is |
 | --- | --- |
 | `authority.crt` | The certificate of the authority |
-| `gateway.crt`, `gateway.key` | The certificate of the gateway, with the host as its common name (CN), and its key |
+| `authority.crl` | The revocation list of the authority. The engine refuses each station certificate when the list is not current, so replace the file in time |
+| `gateway.crt`, `gateway.key` | The certificate of the gateway, with the host as its common name (CN) and an organization (O), and its key |
 | `authority.key` | Optional. With it, EVCore signs the certificates of the stations. Without it, you do |
 
-**You cannot revoke one certificate yet.** To lock a station out, delete it, or
+**EVCore cannot revoke one certificate yet.** To lock a station out, delete it, or
 give it another serial number. Keep a copy of `authority.key` in a safe place:
 without it, each station needs a new authority.
 
@@ -228,22 +243,22 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | List the last charging sessions | `sudo evcore-csms session list` |
 | See who changed what | `GET /api/v1/audit` of the [API](#use-the-api) |
 | See every command | `sudo evcore-csms help` |
-| Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
+| Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo evcore-setup` |
 | Give `admin` a new password | `sudo evcore-setup new-admin-password` |
 | Read the log | `journalctl -u 'evcore-*'` |
 | Turn on `wss` | [Give the stations certificates](#give-the-stations-certificates) |
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
 | Back up the database | `sudo runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump -h /run/evcore-postgresql evcore > evcore.sql`. Do the same with the database `evcore-zitadel`, and keep a copy of `/var/opt/evcore/zitadel`: without its key, nobody can read the secrets of Zitadel |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
-| Use a security fix of PostgreSQL or Valkey | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl try-restart evcore-postgresql evcore-queue` |
+| Use a new version of PostgreSQL or `ocpp` | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl restart evcore.target` |
 | Move to a later PostgreSQL | [Upgrade PostgreSQL](#upgrade-postgresql) |
-| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them, and the messages that wait in the queue. The database always stays, in `/var/opt/evcore` |
+| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The package `ocpp` stays too, and starts nothing. The database always stays, in `/var/opt/evcore` |
 
-Only the gateways answer other hosts. The engine API (`8080`), the web site
-(`8081`) and the Decider of the CSMS (`8082`) listen on `127.0.0.1`. The Decider
-has no authentication, so keep it there. PostgreSQL and Valkey listen on a socket
-only. Zitadel cannot listen on one address only, so its package closes the port
-`8083` to other hosts with a rule of nftables.
+Only the ports of the stations answer other hosts. The engine API (`8080`), the
+web site (`8081`) and the Decider of the CSMS (`8082`) listen on `127.0.0.1`.
+The Decider has no authentication, so keep it there. PostgreSQL listens on a
+socket only. Zitadel cannot listen on one address only, so its package closes
+the port `8083` to other hosts with a rule of nftables.
 
 ## Upgrade PostgreSQL
 
@@ -288,7 +303,8 @@ You need Go 1.26 or later, Node 26 or later, Docker for the tests, and
 
 ```sh
 goreleaser release --snapshot --clean --skip=sign   # the packages, in dist/
-packaging/test/test-package.sh dist/*_linux_amd64.deb
+packaging/build-ocpp.sh dist/ocpp                   # the engine
+packaging/test/test-package.sh dist/evcore_*_linux_amd64.deb dist/ocpp/ocpp_*_linux_amd64.deb
 make -C backend check   # the linters and the Go tests
 ```
 

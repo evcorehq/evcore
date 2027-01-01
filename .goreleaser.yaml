@@ -15,50 +15,17 @@ before:
     - npm --prefix frontend ci
     - npm --prefix frontend run build
 
-# The engine programs come from their own repositories, at the version that
-# backend/go.mod pins. GoReleaser looks for a main function in local folders only, so
-# that check is off for them.
 builds:
-  - id: ocpp
-    dir: &dir backend
-    main: github.com/evcorehq/ocpp/cmd/ocpp
-    no_main_check: true
-    binary: ocpp
-    env: &env
-      - CGO_ENABLED=0
-    flags: &flags
-      - -trimpath
-    ldflags: &ldflags
-      - -s -w
-    mod_timestamp: &mod_timestamp "{{ .CommitTimestamp }}"
-    goos: &goos
-      - linux
-    goarch: &goarch
-      - amd64
-      - arm64
-
-  - id: ocpp-gateway
-    dir: *dir
-    main: github.com/evcorehq/ocppgateway/cmd/ocpp-gateway
-    no_main_check: true
-    binary: ocpp-gateway
-    env: *env
-    flags: *flags
-    ldflags: *ldflags
-    mod_timestamp: *mod_timestamp
-    goos: *goos
-    goarch: *goarch
-
   - id: csms
-    dir: *dir
+    dir: backend
     main: ./cmd/csms
     binary: csms
-    env: *env
-    flags: *flags
-    ldflags: *ldflags
-    mod_timestamp: *mod_timestamp
-    goos: *goos
-    goarch: *goarch
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: [-s -w]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    goos: [linux]
+    goarch: [amd64, arm64]
 
 archives:
   - id: none
@@ -77,19 +44,19 @@ nfpms:
     bindir: /usr/lib/evcore
     description: |-
       Charging Station Management System with its OCPP engine
-      The OCPP core, the OCPP gateway and a CSMS, as systemd services. They run
-      on the PostgreSQL and the Valkey of the distribution. The package
-      evcore-zitadel signs the users in.
+      A CSMS and the OCPP engine of the package ocpp, as systemd services. They
+      run on the PostgreSQL of the distribution. The package evcore-zitadel signs
+      the users in.
     # The sign-in. It is a recommendation, because EVCore works with another
     # OpenID Connect provider too, and Zitadel has the licence AGPL-3.0.
     recommends: [evcore-zitadel]
-    # The package ocpp runs the same engine on the same ports.
-    conflicts: [ocpp]
     contents:
       - src: packaging/postgresql/pg_hba.conf
         dst: /usr/share/evcore/pg_hba.conf
-      - src: packaging/valkey/queue.conf
-        dst: /usr/share/evcore/queue.conf
+      # EVCore runs the engine with services of its own. With this file, the
+      # package ocpp does not start the engine too.
+      - src: packaging/ocpp-managed
+        dst: /usr/share/ocpp/managed
       - src: packaging/selinux/evcore.cil
         dst: /usr/share/evcore/evcore.cil
         packager: rpm
@@ -102,16 +69,12 @@ nfpms:
         type: tree
       - src: packaging/systemd/evcore-postgresql.service
         dst: /usr/lib/systemd/system/evcore-postgresql.service
-      - src: packaging/systemd/evcore-queue.service
-        dst: /usr/lib/systemd/system/evcore-queue.service
       - src: packaging/systemd/evcore.target
         dst: /usr/lib/systemd/system/evcore.target
       - src: packaging/systemd/evcore-ocpp.service
         dst: /usr/lib/systemd/system/evcore-ocpp.service
       - src: packaging/systemd/evcore-ocpp-gateway.service
         dst: /usr/lib/systemd/system/evcore-ocpp-gateway.service
-      - src: packaging/systemd/evcore-ocpp-gateway-tls.service
-        dst: /usr/lib/systemd/system/evcore-ocpp-gateway-tls.service
       - src: packaging/systemd/evcore-csms.service
         dst: /usr/lib/systemd/system/evcore-csms.service
       # The post-install script makes /etc/evcore/evcore.env from this file.
@@ -135,14 +98,15 @@ nfpms:
       deb:
         dependencies:
           - passwd
+          # The first version with the gateway and the core in one program.
+          - ocpp (>= 0.11.2~)
           - postgresql (>= 16)
-          - valkey-server
       rpm:
         dependencies:
           - shadow-utils
           - util-linux
+          - ocpp >= 0.11.2~
           - postgresql-server >= 16
-          - valkey
           # semodule and restorecon, for SELinux.
           - policycoreutils
     # After an upgrade of one of these files, the post-install script restarts
@@ -151,7 +115,7 @@ nfpms:
       triggers:
         interest_noawait:
           - /usr/lib/postgresql
-          - /usr/bin/valkey-server
+          - /usr/bin/ocpp
 
 checksum:
   name_template: checksums.txt

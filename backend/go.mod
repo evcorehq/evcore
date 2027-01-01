@@ -12,7 +12,7 @@ tool (
 require (
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/evcorehq/ocppapi v0.8.0
+	github.com/evcorehq/ocppapi v0.10.2
 	github.com/evcorehq/tcsms v0.0.0-20261229061609-034f4bb58caa
 	github.com/evcorehq/testkit v0.2.0
 	github.com/getkin/kin-openapi v0.154.0
@@ -40,24 +40,24 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
-	github.com/evcorehq/ocpp v0.8.0 // indirect
-	github.com/evcorehq/ocpp16 v0.2.1 // indirect
-	github.com/evcorehq/ocpp16j v1.2.0 // indirect
-	github.com/evcorehq/ocpp16messages v1.3.0 // indirect
-	github.com/evcorehq/ocpp16types v1.2.0 // indirect
-	github.com/evcorehq/ocpp201 v0.5.1 // indirect
-	github.com/evcorehq/ocpp201j v1.2.0 // indirect
-	github.com/evcorehq/ocpp201messages v1.1.0 // indirect
-	github.com/evcorehq/ocpp201types v1.2.0 // indirect
-	github.com/evcorehq/ocpp21 v0.5.0 // indirect
-	github.com/evcorehq/ocpp21j v1.2.0 // indirect
-	github.com/evcorehq/ocpp21messages v1.2.0 // indirect
-	github.com/evcorehq/ocpp21types v1.1.0 // indirect
-	github.com/evcorehq/ocppcore v0.4.0 // indirect
-	github.com/evcorehq/ocppgateway v0.2.0 // indirect
-	github.com/evcorehq/ocppqueue v0.1.0 // indirect
-	github.com/evcorehq/ocppsecurity v0.2.0 // indirect
-	github.com/evcorehq/ocppws v0.3.0 // indirect
+	github.com/evcorehq/ocpp v0.11.2-0.20270101224914-8e567111adc5 // indirect
+	github.com/evcorehq/ocpp16 v0.5.2-0.20270101220707-856e4d3e646c // indirect
+	github.com/evcorehq/ocpp16j v1.2.4-0.20270101131858-fd598478912d // indirect
+	github.com/evcorehq/ocpp16messages v1.3.3 // indirect
+	github.com/evcorehq/ocpp16types v1.2.3 // indirect
+	github.com/evcorehq/ocpp201 v0.8.2-0.20270101221759-a58fde4ab896 // indirect
+	github.com/evcorehq/ocpp201j v1.2.4-0.20270101131858-7b57aa7cda7c // indirect
+	github.com/evcorehq/ocpp201messages v1.1.3 // indirect
+	github.com/evcorehq/ocpp201types v1.2.3 // indirect
+	github.com/evcorehq/ocpp21 v0.8.2-0.20270101221803-b131ca26ea19 // indirect
+	github.com/evcorehq/ocpp21j v1.2.3-0.20270101131858-2f556a933bdd // indirect
+	github.com/evcorehq/ocpp21messages v1.2.2 // indirect
+	github.com/evcorehq/ocpp21types v1.2.1 // indirect
+	github.com/evcorehq/ocppcore v0.7.2-0.20270101221040-521045948233 // indirect
+	github.com/evcorehq/ocppgateway v0.4.2-0.20270101222022-20d9b02defbd // indirect
+	github.com/evcorehq/ocppqueue v0.1.4-0.20270101214837-4dab6415047b // indirect
+	github.com/evcorehq/ocppsecurity v0.3.1-0.20270101132544-2b9d7a95b290 // indirect
+	github.com/evcorehq/ocppws v0.3.3-0.20270101132541-0145fcc1c98b // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.8 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
