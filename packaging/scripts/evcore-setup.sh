@@ -39,16 +39,22 @@ query() {
     -XtAq -v ON_ERROR_STOP=1 -c "$1"
 }
 
-# label gives a folder of EVCore the SELinux labels of a folder of the
-# distribution. Red Hat limits PostgreSQL and Valkey to the folders with their
-# labels. Hosts without SELinux do not have these programs.
+# label gives a folder of EVCore an SELinux label of the distribution. Red Hat
+# limits PostgreSQL and Valkey to the folders with their labels. Hosts without
+# SELinux do not have these programs.
 label() {
   if ! command -v semanage >/dev/null || ! selinuxenabled; then
     return
   fi
 
-  if ! grep -qs "^$1 " /etc/selinux/*/contexts/files/file_contexts.subs; then
-    semanage fcontext --add --equal "$2" "$1" \
+  # SELinux knows /run by its old name.
+  case "$1" in
+    /run/*) files="/var$1(/.*)?" ;;
+    *) files="$1(/.*)?" ;;
+  esac
+
+  if ! grep -qsF "${files} " /etc/selinux/*/contexts/files/file_contexts.local; then
+    semanage fcontext --add --type "$2" "${files}" \
       || fail "SELinux does not accept the label of $1"
   fi
 
@@ -63,8 +69,8 @@ label() {
 start_postgresql() {
   mkdir -p "${data%/*}"
   install -d -m 0700 -o evcore-postgres -g evcore-postgres "${data}"
-  label "${data}" /var/lib/pgsql/data
-  label "${socket}" /var/run/postgresql
+  label "${data}" postgresql_db_t
+  label "${socket}" postgresql_var_run_t
 
   version="$("${postgresql}" version)" || fail "install PostgreSQL 16 or later"
 
@@ -348,8 +354,8 @@ fi
 # A queue URL without the socket of EVCore names a server of their own.
 case "$(setting OCPP_QUEUE_URL)" in
   *unix:///run/evcore-queue/queue.sock*)
-    label /var/lib/evcore/queue /var/lib/redis
-    label /run/evcore-queue /var/run/redis
+    label /var/lib/evcore/queue redis_var_lib_t
+    label /run/evcore-queue redis_var_run_t
     systemctl enable --quiet evcore-queue.service
     systemctl start evcore-queue.service || fail \
       "the queue does not start. See: journalctl -u evcore-queue"
