@@ -207,13 +207,13 @@ func (h *handler) createStation(request *http.Request) (answer, error) {
 
 	err = h.sites.Move(ctx, added.ID, siteID)
 	if err != nil {
-		// The caller would not get the password, so the station would be of no use.
+		// Without the password for the caller, the station is of no use.
 		return answer{}, errors.Join(
 			err, h.stations.Delete(context.WithoutCancel(ctx), added.ID),
 		)
 	}
 
-	// The engine tells the password only once, so nothing may fail from here on.
+	// The engine tells the password only once, so nothing may fail from here.
 	return created(createdStationJSON{
 		AuthorizationKey:  known(password.AuthorizationKey),
 		BasicAuthPassword: known(password.BasicAuthPassword),

@@ -24,7 +24,8 @@ func TestDirectory_Secure(t *testing.T) {
 		station.Security{
 			Subject: subject, Profile: withCertificate, NewPassword: false,
 		})
-	if err != nil || password != (station.Password{}) {
+	if err != nil || password.AuthorizationKey != "" ||
+		password.BasicAuthPassword != "" {
 		t.Fatalf("Secure = %+v, %v; want no password", password, err)
 	}
 

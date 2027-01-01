@@ -57,7 +57,9 @@ func (d *Directory) Secure(
 		},
 	)
 	if err != nil {
-		return Station{}, Password{}, fmt.Errorf("set security profile: %w", err)
+		return Station{}, Password{}, fmt.Errorf(
+			"set security profile: %w", err,
+		)
 	}
 
 	changed, err := d.complete(ctx, answer.GetStation())
