@@ -2,20 +2,21 @@
 # Tests a package on a clean host: a container with systemd. It needs Docker
 # and Go.
 #
-# usage: packaging/test/test-package.sh <package file> [base image]
+# usage: packaging/test/test-package.sh <package file> <ocpp package file> [base image]
 set -euo pipefail
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-  echo "usage: packaging/test/test-package.sh <package file> [base image]" >&2
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  echo "usage: packaging/test/test-package.sh <package file> <ocpp package file> [base image]" >&2
   exit 2
 fi
 
 package="$1"
+engine="$2"
 folder="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 case "${package}" in
-  *.deb) format=deb base="${2:-debian:13}" ;;
-  *.rpm) format=rpm base="${2:-rockylinux/rockylinux:9}" ;;
+  *.deb) format=deb base="${3:-debian:13}" ;;
+  *.rpm) format=rpm base="${3:-rockylinux/rockylinux:9}" ;;
   *) echo "not a .deb or .rpm file: ${package}" >&2; exit 2 ;;
 esac
 
@@ -33,6 +34,7 @@ container="$(docker run --detach --privileged --tmpfs /run --tmpfs /tmp \
 trap 'docker rm --force "${container}" >/dev/null; rm -rf "${tools}"' EXIT
 
 docker cp "${package}" "${container}:/root/evcore.${format}"
+docker cp "${engine}" "${container}:/root/ocpp.${format}"
 docker cp "${tools}" "${container}:/root/tools"
 docker cp "${folder}/check-install.sh" "${container}:/root/check-install.sh"
 
@@ -43,4 +45,4 @@ for _ in $(seq 60); do
 done
 
 docker exec "${container}" \
-  bash /root/check-install.sh "/root/evcore.${format}" /root/tools
+  bash /root/check-install.sh "/root/evcore.${format}" "/root/ocpp.${format}" /root/tools

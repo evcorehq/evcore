@@ -3,14 +3,15 @@
 # simulated station. test-package.sh runs it in a container: it deletes the
 # settings of EVCore, so never run it on a host you need.
 #
-# usage: check-install.sh <package file> <tools folder>
+# usage: check-install.sh <package file> <ocpp package file> <tools folder>
 #
 # The tools folder holds octane, engine-adapter, test-operator, test-provider,
 # octane.yml and the stories.
 set -euo pipefail
 
 package="$1"
-tools="$2"
+engine="$2"
+tools="$3"
 settings=/etc/evcore/evcore.env
 postgresql=/usr/lib/evcore/postgresql
 
@@ -18,12 +19,18 @@ postgresql=/usr/lib/evcore/postgresql
 case "${package}" in
   *.deb)
     export DEBIAN_FRONTEND=noninteractive
-    install_package() { apt-get install -y "${package}"; }
+    install_package() { apt-get install -y "${package}" "${engine}"; }
+    upgrade_engine() { apt-get install -y --reinstall "${engine}"; }
     upgrade_package() { apt-get install -y --reinstall "${package}"; }
     remove_package() { dpkg -r evcore; }
     ;;
   *.rpm)
-    install_package() { dnf install -y "${package}"; }
+    install_package() { dnf install -y "${package}" "${engine}"; }
+    upgrade_engine() {
+      dnf reinstall -y "${engine}"
+      # rpm has no trigger for it. README.md says this too.
+      systemctl try-restart evcore-ocpp.service
+    }
     upgrade_package() { dnf reinstall -y "${package}"; }
     remove_package() { rpm -e evcore; }
     ;;
@@ -38,7 +45,7 @@ step() { echo "--- $*"; }
 fail() {
   echo "FAILED: $*" >&2
   journalctl --no-pager -n 40 -u evcore-ocpp -u evcore-ocpp-gateway \
-    -u evcore-csms -u evcore-postgresql -u evcore-queue >&2 || true
+    -u evcore-csms -u evcore-postgresql -u ocpp >&2 || true
   exit 1
 }
 
@@ -66,10 +73,13 @@ station() {
 }
 
 services_run() {
-  for service in evcore-postgresql evcore-queue evcore-ocpp \
-    evcore-ocpp-gateway evcore-csms; do
+  for service in evcore-postgresql evcore-ocpp evcore-csms; do
     systemctl is-active --quiet "${service}.service" \
       || fail "${service} does not run"
+  done
+  for service in evcore-ocpp-gateway ocpp ocpp-gateway; do
+    ! systemctl is-active --quiet "${service}.service" \
+      || fail "${service} runs next to evcore-ocpp"
   done
 }
 
@@ -105,12 +115,6 @@ knows() {
 }
 
 main_pid() { systemctl show --property MainPID --value "$1.service"; }
-
-# queue_ping prints the answer of the queue to a system user, or nothing.
-queue_ping() {
-  runuser -u "$1" -- valkey-cli \
-    -s /run/evcore-queue/queue.sock ping 2>/dev/null || true
-}
 
 # answers waits until an address answers with a status, for 30 seconds.
 answers() {
@@ -149,6 +153,7 @@ command -v postgres psql && fail "this host has a PostgreSQL already"
 install_package | tee /tmp/install.log
 version="$("${postgresql}" version)"
 services_run
+answers 401 localhost:8080/v1/stations/CP001
 equal "mode of the settings" "$(stat -c '%a %U %G' "${settings}")" "640 root evcore"
 equal "length of the token" "$(token | tr -d '\n' | wc -c)" 64
 equal "create a station" \
@@ -158,36 +163,28 @@ equal "a request without the token" \
 equal "a known station" "$(station CP001)" 101
 equal "an unknown station" "$(station NOPE)" 404
 
-# Only the gateway answers other hosts.
+# Only the port of the stations answers other hosts.
 address="$(hostname -I | awk '{print $1}')"
 for port in 8080 8081 8082; do
   (exec 3<>"/dev/tcp/${address}/${port}") 2>/dev/null \
     && fail "port ${port} answers on ${address}, not only on this host"
 done
 (exec 3<>"/dev/tcp/${address}/9000") 2>/dev/null \
-  || fail "the gateway does not answer on ${address}"
-# The packages of PostgreSQL and Valkey can start servers of their own, so this
-# looks at the processes of EVCore.
-for service in evcore-postgresql evcore-queue; do
-  grep -q "pid=$(main_pid "${service}")," \
-    <<<"$(ss --listening --tcp --numeric --processes)" \
-    && fail "${service} listens on a port, not only on its socket"
-done
+  || fail "no port for the stations on ${address}"
+# The package of PostgreSQL can start a server of its own, so this looks at the
+# process of EVCore.
+grep -q "pid=$(main_pid evcore-postgresql)," \
+  <<<"$(ss --listening --tcp --numeric --processes)" \
+  && fail "evcore-postgresql listens on a port, not only on its socket"
 runuser -u nobody -- "${postgresql}" psql -h /run/evcore-postgresql -U evcore \
   -d evcore -c 'SELECT 1' >/dev/null 2>&1 \
   && fail "another system user can sign in to PostgreSQL"
 equal "mode of the data" \
   "$(stat -c '%a %U' "/var/opt/evcore/postgresql/${version}")" "700 evcore-postgres"
 
-equal "the queue for the user evcore" "$(queue_ping evcore)" PONG
-equal "the queue for another system user" "$(queue_ping nobody)" ""
-equal "mode of the queue data" \
-  "$(stat -c '%a %U' /var/lib/evcore/queue)" "700 evcore"
-
-for name in OCPP_API_TOKEN OCPP_DATABASE_URL; do
-  grep -qz "^${name}=" "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
-    && fail "evcore-ocpp-gateway has ${name}"
-done
+output="$(ocpp-setup 2>&1)" && fail "ocpp-setup starts a second engine"
+[[ "${output}" == *"the package evcore runs the engine"* ]] \
+  || fail "ocpp-setup does not name evcore: ${output}"
 
 step "web site"
 grep -q '<h1>EVCore</h1>' <<<"$(curl --silent localhost:8081)" \
@@ -219,7 +216,14 @@ CARD-1 Accepted never FLEET Ana Silva"
 evcore-csms >/dev/null 2>&1 && fail "evcore-csms without a command serves"
 
 step "charge, without a provider"
+# The stories of OCPP 2.0.1 use no security profile, which the spec does not
+# allow.
+cp -p "${settings}" /root/secure.env
+echo 'OCPP_ALLOW_SECURITY_PROFILE_0="true"' >>"${settings}"
+evcore-setup
 charge
+cp -p /root/secure.env "${settings}"
+evcore-setup
 
 step "charging sessions"
 # has_session looks for an ended session with this energy, in Wh.
@@ -251,10 +255,9 @@ TEXT
 evcore-setup
 services_run
 equal "an admin" "$(signs_in ana admin)" "$(knows ana "${all_permissions}")"
-for service in evcore-ocpp evcore-ocpp-gateway; do
-  grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' "/proc/$(main_pid "${service}")/environ" \
-    && fail "${service} has the secret of the CSMS"
-done
+grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' \
+  "/proc/$(main_pid evcore-ocpp)/environ" \
+  && fail "the engine has the secret of the CSMS"
 
 step "API"
 site=localhost:8081/api/v1
@@ -343,7 +346,7 @@ equal "mode of the key of the authority" \
 equal "mode of the key of the gateway" \
   "$(stat -c '%a %U %G' "${certificates}/gateway.key")" "640 root evcore"
 runuser -u evcore -- cat "${certificates}/authority.key" >/dev/null 2>&1 \
-  && fail "the gateway can read the key of the authority"
+  && fail "the engine can read the key of the authority"
 password="$(csms "${site}/stations" -d '{"stationId": "CP003",
   "securityProfile": 2, "certificateSubject": {"serialNumber": "S3",
   "organization": "Acme"}}' \
@@ -438,20 +441,33 @@ services_run
 as_own "${postgresql}" pg_ctl -D "${own}" -m immediate stop >/dev/null
 
 step "a queue of your own"
+case "${package}" in
+  *.deb) apt-get install -y valkey-server ;;
+  *.rpm) dnf install -y valkey ;;
+esac
 runuser -u evcore -- valkey-server --port 6380 \
   --bind 127.0.0.1 --dir /var/tmp --appendonly no --save '' --daemonize yes \
   >/dev/null
 sed -i 's|^OCPP_QUEUE_URL=.*|OCPP_QUEUE_URL="redis://127.0.0.1:6380/0"|' \
   "${settings}"
 evcore-setup
-systemctl is-active --quiet evcore-queue.service \
-  && fail "the queue of the package runs"
-equal "a station on the other queue" "$(station CP001)" 101
+systemctl is-active --quiet evcore-ocpp-gateway.service \
+  || fail "the gateway does not run"
+equal "a station on the queue" "$(station CP001)" 101
+gateway=https://localhost:9443
+equal "a station with its certificate on the queue" \
+  "$(station CP003 "${trusted[@]}" --cert /tmp/station.crt \
+    --key /tmp/station.key)" 101
+gateway=http://localhost:9000
+for name in OCPP_API_TOKEN OCPP_DATABASE_URL EVCORE_OIDC_CLIENT_SECRET; do
+  grep -qz "^${name}=." "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
+    && fail "evcore-ocpp-gateway has ${name}"
+done
 cp -p /root/evcore.env "${settings}"
 evcore-setup
 services_run
 valkey-cli -p 6380 shutdown nosave || true
-equal "a station on the first queue again" "$(station CP001)" 101
+equal "a station without a queue server again" "$(station CP001)" 101
 
 step "upgrade"
 before="$(token)"
@@ -464,30 +480,33 @@ equal "the token after an upgrade" "$(token)" "${before}"
   || fail "the upgrade did not restart the core"
 
 if [[ "${package}" == *.deb ]]; then
-  step "a security fix of PostgreSQL and Valkey"
+  step "a security fix of PostgreSQL"
   database="$(main_pid evcore-postgresql)"
-  queue="$(main_pid evcore-queue)"
-  apt-get install -y --reinstall "postgresql-${version}" valkey-server
+  apt-get install -y --reinstall "postgresql-${version}"
   [[ "$(main_pid evcore-postgresql)" != "${database}" ]] \
     || fail "the old PostgreSQL still runs"
-  [[ "$(main_pid evcore-queue)" != "${queue}" ]] \
-    || fail "the old Valkey still runs"
-  # The core stops when the queue is away for too long. systemd starts it again.
   answers 401 localhost:8080/v1/stations/CP001
   services_run
 fi
 
+step "upgrade the engine"
+core="$(main_pid evcore-ocpp)"
+upgrade_engine
+answers 401 localhost:8080/v1/stations/CP001
+services_run
+[[ "$(main_pid evcore-ocpp)" != "${core}" ]] || fail "the old engine still runs"
+
 step "start with the host"
-for unit in evcore.target evcore-ocpp.service evcore-ocpp-gateway.service \
-  evcore-csms.service evcore-postgresql.service evcore-queue.service; do
+for unit in evcore.target evcore-ocpp.service evcore-csms.service \
+  evcore-postgresql.service; do
   systemctl is-enabled --quiet "${unit}" \
     || fail "${unit} does not start with the host"
 done
 
 step "remove"
 remove_package
-for service in evcore-postgresql evcore-queue evcore-ocpp evcore-ocpp-gateway \
-  evcore-ocpp-gateway-tls evcore-csms; do
+for service in evcore-postgresql evcore-ocpp evcore-ocpp-gateway evcore-csms \
+  ocpp; do
   systemctl is-active --quiet "${service}.service" && fail "${service} runs"
 done
 equal "the token after a removal" "$(token)" "${before}"

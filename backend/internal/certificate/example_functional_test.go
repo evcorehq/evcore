@@ -43,6 +43,7 @@ func ExampleCreate() {
 	err = certificate.Create(folder, "ocpp.example.com", time.Now())
 	fmt.Println(err != nil)
 	// Output:
+	// authority.crl
 	// authority.crt
 	// authority.key
 	// gateway.crt

@@ -54,6 +54,7 @@ fmt.Println(err != nil)
 Output:
 
 ```text
+authority.crl
 authority.crt
 authority.key
 gateway.crt
@@ -75,6 +76,7 @@ true
 | [`Store`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#Store) | Store keeps the last certificate of each station. |
 | [`AuthorityFile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#AuthorityFile) |  |
 | [`AuthorityKeyFile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#AuthorityKeyFile) |  |
+| [`RevocationFile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#RevocationFile) | RevocationFile is the revocation list of the authority, which the gateway needs to trust the stations (OCPP 2.0.1 and 2.1, A00.FR.705). |
 | [`GatewayFile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#GatewayFile) | GatewayFile has the certificates of the gateway. |
 | [`GatewayKeyFile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/certificate#GatewayKeyFile) | GatewayKeyFile has their secrets. |
 

@@ -5,14 +5,17 @@ set -eu
 # dpkg also calls this script to undo a failed removal or upgrade.
 case "${1:-}" in
   abort-*) exit 0 ;;
-  # The distribution upgraded PostgreSQL or Valkey, so run the new version.
+  # The distribution upgraded PostgreSQL, or somebody the package ocpp, so run the new
+  # version.
   triggered)
     if [ -d /run/systemd/system ]; then
       case "$2" in
         *postgres*) systemctl try-restart evcore-postgresql.service ;;
       esac
       case "$2" in
-        *valkey*) systemctl try-restart evcore-queue.service ;;
+        */usr/bin/ocpp*)
+          systemctl try-restart evcore-ocpp.service evcore-ocpp-gateway.service
+          ;;
       esac
     fi
     exit 0
@@ -31,8 +34,8 @@ for user in evcore evcore-postgres; do
   fi
 done
 
-# Red Hat has SELinux on. The module lets PostgreSQL and Valkey use the folders
-# of EVCore, and has the labels of the programs.
+# Red Hat has SELinux on. The module lets PostgreSQL use the folders of EVCore, and
+# has the labels of the programs.
 if command -v semodule >/dev/null && selinuxenabled; then
   semodule -i /usr/share/evcore/evcore.cil \
     || echo "evcore: SELinux does not accept /usr/share/evcore/evcore.cil" >&2

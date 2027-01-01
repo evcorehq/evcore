@@ -3,15 +3,16 @@
 # SELinux on, and a container has no SELinux. It needs Go, KVM, qemu-system-x86,
 # qemu-utils and cloud-image-utils.
 #
-# usage: packaging/test/test-package-vm.sh <package file>
+# usage: packaging/test/test-package-vm.sh <package file> <ocpp package file>
 set -euo pipefail
 
-if [[ $# -ne 1 || "$1" != *.rpm ]]; then
-  echo "usage: packaging/test/test-package-vm.sh <.rpm file>" >&2
+if [[ $# -ne 2 || "$1" != *.rpm || "$2" != *.rpm ]]; then
+  echo "usage: packaging/test/test-package-vm.sh <.rpm file> <ocpp .rpm file>" >&2
   exit 2
 fi
 
 package="$1"
+engine="$2"
 folder="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 images=https://dl.rockylinux.org/pub/rocky/9/images/x86_64
 image=Rocky-9-GenericCloud.latest.x86_64.qcow2
@@ -71,14 +72,15 @@ on_host cloud-init status --wait
 scp -q -r "${options[@]}" -P "${port}" "${work}/tools" \
   "${folder}/check-install.sh" root@127.0.0.1:/root/
 scp -q "${options[@]}" -P "${port}" "${package}" root@127.0.0.1:/root/evcore.rpm
+scp -q "${options[@]}" -P "${port}" "${engine}" root@127.0.0.1:/root/ocpp.rpm
 
 # Enterprise Linux 9 has PostgreSQL 13, and 16 as a module.
 on_host dnf module enable -y postgresql:16
 status=0
-on_host bash /root/check-install.sh /root/evcore.rpm /root/tools || status=$?
+on_host bash /root/check-install.sh /root/evcore.rpm /root/ocpp.rpm /root/tools || status=$?
 
 echo "--- the services, with their SELinux domains"
-on_host "ps -eo label,args | grep -E 'evcore|postgres|valkey' | grep -v grep" || true
+on_host "ps -eo label,args | grep -E 'evcore|ocpp|postgres' | grep -v grep" || true
 
 denied() {
   on_host "ausearch --input-logs -m avc -ts boot | grep -o 'avc: .*' \

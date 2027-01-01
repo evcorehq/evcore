@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"net"
 	"os"
 	"path/filepath"
@@ -23,6 +24,9 @@ const (
 	AuthorityFile = "authority.crt"
 	// AuthorityKeyFile is the secret of the authority.
 	AuthorityKeyFile = "authority.key"
+	// RevocationFile is the revocation list of the authority, which the gateway
+	// needs to trust the stations (OCPP 2.0.1 and 2.1, A00.FR.705).
+	RevocationFile = "authority.crl"
 	// GatewayFile has the certificates of the gateway.
 	GatewayFile = "gateway.crt"
 	// GatewayKeyFile has their secrets.
@@ -77,7 +81,19 @@ func Create(folder, host string, now time.Time) error {
 		return err
 	}
 
+	revocations, err := newRevocationList(authority)
+	if err != nil {
+		return err
+	}
+
 	err = write(folder, AuthorityFile, AuthorityKeyFile, authority)
+	if err != nil {
+		return err
+	}
+
+	err = writeNew(
+		filepath.Join(folder, RevocationFile), revocations, publicMode,
+	)
 	if err != nil {
 		return err
 	}
@@ -103,6 +119,26 @@ func newAuthority(now time.Time) (signer, error) {
 	template.KeyUsage = x509.KeyUsageCertSign | x509.KeyUsageCRLSign
 
 	return sign(template, key, signer{certificate: template, key: key})
+}
+
+// newRevocationList returns an empty revocation list that is valid as long as
+// the authority: nothing here makes a later one.
+func newRevocationList(authority signer) ([]byte, error) {
+	const first = 1
+
+	template := new(x509.RevocationList)
+	template.Number = big.NewInt(first)
+	template.ThisUpdate = authority.certificate.NotBefore
+	template.NextUpdate = authority.certificate.NotAfter
+
+	der, err := x509.CreateRevocationList(
+		rand.Reader, template, authority.certificate, authority.key,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("sign the revocation list: %w", err)
+	}
+
+	return encode("X509 CRL", der), nil
 }
 
 // newGateway returns the certificate of the gateway, for a key of newKey.
