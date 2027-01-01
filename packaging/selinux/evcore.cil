@@ -3,6 +3,12 @@
 (filecon "/var/opt/evcore/postgresql(/.*)?" any (system_u object_r postgresql_db_t ((s0) (s0))))
 (filecon "/var/lib/evcore/queue(/.*)?" any (system_u object_r redis_var_lib_t ((s0) (s0))))
 
+; The files in this folder are programs, not libraries, so systemd starts them
+; as usual services. The one for PostgreSQL stays a part of systemd, because
+; only systemd can start PostgreSQL with its own rights.
+(filecon "/usr/lib/evcore/.+" any (system_u object_r bin_t ((s0) (s0))))
+(filecon "/usr/lib/evcore/postgresql" file (system_u object_r lib_t ((s0) (s0))))
+
 ; Version 9 of Red Hat knows /run as /var/run.
 (filecon "/run/evcore-postgresql(/.*)?" any (system_u object_r postgresql_var_run_t ((s0) (s0))))
 (filecon "/var/run/evcore-postgresql(/.*)?" any (system_u object_r postgresql_var_run_t ((s0) (s0))))

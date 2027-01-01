@@ -33,10 +33,11 @@ for user in evcore evcore-postgres evcore-keycloak; do
 done
 
 # Red Hat has SELinux on. The module lets PostgreSQL and Valkey use the folders
-# of EVCore.
+# of EVCore, and has the labels of the programs.
 if command -v semodule >/dev/null && selinuxenabled; then
   semodule -i /usr/share/evcore/evcore.cil \
     || echo "evcore: SELinux does not accept /usr/share/evcore/evcore.cil" >&2
+  restorecon -R /usr/lib/evcore
 fi
 
 random() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
