@@ -303,22 +303,16 @@ It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
 because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
 
-The website of the product and the company is in `website/`. Start it with live
-reload, and open `http://localhost:5173`:
-
-```sh
-cd website
-npm ci
-npm run dev
-```
-
-A merge to `main` that changes `website/` publishes it. Its pictures show the
-screens of `frontend/`. After a change of a screen, take them again:
+The website of the product and the company is in
+[.github](https://github.com/evcorehq/.github). It shows pictures of the screens
+of `frontend/`. After a change of a screen, clone that repository next to this
+one and take them again:
 
 ```sh
 cd frontend
 npx playwright install chromium
 npm run screenshots
+cp screens/*.png ../../.github/website/static/screens/
 ```
 
 [AGENTS.md](AGENTS.md) has the rules for people and coding agents who change
