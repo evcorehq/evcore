@@ -479,6 +479,12 @@ output="$(evcore-setup 2>&1)" && fail "evcore-setup takes the old queue"
 [[ "${output}" == *"no queue server any more"* ]] \
   || fail "evcore-setup does not explain the old queue: ${output}"
 cp -p /root/evcore.env "${settings}"
+cp -p /etc/evcore/station-tls.env /root/station-tls.env
+echo 'OCPP_STATION_LISTEN_ADDRESS=":9443"' >>/etc/evcore/station-tls.env
+output="$(evcore-setup 2>&1)" && fail "evcore-setup takes the old TLS settings"
+[[ "${output}" == *"is from an earlier version"* ]] \
+  || fail "evcore-setup does not explain the old TLS settings: ${output}"
+cp -p /root/station-tls.env /etc/evcore/station-tls.env
 evcore-setup
 services_run
 for name in evcore-queue evcore-ocpp-gateway-tls; do

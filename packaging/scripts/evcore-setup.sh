@@ -231,6 +231,11 @@ if [ "$(setting OCPP_QUEUE_URL)" = unix:///run/evcore-queue/queue.sock ]; then
   fail "EVCore has no queue server any more. Set OCPP_QUEUE_URL=\"memory://\"" \
     "in ${settings}, then run: sudo evcore-setup"
 fi
+if grep -qs '^OCPP_STATION_LISTEN_ADDRESS=' "${station_tls}"; then
+  fail "${station_tls} is from an earlier version, and would take the port" \
+    "of the stations without TLS. Delete it, then run:" \
+    "sudo evcore-setup station-certificates HOST"
+fi
 retire_services
 
 if [ "${command}" = station-certificates ]; then

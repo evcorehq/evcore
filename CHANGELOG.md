@@ -20,9 +20,20 @@ with the section names of Conventional Changelog. The project follows
   settings of an earlier version, set `OCPP_QUEUE_URL="memory://"`, and run
   `sudo evcore-setup`.
 - An authority of an earlier version has no revocation list, and the engine needs
-  one. With such an authority, delete `/etc/evcore/station-tls.env` and the folder
-  `/etc/evcore/certificates`, run `sudo evcore-setup station-certificates HOST`,
-  and put the new `authority.crt` in the stations.
+  one. Make it with the key of the authority, so the stations keep their
+  certificates. `HOST` is the name that the stations use:
+
+  ```sh
+  sudo bash -c 'cd /etc/evcore/certificates && openssl ca -gencrl \
+      -config <(printf "%s\n" "[ca]" "default_ca=own" "[own]" \
+          "database=/dev/null" "default_md=sha256" "crl_extensions=ext" \
+          "[ext]" "authorityKeyIdentifier=keyid") \
+      -crldays 3650 -cert authority.crt -keyfile authority.key \
+      -out authority.crl && chmod 0644 authority.crl'
+  sudo rm /etc/evcore/station-tls.env
+  sudo evcore-setup station-certificates HOST
+  ```
+
 - With an authority of your own, the file `authority.crl` is required in
   `/etc/evcore/certificates`: the engine refuses a certificate without a current
   revocation list (OCPP 2.0.1 and 2.1, A00.FR.705).
