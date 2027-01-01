@@ -4,6 +4,7 @@ package signin_test
 
 import (
 	_ "embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -22,6 +23,7 @@ const (
 	// auth0Prefix starts the name of everything that the test makes.
 	auth0Prefix  = "evcore-test-"
 	auth0API     = "/api/v2"
+	slash        = "/"
 	auth0Clients = "/clients"
 	auth0Lists   = "/connections"
 	auth0Actions = "/actions/actions"
@@ -73,7 +75,7 @@ func TestService_WithAuth0(t *testing.T) {
 	provider.admin.address = "https://" + domain
 	provider.admin.token = provider.token(
 		t, os.Getenv("AUTH0_CLIENT_ID"), os.Getenv("AUTH0_CLIENT_SECRET"),
-		provider.admin.address+auth0API+"/",
+		provider.admin.address+auth0API+slash,
 	)
 
 	// A run that somebody stopped leaves its things behind.
@@ -151,9 +153,10 @@ func (a *realAuth0) config(t *testing.T, address string) signin.Config {
 	a.call(t, http.MethodPost, "/client-grants", map[string]any{
 		clientField: billing.ID, "audience": a.audience(), "scope": []string{},
 	}, nil)
+	a.waitUntilActive(t)
 
 	return signin.Config{
-		PublicURL: address, Issuer: a.admin.address + "/",
+		PublicURL: address, Issuer: a.admin.address + slash,
 		ProviderAddress: "",
 		ClientID:        csms.ID, ClientSecret: csms.Secret,
 		APIAudience: a.audience(), RolesClaim: auth0Roles,
@@ -212,7 +215,7 @@ func (a *realAuth0) setList(
 	t *testing.T, list, application string, on bool,
 ) {
 	t.Helper()
-	a.call(t, http.MethodPatch, auth0Lists+"/"+list+"/clients",
+	a.call(t, http.MethodPatch, auth0Lists+slash+list+"/clients",
 		[]map[string]any{{clientField: application, "status": on}}, nil)
 }
 
@@ -236,7 +239,7 @@ func (a *realAuth0) addActions(t *testing.T) {
 		}, &made)
 		a.waitUntilBuilt(t, made.ID)
 		a.call(
-			t, http.MethodPost, auth0Actions+"/"+made.ID+"/deploy",
+			t, http.MethodPost, auth0Actions+slash+made.ID+"/deploy",
 			struct{}{}, nil,
 		)
 		a.bind(t, action.trigger, []map[string]any{
@@ -262,7 +265,7 @@ func (a *realAuth0) waitUntilBuilt(t *testing.T, action string) {
 		}
 
 		a.call(
-			t, http.MethodGet, auth0Actions+"/"+action, nil, &state,
+			t, http.MethodGet, auth0Actions+slash+action, nil, &state,
 		)
 
 		if state.Status == "built" {
@@ -271,6 +274,36 @@ func (a *realAuth0) waitUntilBuilt(t *testing.T, action string) {
 	}
 
 	t.Fatal("Auth0 does not build the action")
+}
+
+// waitUntilActive waits until the tokens have the roles. Auth0 uses
+// new actions some time after the change.
+func (a *realAuth0) waitUntilActive(t *testing.T) {
+	t.Helper()
+
+	const (
+		tries = 15
+		pause = 10 * time.Second
+	)
+
+	for range tries {
+		_, rest, _ := strings.Cut(a.programToken(t), ".")
+		claims, _, _ := strings.Cut(rest, ".")
+
+		text, err := base64.RawURLEncoding.DecodeString(claims)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if strings.Contains(string(text), auth0Roles) {
+			return
+		}
+
+		t.Log("the tokens have no roles yet")
+		time.Sleep(pause)
+	}
+
+	t.Fatal("Auth0 does not put the roles into the tokens")
 }
 
 // bind replaces what runs at a trigger.
@@ -335,7 +368,7 @@ func (a *realAuth0) remove(t *testing.T, path string, items []auth0Item) {
 	for _, one := range items {
 		if one.isFromTest() {
 			a.call(
-				t, http.MethodDelete, path+"/"+one.ID+one.ClientID, nil, nil,
+				t, http.MethodDelete, path+slash+one.ID+one.ClientID, nil, nil,
 			)
 		}
 	}

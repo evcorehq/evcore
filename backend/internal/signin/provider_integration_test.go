@@ -320,13 +320,14 @@ func readForm(t *testing.T, page string) (string, url.Values) {
 	t.Helper()
 
 	// A form without an action goes to the address of its page.
-	start := formTag.FindStringIndex(page)
-	if start == nil {
+	formText := formTag.FindString(page)
+	if formText == "" {
 		t.Fatalf("no form in the page: %s", page)
 	}
 
 	// Auth0 has one more form for each other way to sign in, such as Google.
-	page, _, _ = strings.Cut(page[start[0]:], "</form>")
+	_, page, _ = strings.Cut(page, formText)
+	page, _, _ = strings.Cut(page, "</form>")
 
 	const every = -1
 
@@ -355,7 +356,7 @@ func readForm(t *testing.T, page string) (string, url.Values) {
 		form.Set(name, value)
 	}
 
-	return attribute(actionText, formTag.FindString(page)), form
+	return attribute(actionText, formText), form
 }
 
 // attribute returns what the group of pattern finds in text, or nothing.
