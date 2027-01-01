@@ -80,4 +80,4 @@ on_host bash /root/check-install.sh /root/evcore.rpm /root/tools || status=$?
 echo "--- the SELinux domains, and what SELinux denied"
 on_host "ps -eo label,args | grep -E 'evcore|postgres:|valkey' | grep -v grep
   ausearch --input-logs -i -m avc,selinux_err -ts boot" || true
-exit "${status}"
+[[ "${status}" == 0 ]]
