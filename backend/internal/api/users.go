@@ -2,13 +2,13 @@ package api
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"time"
 
-	"github.com/evcorehq/evcore/backend/internal/keycloak"
+	"github.com/evcorehq/evcore/backend/internal/password"
+	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
@@ -20,7 +20,7 @@ type userJSON struct {
 	CreatedAt time.Time `json:"createdAt"`
 	ID        string    `json:"id"`
 	Name      string    `json:"name"`
-	// KeycloakAdmin is a user that only the console of Keycloak changes.
+	// KeycloakAdmin is always false. The contract promises it.
 	KeycloakAdmin bool `json:"keycloakAdmin"`
 }
 
@@ -53,27 +53,27 @@ type passwordJSON struct {
 	Password string `json:"password"`
 }
 
-// userCall is a call that needs the users of Keycloak.
+// userCall is a call that needs the users of EVCore.
 type userCall func(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (answer, error)
 
 // withUsers answers with call when EVCore manages the users.
 func (h *handler) withUsers(call userCall) http.Handler {
 	return h.answer(func(request *http.Request) (answer, error) {
-		if h.directory == nil {
+		if h.accounts == nil {
 			return answer{}, fmt.Errorf(
 				"%w: another provider signs the users in, so manage them "+
 					"there", user.ErrConflict,
 			)
 		}
 
-		return call(request, h.directory)
+		return call(request, h.accounts)
 	})
 }
 
 func (h *handler) listUsers(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (answer, error) {
 	query := request.URL.Query()
 
@@ -82,7 +82,7 @@ func (h *handler) listUsers(
 		return answer{}, err
 	}
 
-	first, err := idAfter(query)
+	after, err := textOf(query, pageToken)
 	if err != nil {
 		return answer{}, err
 	}
@@ -92,7 +92,7 @@ func (h *handler) listUsers(
 		return answer{}, err
 	}
 
-	accounts, err := users.List(request.Context(), search, first, size+more)
+	accounts, err := users.List(request.Context(), search, after, size+more)
 	if err != nil {
 		return answer{}, err //nolint:wrapcheck // it says enough
 	}
@@ -102,9 +102,8 @@ func (h *handler) listUsers(
 		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
-	// Keycloak counts the users, so the token is the number of the next one.
-	accounts, next := cut(accounts, size, func(user.Account) string {
-		return numberText(first + int64(size))
+	accounts, next := cut(accounts, size, func(last user.Account) string {
+		return last.Name
 	})
 
 	return found(usersJSON{
@@ -116,7 +115,7 @@ func (h *handler) listUsers(
 }
 
 func (h *handler) getUser(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (answer, error) {
 	shown, err := h.userAt(
 		request.Context(), users, request.PathValue(idParameter),
@@ -129,7 +128,7 @@ func (h *handler) getUser(
 }
 
 func (h *handler) createUser(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (answer, error) {
 	var body newUserJSON
 
@@ -147,24 +146,21 @@ func (h *handler) createUser(
 
 	profile.Name = body.Name
 
-	added, err := users.Create(ctx, profile)
+	first := password.New()
+
+	added, err := users.Create(ctx, profile, first)
 	if err != nil {
 		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
 	// Nobody can read the password again, so nothing may fail from here on.
 	return created(createdUserJSON{
-		Password: added.Password,
-		User: userJSON{
-			CreatedAt: time.Now().UTC().Truncate(time.Millisecond),
-			ID:        added.ID, Name: body.Name,
-			userFieldsJSON: fieldsOf(profile), KeycloakAdmin: false,
-		},
+		Password: first, User: userOf(added, added.Roles),
 	}, "/users/"+added.ID), nil
 }
 
 func (h *handler) replaceUser(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (answer, error) {
 	var body userFieldsJSON
 
@@ -185,12 +181,9 @@ func (h *handler) replaceUser(
 		return answer{}, err
 	}
 
-	err = h.applyProfile(ctx, users, account, profile)
-
-	// Also after a failure: a part of the change can be there.
-	err = errors.Join(err, h.logins.Recheck(ctx, account.ID))
+	err = users.Update(ctx, account.ID, profile)
 	if err != nil {
-		return answer{}, err
+		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
 	shown, err := h.userAt(ctx, users, account.ID)
@@ -201,59 +194,28 @@ func (h *handler) replaceUser(
 	return found(shown), nil
 }
 
-// applyProfile changes a user, and the roles of EVCore that the user has. It
-// takes roles away before it gives new ones.
-func (h *handler) applyProfile(
-	ctx context.Context, users *keycloak.Directory, account user.Account,
-	profile user.Profile,
-) error {
-	roles, err := h.roles.List(ctx)
-	if err != nil {
-		return err //nolint:wrapcheck // it says enough
-	}
-
-	err = users.Update(ctx, account.ID, profile)
-	if err != nil {
-		return err //nolint:wrapcheck // it says enough
-	}
-
-	has := namesOf(user.Held(roles, account.Roles))
-
-	err = users.RemoveRoles(ctx, account.ID, without(has, profile.Roles))
-	if err != nil {
-		return err //nolint:wrapcheck // it says enough
-	}
-
-	//nolint:wrapcheck // it says enough
-	return users.AddRoles(ctx, account.ID, without(profile.Roles, has))
-}
-
 func (h *handler) resetPassword(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (answer, error) {
 	account, err := h.changeable(request, users)
 	if err != nil {
 		return answer{}, err
 	}
 
-	// Keycloak ends the logins there, and this ends them here.
-	password, err := users.SetPassword(request.Context(), account.ID)
+	next := password.New()
 
-	recheck := h.logins.Recheck(request.Context(), account.ID)
+	err = users.SetPassword(
+		request.Context(), account.ID, password.Hash(next), true,
+	)
 	if err != nil {
-		return answer{}, errors.Join(err, recheck)
+		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
-	if recheck != nil {
-		h.logger.WarnContext(request.Context(), "a login stays for minutes",
-			errorOf(recheck))
-	}
-
-	return found(passwordJSON{Password: password}), nil
+	return found(passwordJSON{Password: next}), nil
 }
 
 func (h *handler) deleteUser(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (answer, error) {
 	account, err := h.changeable(request, users)
 	if err != nil {
@@ -265,7 +227,7 @@ func (h *handler) deleteUser(
 		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
-	return done(), h.logins.Recheck(request.Context(), account.ID)
+	return done(), nil
 }
 
 // changeable returns the user in the path when the caller may change them. A
@@ -273,7 +235,7 @@ func (h *handler) deleteUser(
 // the users, and cannot change a user with more rights, for example to sign in
 // as them with a new password.
 func (h *handler) changeable(
-	request *http.Request, users *keycloak.Directory,
+	request *http.Request, users *postgres.Accounts,
 ) (user.Account, error) {
 	ctx := request.Context()
 	caller, accountID := callerOf(ctx), request.PathValue(idParameter)
@@ -289,19 +251,12 @@ func (h *handler) changeable(
 		return user.Account{}, err //nolint:wrapcheck // it says enough
 	}
 
-	if slices.Contains(account.Effective, user.RoleKeycloakAdmin) {
-		return user.Account{}, fmt.Errorf(
-			"%w: manage an administrator of Keycloak in its console",
-			user.ErrConflict,
-		)
-	}
-
 	roles, err := h.roles.List(ctx)
 	if err != nil {
 		return user.Account{}, err //nolint:wrapcheck // it says enough
 	}
 
-	return account, mayGive(caller, user.Held(roles, account.Effective))
+	return account, mayGive(caller, user.Held(roles, account.Roles))
 }
 
 // profileOf returns the fields when the caller may give each of the roles.
@@ -314,29 +269,42 @@ func (h *handler) profileOf(
 		)
 	}
 
-	roles, err := h.roles.List(ctx)
+	names, err := h.givable(ctx, fields.Roles)
 	if err != nil {
-		return user.Profile{}, err //nolint:wrapcheck // it says enough
-	}
-
-	wanted := user.Held(roles, fields.Roles)
-	names := namesOf(wanted)
-
-	if unknown := without(fields.Roles, names); len(unknown) > noNumber {
-		return user.Profile{}, fmt.Errorf(
-			"%w: there are no roles %q", errBadRequest, unknown,
-		)
+		return user.Profile{}, err
 	}
 
 	return user.Profile{
 		Name: "", Email: fields.Email, FirstName: fields.FirstName,
 		LastName: fields.LastName, Roles: names, Enabled: *fields.Enabled,
-	}, mayGive(callerOf(ctx), wanted)
+	}, nil
+}
+
+// givable returns the names, in the order of the roles, when each one is a
+// role that the caller may give.
+func (h *handler) givable(
+	ctx context.Context, names []string,
+) ([]string, error) {
+	roles, err := h.roles.List(ctx)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // it says enough
+	}
+
+	wanted := user.Held(roles, names)
+	known := namesOf(wanted)
+
+	if unknown := without(names, known); len(unknown) > noNumber {
+		return nil, fmt.Errorf(
+			"%w: there are no roles %q", errBadRequest, unknown,
+		)
+	}
+
+	return known, mayGive(callerOf(ctx), wanted)
 }
 
 // userAt returns a user as the API shows them.
 func (h *handler) userAt(
-	ctx context.Context, users *keycloak.Directory, accountID string,
+	ctx context.Context, users *postgres.Accounts, accountID string,
 ) (userJSON, error) {
 	account, err := users.Get(ctx, accountID)
 	if err != nil {
@@ -352,12 +320,16 @@ func (h *handler) userAt(
 }
 
 func newUser(from user.Account, roles []user.Role) userJSON {
-	keycloakAdmin := slices.Contains(from.Roles, user.RoleKeycloakAdmin)
-	from.Roles = namesOf(user.Held(roles, from.Roles))
+	return userOf(from, namesOf(user.Held(roles, from.Roles)))
+}
+
+// userOf returns a user with the names of their roles.
+func userOf(from user.Account, roles []string) userJSON {
+	from.Roles = roles
 
 	return userJSON{
 		CreatedAt: from.CreatedAt.UTC(), ID: from.ID, Name: from.Name,
-		userFieldsJSON: fieldsOf(from.Profile), KeycloakAdmin: keycloakAdmin,
+		userFieldsJSON: fieldsOf(from.Profile), KeycloakAdmin: false,
 	}
 }
 

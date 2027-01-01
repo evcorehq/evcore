@@ -5,6 +5,9 @@
 //	csms token remove ID              remove a token
 //	csms token list                   print every token
 //	csms session list                 print the last 50 charging sessions
+//	csms user add [flags] NAME        add a user, and print a password
+//	csms user password NAME           give a user a new password
+//	csms user list                    print every user
 //	csms authority create FOLDER HOST make a certificate authority
 //
 // It serves the Decider of the OCPP engine, for OCPP 1.6 and 2.0.1: the engine
@@ -32,9 +35,10 @@
 //	                             without a path. Default
 //	                             http://localhost:8081.
 //	EVCORE_OIDC_ISSUER           The OpenID Connect provider that signs the
-//	                             users in. Default the Keycloak on this host.
+//	                             users in. Default none: EVCore has their
+//	                             passwords.
 //	EVCORE_OIDC_CLIENT_ID        The name of this program there. Default csms.
-//	EVCORE_OIDC_CLIENT_SECRET    Required to serve. Its secret there.
+//	EVCORE_OIDC_CLIENT_SECRET    Required with a provider. The secret there.
 //	EVCORE_OIDC_API_AUDIENCE     The audience of the access tokens that
 //	                             other programs send. Default csms-api.
 //	EVCORE_STATION_CA_CERT_FILE  The certificate authority that signs the

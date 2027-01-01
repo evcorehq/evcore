@@ -13,16 +13,39 @@ export interface Grant {
 export interface User {
     name: string;
     grants: Grant[];
-    /** Whether EVCore manages the users, and not another provider. */
+}
+
+/** What the CSMS says about who uses the page. */
+interface Me {
+    user: User | null;
     managesUsers: boolean;
-    /** The console of Keycloak, for its administrators. Else empty. */
-    console: string;
+}
+
+/** What a user enters to sign in. */
+export interface Credentials {
+    name: string;
+    password: string;
+    /** Replaces the password, if it is not empty. */
+    newPassword: string;
+}
+
+/** Why there is no login. */
+export class Refusal extends Error {
+    /** Whether the user has to choose a new password. */
+    readonly choosePassword: boolean;
+
+    constructor(message: string, choosePassword = false) {
+        super(message);
+        this.choosePassword = choosePassword;
+    }
 }
 
 /** Who uses this page. */
 class Session {
     view = $state<'loading' | 'signedOut' | 'signedIn' | 'failed'>('loading');
     user = $state<User | null>(null);
+    /** Whether EVCore manages the users, and not another provider. */
+    managesUsers = $state(true);
 
     /** Whether the user has a permission somewhere. The API checks it again. */
     may(permission: Permission): boolean {
@@ -58,7 +81,9 @@ class Session {
         try {
             const response = await fetch('/api/me');
             if (!response.ok) throw new Error(String(response.status));
-            this.user = (await response.json()) as User | null;
+            const me = (await response.json()) as Me;
+            this.user = me.user;
+            this.managesUsers = me.managesUsers;
             this.view = this.user ? 'signedIn' : 'signedOut';
         } catch {
             this.view = 'failed';
@@ -69,6 +94,28 @@ class Session {
     expire(): void {
         this.user = null;
         this.view = 'signedOut';
+    }
+
+    /** Signs the user in with a password, or throws a {@link Refusal}. */
+    async signIn(credentials: Credentials): Promise<void> {
+        let response: Response;
+        try {
+            response = await fetch('/auth/csms/sign-in', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(credentials),
+            });
+        } catch {
+            throw new Refusal('EVCore does not answer.');
+        }
+        if (!response.ok) {
+            const refused = (await response.json().catch(() => ({
+                error: `EVCore answered ${String(response.status)}.`,
+                choosePassword: false,
+            }))) as { error: string; choosePassword: boolean };
+            throw new Refusal(refused.error, refused.choosePassword);
+        }
+        await this.load();
     }
 
     /** Signs the user out here, then at the provider of the sign-in. */

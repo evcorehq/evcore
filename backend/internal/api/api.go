@@ -2,12 +2,11 @@
 // programs. openapi.yaml is its contract.
 //
 // A call needs a permission, which openapi.yaml names. A browser sends the
-// cookie of its login, and another program sends an access token. Every call
+// cookie of its login, and another program sends its token. Every call
 // that changes something goes to the audit log, before it runs.
 //
-// The API keeps the sites, the tokens, the sessions and the audit log in
-// PostgreSQL. It asks the OCPP engine for the stations and sends it the
-// commands, and it asks Keycloak for the users.
+// The API keeps its data in PostgreSQL. It asks the OCPP engine for the
+// stations and sends it the commands.
 package api
 
 import (
@@ -20,7 +19,6 @@ import (
 	"time"
 
 	"github.com/evcorehq/evcore/backend/internal/audit"
-	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/station"
 	"github.com/evcorehq/evcore/backend/internal/user"
@@ -54,18 +52,18 @@ type handler struct {
 	audit        *postgres.Audit
 	certificates *postgres.Certificates
 	roles        *postgres.Roles
-	logins       *postgres.Logins
-	// directory is nil when another provider signs the users in.
-	directory *keycloak.Directory
-	commands  http.Handler
-	logger    *slog.Logger
+	programs     *postgres.Programs
+	// accounts is nil when another provider signs the users in.
+	accounts *postgres.Accounts
+	commands http.Handler
+	logger   *slog.Logger
 }
 
 // NewHandler answers the paths under [Prefix]. It keeps its data in conn, and
-// reaches the OCPP engine through engine. directory is nil when another
+// reaches the OCPP engine through engine. accounts is nil when another
 // provider signs the users in: then the calls for the users only say so.
 func NewHandler(
-	users Users, directory *keycloak.Directory, conn *sql.DB,
+	users Users, accounts *postgres.Accounts, conn *sql.DB,
 	engine grpc.ClientConnInterface, logger *slog.Logger,
 ) http.Handler {
 	calls := &handler{
@@ -77,8 +75,8 @@ func NewHandler(
 		audit:        postgres.NewAudit(conn),
 		certificates: postgres.NewCertificates(conn),
 		roles:        postgres.NewRoles(conn),
-		logins:       postgres.NewLogins(conn),
-		directory:    directory,
+		programs:     postgres.NewPrograms(conn),
+		accounts:     accounts,
 		commands:     http.StripPrefix(Prefix, commandapi.NewHandler(engine)),
 		logger:       logger,
 	}

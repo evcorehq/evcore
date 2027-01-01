@@ -120,7 +120,7 @@ func (p *provider) token(writer http.ResponseWriter, request *http.Request) {
 
 func (p *provider) idToken() string {
 	return p.sign(map[string]any{
-		"nonce": p.nonce, "preferred_username": "ana", "roles": p.roles,
+		"nonce": p.nonce, "preferred_username": anaName, "roles": p.roles,
 	})
 }
 

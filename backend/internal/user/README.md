@@ -8,9 +8,10 @@ Only this module can import this package.
 
 Package user holds who works with the CSMS, and what each one may do.
 
-A [User] signed in. An [Account] is a user as Keycloak keeps it, for the screen
-that manages the users. A [Role] is a name for some [Permissions]. Some roles
-are always there: see [BuiltInRoles]. An operator makes others with [NewRole].
+A [User] signed in. An [Account] is a person that EVCore signs in itself, and a
+[Program] is another program that calls the API. A [Role] is a name for some
+[Permissions]. Some roles are always there: see [BuiltInRoles]. An operator
+makes others with [NewRole].
 
 A permission to change something includes the permission to read it: see
 [NewPermissions].
@@ -45,7 +46,8 @@ false
 
 | Name | What it is |
 | --- | --- |
-| [`Account`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Account) | Account is a person that Keycloak can sign in. |
+| [`NewName`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewName) | NewName returns the name of an account or a program in lower case, or ErrInvalid. |
+| [`Account`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Account) | Account is a person that EVCore signs in itself. |
 | [`Permission`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Permission) | Permission lets a user do one kind of thing. |
 | [`ReadStations`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ReadStations) | The permissions. |
 | [`WriteStations`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#WriteStations) | WriteStations adds and deletes stations, and sets their site. |
@@ -65,6 +67,7 @@ false
 | [`AllPermissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#AllPermissions) | AllPermissions returns every permission. |
 | [`NewPermissions`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewPermissions) | NewPermissions returns the set of the names, and of what comes with them. |
 | [`Profile`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Profile) | Profile is what a user manager can change in an Account. |
+| [`Program`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Program) | Program is another program that calls the API with a token of its own. |
 | [`Role`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Role) | Role is a name for some permissions. |
 | [`BuiltInRoles`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#BuiltInRoles) | BuiltInRoles returns the roles that are always there. |
 | [`Held`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Held) | Held returns the roles with the names. |
@@ -76,8 +79,6 @@ false
 | [`RoleAdmin`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleAdmin) | The names of the roles that are always there. |
 | [`RoleOperator`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleOperator) | The names of the roles that are always there. |
 | [`RoleViewer`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleViewer) | The names of the roles that are always there. |
-| [`RoleKeycloakAdmin`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleKeycloakAdmin) | RoleKeycloakAdmin may use the console of Keycloak. |
-| [`RoleAPI`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#RoleAPI) | RoleAPI puts the API in the audience of an access token. |
 | [`NoSite`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NoSite) | NoSite is the site of what belongs to none, such as a new station. |
 | [`ErrNotFound`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ErrNotFound) | ErrNotFound reports that there is no such user or role. |
 | [`ErrInvalid`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#ErrInvalid) | ErrInvalid reports a user or a role that cannot exist. |
@@ -95,5 +96,6 @@ then run `make readmes`._
 [NewPermissions]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewPermissions
 [NewRole]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#NewRole
 [Permissions]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Permissions
+[Program]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Program
 [Role]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#Role
 [User]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/user#User

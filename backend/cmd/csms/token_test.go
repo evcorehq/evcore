@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/evcorehq/evcore/backend/internal/token"
+	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
 func TestParse_NoCommandServes(t *testing.T) {
@@ -30,6 +31,9 @@ func TestParse(t *testing.T) {
 		"token set CARD-1",
 		"token set -group FLEET -holder Ana -blocked CARD-1",
 		"token set -expires 2027-01-31 CARD-1",
+		"user list",
+		"user add -role admin -role night-shift Ana",
+		"user password ana",
 	} {
 		command, err := parse(strings.Fields(line))
 		if command == nil || err != nil {
@@ -58,6 +62,10 @@ func TestParse_Refuses(t *testing.T) {
 		"token set -expires 31-01-2027 CARD-1":  errUsage,
 		"token set -group Zoë CARD-1":           errUsage,
 		"token set -group FLEET -blocked  Zoë ": token.ErrInvalidID,
+		"user add":                              errUsage,
+		"user add -admin ana":                   errUsage,
+		"user add Zoë":                          user.ErrInvalid,
+		"user password":                         errUsage,
 	} {
 		_, err := parse(strings.Fields(line))
 		if !errors.Is(err, want) {

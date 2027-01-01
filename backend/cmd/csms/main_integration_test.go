@@ -75,7 +75,6 @@ func newEnvironment(t *testing.T) func(string) string {
 		envDeciderAddress: "127.0.0.1:0",
 		envWebAddress:     "127.0.0.1:0",
 		envWebDir:         webDir(t),
-		envClientSecret:   "secret",
 		envAPIToken:       apiToken,
 		// Nothing listens there.
 		envEngineAddress: "127.0.0.1:1",

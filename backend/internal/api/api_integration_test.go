@@ -19,7 +19,6 @@ import (
 	"github.com/evcorehq/evcore/backend/internal/access"
 	"github.com/evcorehq/evcore/backend/internal/api"
 	"github.com/evcorehq/evcore/backend/internal/certificate"
-	"github.com/evcorehq/evcore/backend/internal/keycloak"
 	"github.com/evcorehq/evcore/backend/internal/postgres"
 	"github.com/evcorehq/evcore/backend/internal/session"
 	"github.com/evcorehq/evcore/backend/internal/signin"
@@ -107,7 +106,7 @@ type client struct {
 	contract routers.Router
 	conn     *sql.DB
 	users    *caller
-	keycloak *testutil.Keycloak
+	accounts *postgres.Accounts
 	handler  http.Handler
 }
 
@@ -138,24 +137,24 @@ func newClient(t *testing.T) *client {
 			role:    user.RoleOperator,
 			other:   noRole,
 		},
-		keycloak: testutil.NewKeycloak(t),
+		accounts: nil,
 		handler:  nil,
 	}
+	tested.accounts = postgres.NewAccounts(tested.conn)
 	tested.handler = tested.newHandler(
-		keycloak.New(tested.keycloak.Address, "csms", "secret"),
-		testutil.DialEngine(t),
+		tested.accounts, testutil.DialEngine(t),
 	)
 
 	return tested
 }
 
 func (c *client) newHandler(
-	directory *keycloak.Directory, engine grpc.ClientConnInterface,
+	accounts *postgres.Accounts, engine grpc.ClientConnInterface,
 ) http.Handler {
 	c.t.Helper()
 
 	return api.NewHandler(
-		access.New(c.users, postgres.NewRoles(c.conn)), directory, c.conn,
+		access.New(c.users, postgres.NewRoles(c.conn)), accounts, c.conn,
 		engine, slog.New(slog.NewTextHandler(c.t.Output(), nil)),
 	)
 }

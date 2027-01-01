@@ -2,65 +2,33 @@
 // prints what the web site knows about them. It is only for the package test,
 // so it is not in the package.
 //
-// usage: test-sign-in -password <password> [-new-password <password>]
+// usage: test-sign-in [-user NAME] -password PASSWORD
+// [-new-password PASSWORD] [-program BODY]
 //
-// The new password answers the page of Keycloak that asks for one.
+// With -program it then adds a program with this JSON, and prints the answer
+// of the API instead.
 package main
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"flag"
 	"fmt"
-	"html"
 	"io"
 	"log"
 	"net/http"
-	"net/url"
+	"net/http/cookiejar"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 )
 
 const timeout = 30 * time.Second
 
-var (
-	errNoForm = errors.New("no form in the page")
-	errStatus = errors.New("the page does not load")
-)
-
-// formAction finds where the form of a page of Keycloak goes.
-var formAction = regexp.MustCompile(`<form[^>]* action="(?P<address>[^"]+)"`)
-
-// jar sends every cookie back. The one of the standard library keeps the
-// Secure cookies of Keycloak for https, also on localhost, where a browser
-// does not.
-type jar map[string]*http.Cookie
-
-// SetCookies implements [http.CookieJar].
-func (j jar) SetCookies(_ *url.URL, cookies []*http.Cookie) {
-	for _, cookie := range cookies {
-		j[cookie.Name] = cookie
-	}
-}
-
-// Cookies implements [http.CookieJar].
-func (j jar) Cookies(*url.URL) []*http.Cookie {
-	var cookies []*http.Cookie
-
-	for _, cookie := range j {
-		if cookie.Value != "" {
-			cookies = append(cookies, cookie)
-		}
-	}
-
-	return cookies
-}
-
-// browser is an HTTP client with cookies.
+// browser is an HTTP client with cookies, at one web site.
 type browser struct {
-	client *http.Client
+	client  *http.Client
+	address string
 }
 
 func main() {
@@ -68,15 +36,23 @@ func main() {
 	name := flag.String("user", "admin", "the name of the user")
 	password := flag.String("password", "", "the password")
 	newPassword := flag.String("new-password", "", "the next password")
+	program := flag.String("program", "", "a new program, in JSON")
 
 	flag.Parse()
 
+	cookies, err := cookiejar.New(nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	client := new(http.Client)
-	client.Jar = jar{}
+	client.Jar = cookies
 	client.Timeout = timeout
 
-	answer, err := browser{client: client}.signIn(
-		*address, *name, *password, *newPassword,
+	answer, err := browser{client: client, address: *address}.signIn(
+		map[string]string{
+			"name": *name, "password": *password, "newPassword": *newPassword,
+		}, *program,
 	)
 	if err != nil {
 		log.Fatal(err)
@@ -85,80 +61,50 @@ func main() {
 	_, _ = fmt.Fprint(os.Stdout, answer)
 }
 
-// signIn returns the answer of the web site to a user that signed in.
+// signIn returns the answer of the web site after a sign-in, also after one
+// that it refused.
 func (b browser) signIn(
-	address, name, password, newPassword string,
+	credentials map[string]string, program string,
 ) (string, error) {
-	page, err := b.open(address+"/auth/csms/sign-in", nil)
+	body, err := json.Marshal(credentials)
+	if err != nil {
+		return "", fmt.Errorf("write the credentials: %w", err)
+	}
+
+	_, err = b.send(http.MethodPost, "/auth/csms/sign-in", string(body))
 	if err != nil {
 		return "", err
 	}
 
-	page, err = b.submit(page, url.Values{
-		"username": {name}, "password": {password},
-	})
-	if err != nil {
-		return "", err
+	if program != "" {
+		return b.send(http.MethodPost, "/api/v1/programs", program)
 	}
 
-	if newPassword != "" {
-		_, err = b.submit(page, url.Values{
-			"password-new": {newPassword}, "password-confirm": {newPassword},
-		})
-		if err != nil {
-			return "", err
-		}
-	}
-
-	return b.open(address+"/api/me", nil)
+	return b.send(http.MethodGet, "/api/me", "")
 }
 
-// submit sends the form of a page, and returns the next page.
-func (b browser) submit(page string, form url.Values) (string, error) {
-	action := formAction.FindStringSubmatch(page)
-	if action == nil {
-		return "", errNoForm
-	}
-
-	address := html.UnescapeString(action[formAction.SubexpIndex("address")])
-
-	return b.open(address, form)
-}
-
-// open returns a page. It sends the form when there is one.
-func (b browser) open(address string, form url.Values) (string, error) {
-	method := http.MethodGet
-	if form != nil {
-		method = http.MethodPost
-	}
-
+// send returns the body of an answer.
+func (b browser) send(method, path, body string) (string, error) {
 	request, err := http.NewRequestWithContext(
-		context.Background(), method, address, strings.NewReader(form.Encode()),
+		context.Background(), method, b.address+path, strings.NewReader(body),
 	)
 	if err != nil {
 		return "", fmt.Errorf("read an address: %w", err)
 	}
 
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Content-Type", "application/json")
 
 	response, err := b.client.Do(request)
 	if err != nil {
-		return "", fmt.Errorf("open a page: %w", err)
+		return "", fmt.Errorf("call the web site: %w", err)
 	}
 
 	defer response.Body.Close() //nolint:errcheck // it was only read
 
-	body, err := io.ReadAll(response.Body)
+	answer, err := io.ReadAll(response.Body)
 	if err != nil {
-		return "", fmt.Errorf("read a page: %w", err)
+		return "", fmt.Errorf("read an answer: %w", err)
 	}
 
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf(
-			"%w: %s: %s: %s",
-			errStatus, response.Request.URL, response.Status, body,
-		)
-	}
-
-	return string(body), nil
+	return string(answer), nil
 }

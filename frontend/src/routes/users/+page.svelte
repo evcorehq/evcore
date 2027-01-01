@@ -11,7 +11,7 @@
     import DataTable from '#lib/components/DataTable.svelte';
     import Dialog from '#lib/components/Dialog.svelte';
     import Password from '#lib/components/Password.svelte';
-    import { known } from '#lib/format.ts';
+    import { known, namePattern } from '#lib/format.ts';
     import { Listing } from '#lib/listing.svelte.ts';
     import { session } from '#lib/session.svelte.ts';
 
@@ -31,7 +31,7 @@
     let roles = $state.raw<Role[]>([]);
 
     onMount(() => {
-        if (!session.user?.managesUsers) return;
+        if (!session.managesUsers) return;
         void users.refresh();
         allRoles().then(
             (found) => (roles = found),
@@ -57,7 +57,6 @@
     /** Returns why the user may not change an account, or nothing. */
     function obstacle(account: Account): string {
         if (account.name === session.user?.name) return 'This is you';
-        if (account.keycloakAdmin) return 'Change it in Keycloak';
         const has = roles.filter(({ name }) => account.roles.includes(name));
         return has.every((role) => session.covers(role))
             ? ''
@@ -130,14 +129,14 @@
 
 <div class="heading">
     <h1>Users</h1>
-    {#if session.user?.managesUsers && session.may('users.write')}
+    {#if session.managesUsers && session.may('users.write')}
         <button class="button" type="button" onclick={() => edit(null)}>
             Add a user
         </button>
     {/if}
 </div>
 
-{#if session.user?.managesUsers}
+{#if session.managesUsers}
     <search>
         <form onsubmit={find}>
             <div class="field">
@@ -263,13 +262,15 @@
                 required
                 autofocus
                 maxlength="255"
+                pattern={namePattern}
                 autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
                 aria-describedby="name-hint"
             />
             <span class="hint" id="name-hint">
-                What the user signs in with. It cannot change.
+                What the user signs in with: letters a to z, digits, and . _ @ +
+                -. It cannot change.
             </span>
         </div>
     {/if}

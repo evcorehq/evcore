@@ -63,11 +63,8 @@ func (p *provider) endpoints(ctx context.Context) (*endpoints, error) {
 
 	// The provider keeps this context, to read new signing keys later.
 	ctx = p.context(context.WithoutCancel(ctx))
-	if p.config.DiscoveryURL != p.config.Issuer {
-		ctx = oidc.InsecureIssuerURLContext(ctx, p.config.Issuer)
-	}
 
-	discovered, err := oidc.NewProvider(ctx, p.config.DiscoveryURL)
+	discovered, err := oidc.NewProvider(ctx, p.config.Issuer)
 	if err != nil {
 		return nil, fmt.Errorf("find the provider: %w", err)
 	}
@@ -252,6 +249,7 @@ func (e *endpoints) read(
 
 	return Login{
 		CheckedUntil: tokens.Expiry,
+		ExpiresAt:    time.Time{},
 		User:         found,
 		RefreshToken: tokens.RefreshToken,
 		IDToken:      text,

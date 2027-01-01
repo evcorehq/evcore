@@ -27,6 +27,7 @@ const (
 	callback  = "/auth/csms/callback"
 	signOut   = "/auth/csms/sign-out"
 	location  = "Location"
+	anaName   = "ana"
 	empty     = 0
 	// later is after the provider has to confirm a user again.
 	later = 2 * tokenLife
@@ -91,6 +92,13 @@ func (s *store) Remove(
 	return login, err
 }
 
+// programs has no program.
+type programs struct{}
+
+func (programs) User(context.Context, signin.Key) (user.User, error) {
+	return user.User{}, signin.ErrSignedOut
+}
+
 // browser is one browser at a CSMS of its own.
 type browser struct {
 	t        *testing.T
@@ -117,11 +125,12 @@ func newBrowser(t *testing.T, address string) *browser {
 	client.service = signin.New(
 		signin.Config{
 			PublicURL: address, Issuer: client.provider.address,
-			DiscoveryURL: client.provider.address,
-			ClientID:     clientID, ClientSecret: clientSecret,
+			ClientID: clientID, ClientSecret: clientSecret,
 			APIAudience: audience,
 		},
-		client.store,
+		signin.Stores{
+			Logins: client.store, Accounts: nil, Programs: programs{},
+		},
 		func() time.Time { return client.now },
 		slog.New(slog.NewTextHandler(t.Output(), nil)),
 	)
@@ -160,6 +169,14 @@ func (b *browser) open(method, target string) *httptest.ResponseRecorder {
 
 	recorder := httptest.NewRecorder()
 	b.handler.ServeHTTP(recorder, b.request(method, target))
+	b.keep(recorder)
+
+	return recorder
+}
+
+// keep stores the cookies of an answer.
+func (b *browser) keep(recorder *httptest.ResponseRecorder) {
+	b.t.Helper()
 
 	for _, cookie := range recorder.Result().Cookies() {
 		if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
@@ -171,8 +188,6 @@ func (b *browser) open(method, target string) *httptest.ResponseRecorder {
 			delete(b.cookies, cookie.Name)
 		}
 	}
-
-	return recorder
 }
 
 // start opens the sign-in, and returns the state that the provider gets.
@@ -227,7 +242,7 @@ func (b *browser) user() (user.User, error) {
 // isAna reports whether got is Ana with the roles.
 func isAna(got user.User, roles ...string) bool {
 	return reflect.DeepEqual(got, user.User{
-		Subject: subject, Name: "ana", Roles: roles, Granted: nil,
+		Subject: subject, Name: anaName, Roles: roles, Granted: nil,
 	})
 }
 

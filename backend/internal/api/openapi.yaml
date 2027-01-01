@@ -31,8 +31,10 @@ tags:
     description: >-
       Who can sign in. When another provider signs the users in, manage them
       there: these calls answer with 409.
+  - name: programs
+    description: The other programs that call this API.
   - name: roles
-    description: What a user may do.
+    description: What a user or a program may do.
 paths:
   /stations:
     get:
@@ -580,8 +582,6 @@ paths:
       x-permission: users.read
       tags: [users]
       summary: List the users, ordered by their names
-      description: >-
-        Without the programs, which are clients in Keycloak.
       parameters:
         - $ref: "#/components/parameters/PageSize"
         - $ref: "#/components/parameters/PageToken"
@@ -747,6 +747,94 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
+  /programs:
+    get:
+      operationId: listPrograms
+      x-permission: users.read
+      tags: [programs]
+      summary: List the programs, ordered by their names
+      parameters:
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          description: A page of the programs.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Programs"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createProgram
+      x-permission: users.write
+      tags: [programs]
+      summary: Add a program
+      description: >-
+        The answer has the token that the program sends in the header
+        Authorization, after the word Bearer. No other call returns it. Nobody
+        can give a program more rights than they have.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewProgram"
+      responses:
+        "201":
+          description: The new program.
+          headers:
+            Location:
+              description: The path of what the call made.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedProgram"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /programs/{id}:
+    delete:
+      operationId: deleteProgram
+      x-permission: users.write
+      tags: [programs]
+      summary: Delete a program
+      description: >-
+        Its token stops working at once. Nobody can delete a program with more
+        rights than they have.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The ID of the program.
+          schema:
+            type: string
+      responses:
+        "204":
+          description: The program is gone.
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
   /roles:
     get:
       operationId: listRoles
@@ -823,10 +911,9 @@ components:
     accessToken:
       type: http
       scheme: bearer
-      bearerFormat: JWT
       description: >-
-        An access token of the OpenID Connect provider with the audience
-        csms-api and a role.
+        The token of a program. When an OpenID Connect provider signs the users
+        in, also an access token of it, with the audience csms-api.
     browser:
       type: apiKey
       in: cookie
@@ -897,7 +984,7 @@ components:
       name: id
       in: path
       required: true
-      description: The ID of the user in Keycloak.
+      description: The ID of the user.
       schema:
         type: string
     RoleName:
@@ -1577,7 +1664,9 @@ components:
           type: string
           minLength: 1
           maxLength: 255
-          description: What the user signs in with. It cannot change.
+          description: >-
+            What the user signs in with, in lower case: a-z, 0-9 and . _ @ + -.
+            It cannot change.
         email:
           type: string
           maxLength: 255
@@ -1627,8 +1716,8 @@ components:
           format: date-time
         keycloakAdmin:
           type: boolean
-          description: >-
-            An administrator of Keycloak, that only its console can change.
+          deprecated: true
+          description: Always false, because Keycloak is not in the package.
     Users:
       type: object
       required:
@@ -1651,6 +1740,75 @@ components:
         user:
           $ref: "#/components/schemas/User"
         password:
+          type: string
+    NewProgram:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - roles
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: "In lower case: a-z, 0-9 and . _ @ + -."
+        roles:
+          type: array
+          description: The names of the roles. The program may do what any allows.
+          items:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the token stops working. Null or missing is never.
+    Program:
+      type: object
+      required:
+        - id
+        - name
+        - roles
+        - createdAt
+        - expiresAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+    Programs:
+      type: object
+      required:
+        - programs
+        - nextPageToken
+      properties:
+        programs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Program"
+        nextPageToken:
+          type: string
+          description: The pageToken of the next page. Empty on the last one.
+    CreatedProgram:
+      type: object
+      required:
+        - program
+        - token
+      properties:
+        program:
+          $ref: "#/components/schemas/Program"
+        token:
           type: string
     Password:
       type: object

@@ -12,6 +12,7 @@ const screens = [
 
 const people = [
     { path: '/users', heading: 'Users' },
+    { path: '/programs', heading: 'Programs' },
     { path: '/roles', heading: 'Roles' },
 ];
 

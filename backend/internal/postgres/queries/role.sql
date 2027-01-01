@@ -47,6 +47,28 @@ SELECT
 FROM wanted
 ON CONFLICT DO NOTHING;
 
+-- RemoveRole also takes the role from everybody. With a new role of the same
+-- name, they would get its permissions.
 -- name: RemoveRole :execrows
+WITH accounts AS (
+    UPDATE csms.account
+    SET roles = roles - sqlc.arg(name)::text
+    WHERE roles @> to_jsonb(sqlc.arg(name)::text)
+),
+
+programs AS (
+    UPDATE csms.program
+    SET roles = roles - sqlc.arg(name)::text
+    WHERE roles @> to_jsonb(sqlc.arg(name)::text)
+),
+
+rechecked AS (
+    UPDATE csms.login
+    SET checked_until = now()
+    WHERE
+        roles @> to_jsonb(sqlc.arg(name)::text)
+        AND checked_until > now()
+)
+
 DELETE FROM csms.role
-WHERE name = sqlc.arg(name);
+WHERE role.name = sqlc.arg(name);

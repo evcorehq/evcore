@@ -1,14 +1,14 @@
-// Package signin signs users in with OpenID Connect. The program does the
-// sign-in, not the page: it keeps the tokens of the provider, and gives the
-// browser only a random cookie.
+// Package signin signs users in. A [Service] serves the calls and pages to sign
+// in and out, and says who sent a request. It gives the browser only a random
+// cookie, and keeps a [Login] for it.
 //
-// A [Service] serves the pages to sign in and out, and says who sent a
-// request. A person has a [Login], which the provider confirms again from time
-// to time, so a user that is blocked there loses the access here too. Another
-// program sends an access token of the provider instead of a cookie.
+// EVCore signs the users in itself, with the passwords of its [Accounts], or
+// an OpenID Connect provider does. Either one confirms the user of a login
+// again from time to time, so a user that is blocked there loses the access
+// here too.
 //
-// The provider is the Keycloak of the package, or any other OpenID Connect
-// provider.
+// Another program sends a token instead of a cookie: see [NewToken]. With a
+// provider, it can also send an access token of the provider.
 package signin
 
 import (
@@ -18,17 +18,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
-	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/evcorehq/evcore/backend/internal/user"
-	"golang.org/x/oauth2"
 )
 
-// The pages of the sign-in. They are under /auth, where Keycloak also is, so
-// the realm needs no address of the host.
+// The calls and pages of the sign-in.
 const (
 	startPath     = "/auth/csms/sign-in"
 	callbackPath  = "/auth/csms/callback"
@@ -61,11 +57,9 @@ const (
 type Config struct {
 	// PublicURL is the address of the CSMS in the browser, without a path.
 	PublicURL string
-	// Issuer is the address of the provider in its tokens.
-	Issuer string
-	// DiscoveryURL is where this program reaches the provider. It differs
-	// from Issuer for the Keycloak on the same host.
-	DiscoveryURL string
+	// Issuer is the address of the OpenID Connect provider. It is empty when
+	// EVCore signs the users in itself: then the other fields are not used.
+	Issuer       string
 	ClientID     string
 	ClientSecret string
 	// APIAudience is the audience of the access tokens that other programs
@@ -74,46 +68,62 @@ type Config struct {
 	APIAudience string
 }
 
+// Stores keep what the sign-in needs.
+type Stores struct {
+	Logins   Store
+	Accounts Accounts
+	Programs Programs
+}
+
 // Service signs users in and out. Build it with [New]. It is safe for
 // concurrent use.
 type Service struct {
 	store    Store
-	provider *provider
+	programs Programs
+	source   source
 	now      func() time.Time
 	logger   *slog.Logger
-	config   Config
+	// publicURL is the one of [Config].
+	publicURL string
 }
 
-// attempt is a sign-in in progress. The browser keeps it in a cookie.
-type attempt struct {
-	State    string `json:"state"`
-	Nonce    string `json:"nonce"`
-	Verifier string `json:"verifier"`
+// source is who knows the users: the accounts of EVCore, or a provider.
+type source interface {
+	// register adds the calls and pages that start a login.
+	register(mux *http.ServeMux, service *Service)
+	// renew confirms the user of login. It returns [ErrSignedOut] when the
+	// user has to sign in again.
+	renew(ctx context.Context, login Login) (Login, error)
+	// bearer returns the user of an access token, or [ErrSignedOut].
+	bearer(ctx context.Context, accessToken string) (user.User, error)
+	// signOutURL returns the page that signs the user out there, if any.
+	signOutURL(ctx context.Context, login Login) (string, error)
 }
 
-// New returns a service that keeps its logins in store.
+// New returns a service that keeps its data in stores.
 func New(
-	config Config, store Store, now func() time.Time, logger *slog.Logger,
+	config Config, stores Stores, now func() time.Time, logger *slog.Logger,
 ) *Service {
+	var from source = newLocal(stores.Accounts, now)
+	if config.Issuer != "" {
+		from = newProvider(config)
+	}
+
 	return &Service{
-		store: store, provider: newProvider(config), now: now, logger: logger,
-		config: config,
+		store: stores.Logins, programs: stores.Programs, source: from,
+		now: now, logger: logger, publicURL: config.PublicURL,
 	}
 }
 
-// Register adds the pages of the sign-in to mux.
+// Register adds the calls and pages of the sign-in to mux.
 func (s *Service) Register(mux *http.ServeMux) {
-	mux.HandleFunc(get+startPath, s.start)
-	mux.HandleFunc(get+callbackPath, s.callback)
 	mux.HandleFunc("POST "+signOutPath, s.signOut)
-	mux.Handle(get+signedOutPath, http.RedirectHandler(
-		home, http.StatusSeeOther,
-	))
+	s.source.register(mux, s)
 }
 
 // User returns who sent the request, or [ErrSignedOut]. A browser sends the
-// cookie of its login, and another program an access token of the provider. A
-// request with both counts as one of a program.
+// cookie of its login, and another program a token. A request with both counts
+// as one of a program.
 func (s *Service) User(request *http.Request) (user.User, error) {
 	authorization := request.Header.Get("Authorization")
 	if authorization == "" {
@@ -125,7 +135,7 @@ func (s *Service) User(request *http.Request) (user.User, error) {
 		return user.User{}, ErrSignedOut
 	}
 
-	found, err := s.provider.bearer(request.Context(), accessToken)
+	found, err := s.programUser(request.Context(), accessToken)
 	if errors.Is(err, ErrSignedOut) {
 		s.logger.InfoContext(request.Context(), "an access token was refused",
 			slog.Any(errorField, err))
@@ -134,9 +144,20 @@ func (s *Service) User(request *http.Request) (user.User, error) {
 	return found, err
 }
 
-// browserUser returns the user of the login in the cookie. The provider
-// confirms the user every few minutes, so a change of a role reaches an open
-// page.
+// programUser returns the program that has the token.
+func (s *Service) programUser(
+	ctx context.Context, accessToken string,
+) (user.User, error) {
+	if !strings.HasPrefix(accessToken, tokenPrefix) {
+		return s.source.bearer(ctx, accessToken)
+	}
+
+	//nolint:wrapcheck // it says enough
+	return s.programs.User(ctx, keyOf(accessToken))
+}
+
+// browserUser returns the user of the login in the cookie. The source confirms
+// the user every few minutes, so a change of a role reaches an open page.
 func (s *Service) browserUser(request *http.Request) (user.User, error) {
 	cookie, err := request.Cookie(s.cookieName(loginCookie))
 	if err != nil {
@@ -160,7 +181,7 @@ func (s *Service) browserUser(request *http.Request) (user.User, error) {
 			return login, nil
 		}
 
-		return s.provider.renew(ctx, login)
+		return s.source.renew(ctx, login)
 	})
 	if err != nil {
 		return user.User{}, fmt.Errorf("renew the login: %w", err)
@@ -169,89 +190,21 @@ func (s *Service) browserUser(request *http.Request) (user.User, error) {
 	return login.User, nil
 }
 
-// start sends the browser to the provider.
-func (s *Service) start(writer http.ResponseWriter, request *http.Request) {
-	// The browser keeps the cookies of each host name apart, and the provider
-	// sends it back to the public one.
-	_, host, _ := strings.Cut(s.config.PublicURL, "://")
-	if request.Host != host {
-		http.Redirect(
-			writer, request, s.config.PublicURL+startPath, http.StatusSeeOther,
-		)
-
-		return
-	}
-
-	found, err := s.provider.endpoints(request.Context())
-	if err != nil {
-		s.fail(writer, request, http.StatusBadGateway, err)
-
-		return
-	}
-
-	state, _ := newCookieValue()
-	nonce, _ := newCookieValue()
-	started := attempt{
-		State: state, Nonce: nonce, Verifier: oauth2.GenerateVerifier(),
-	}
-
-	value, err := json.Marshal(started)
-	if err != nil {
-		s.fail(writer, request, http.StatusInternalServerError, err)
-
-		return
-	}
-
-	http.SetCookie(writer, s.newCookie(
-		attemptCookie, url.QueryEscape(string(value)),
-		int(attemptTime.Seconds()),
-	))
-	http.Redirect(writer, request, found.oauth.AuthCodeURL(
-		started.State, oidc.Nonce(started.Nonce),
-		oauth2.S256ChallengeOption(started.Verifier),
-	), http.StatusSeeOther)
-}
-
-// callback receives the browser from the provider, and signs the user in.
-func (s *Service) callback(writer http.ResponseWriter, request *http.Request) {
-	started, ok := s.attemptOf(request)
-	if !ok || request.FormValue("state") != started.State {
-		s.fail(writer, request, http.StatusBadRequest, errUnknownAttempt)
-
-		return
-	}
-
-	http.SetCookie(writer, s.newCookie(attemptCookie, "", deleteCookie))
-
-	if refusal := request.FormValue(errorField); refusal != "" {
-		s.fail(writer, request, http.StatusForbidden, fmt.Errorf(
-			"%w: %q", errRefused, refusal,
-		))
-
-		return
-	}
-
-	login, err := s.provider.exchange(
-		request.Context(), request.FormValue("code"), started,
-	)
-	if err != nil {
-		s.fail(writer, request, http.StatusBadGateway, err)
-
-		return
-	}
-
+// open gives the browser a login.
+func (s *Service) open(
+	writer http.ResponseWriter, request *http.Request, login Login,
+) error {
 	value, key := newCookieValue()
 
-	err = s.store.Add(request.Context(), key, login)
+	err := s.store.Add(request.Context(), key, login)
 	if err != nil {
-		s.fail(writer, request, http.StatusInternalServerError, err)
-
-		return
+		return fmt.Errorf("add the login: %w", err)
 	}
 
-	// The provider ends the login, not the cookie.
+	// The login ends in the database, not the cookie.
 	http.SetCookie(writer, s.newCookie(loginCookie, value, untilTheEnd))
-	http.Redirect(writer, request, home, http.StatusSeeOther)
+
+	return nil
 }
 
 // signOut ends the login here, and returns the page that ends it at the
@@ -292,7 +245,7 @@ func (s *Service) end(ctx context.Context, key Key) (string, error) {
 		return "", fmt.Errorf("delete the login: %w", err)
 	}
 
-	next, err := s.provider.signOutURL(ctx, login)
+	next, err := s.source.signOutURL(ctx, login)
 	if err != nil {
 		// The user is signed out here, which is what they asked for.
 		s.logger.WarnContext(ctx, "the provider did not sign the user out",
@@ -306,11 +259,6 @@ func (s *Service) end(ctx context.Context, key Key) (string, error) {
 	return next, nil
 }
 
-var (
-	errUnknownAttempt = errors.New("no sign-in with this state is in progress")
-	errRefused        = errors.New("the provider refused the sign-in")
-)
-
 // fail logs err, and shows the user a page without the details.
 func (s *Service) fail(
 	writer http.ResponseWriter, request *http.Request, status int, err error,
@@ -319,28 +267,9 @@ func (s *Service) fail(
 		slog.Any(errorField, err))
 	writer.Header().Set("Cache-Control", "no-store")
 	http.Error(
-		writer, "The sign-in failed. Open "+s.config.PublicURL+
+		writer, "The sign-in failed. Open "+s.publicURL+
 			" and try again.\nThe log of evcore-csms has the reason.", status,
 	)
-}
-
-// attemptOf returns the sign-in that the browser started.
-func (s *Service) attemptOf(request *http.Request) (attempt, bool) {
-	var started attempt
-
-	cookie, err := request.Cookie(s.cookieName(attemptCookie))
-	if err != nil {
-		return started, false
-	}
-
-	value, err := url.QueryUnescape(cookie.Value)
-	if err != nil {
-		return started, false
-	}
-
-	err = json.Unmarshal([]byte(value), &started)
-
-	return started, err == nil && started.State != ""
 }
 
 // newCookie returns a cookie that no script and no other site can use.
@@ -369,22 +298,5 @@ func (s *Service) cookieName(name string) string {
 }
 
 func (s *Service) secure() bool {
-	return strings.HasPrefix(s.config.PublicURL, secureScheme)
-}
-
-// addQuery returns address with more query parameters.
-func addQuery(address string, more map[string]string) (string, error) {
-	parsed, err := url.Parse(address)
-	if err != nil {
-		return "", fmt.Errorf("read the address of the provider: %w", err)
-	}
-
-	query := parsed.Query()
-	for name, value := range more {
-		query.Set(name, value)
-	}
-
-	parsed.RawQuery = query.Encode()
-
-	return parsed.String(), nil
+	return strings.HasPrefix(s.publicURL, secureScheme)
 }

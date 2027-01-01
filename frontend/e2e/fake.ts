@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { permissions } from '../src/lib/permissions.ts';
-import type { Grant, Permission } from '../src/lib/session.svelte.ts';
+import type { Grant, Permission, User } from '../src/lib/session.svelte.ts';
 
 interface Call {
     method: string;
@@ -122,16 +122,15 @@ const users = [
         createdAt: '2026-05-04T10:00:00Z',
         keycloakAdmin: false,
     },
+];
+
+const programs = [
     {
-        id: 'u3',
-        name: 'root',
-        email: '',
-        firstName: '',
-        lastName: '',
-        enabled: true,
-        roles: [],
+        id: 'p1',
+        name: 'billing',
+        roles: ['viewer'],
         createdAt: '2026-05-04T10:00:00Z',
-        keycloakAdmin: true,
+        expiresAt: null,
     },
 ];
 
@@ -218,12 +217,16 @@ const answers: Record<string, unknown> = {
     'GET /users': { users, nextPageToken: '' },
     'POST /users': { user: users[1], password: 'the-first-password' },
     'POST /users/u2/password': { password: 'the-new-password' },
+    'GET /programs': { programs, nextPageToken: '' },
+    'POST /programs': { program: programs[0], token: 'evcore_TOKEN' },
     'GET /roles': { roles: listed },
     'GET /audit': { entries: [entry], nextPageToken: '' },
 };
 
 /** The answers of a CSMS, because none runs in these tests. */
 export class FakeCsms {
+    /** Who is signed in. */
+    user: User | null = null;
     /** Every call to the API, in order. */
     readonly calls: Call[] = [];
     /** The errors on the console of the browser. */
@@ -242,9 +245,14 @@ export class FakeCsms {
     }
 
     /** Opens a page for a user. */
-    async open(path: string, me: unknown, status = 200): Promise<void> {
+    async open(
+        path: string,
+        user: User | null,
+        { managesUsers = true, status = 200 } = {},
+    ): Promise<void> {
+        this.user = user;
         await this.#page.route('/api/me', (route) =>
-            route.fulfill({ status, json: me }),
+            route.fulfill({ status, json: { user: this.user, managesUsers } }),
         );
         await this.#page.route('/api/v1/**', (route) => this.#answer(route));
         await this.#page.goto(path, { waitUntil: 'networkidle' });
@@ -254,8 +262,6 @@ export class FakeCsms {
         return this.open(path, {
             name: 'ana',
             grants: [everywhere(roles[role])],
-            managesUsers: true,
-            console: '',
         });
     }
 

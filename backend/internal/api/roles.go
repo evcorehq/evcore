@@ -66,25 +66,12 @@ func (h *handler) setRole(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
-	err = h.saveRole(ctx, role)
+	err = h.roles.Set(ctx, role)
 	if err != nil {
-		return answer{}, err
+		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
 	return found(newRole(role)), nil
-}
-
-// saveRole adds a role, or replaces it. A role in Keycloak alone allows
-// nothing, so a second try completes one that failed halfway.
-func (h *handler) saveRole(ctx context.Context, role user.Role) error {
-	if h.directory != nil {
-		err := h.directory.DefineRole(ctx, role)
-		if err != nil {
-			return err //nolint:wrapcheck // it says enough
-		}
-	}
-
-	return h.roles.Set(ctx, role) //nolint:wrapcheck // it says enough
 }
 
 // scope returns where the role counts.
@@ -122,15 +109,6 @@ func (h *handler) deleteRole(request *http.Request) (answer, error) {
 	err = mayGive(callerOf(ctx), []user.Role{role})
 	if err != nil {
 		return answer{}, err
-	}
-
-	// Keycloak comes first: with a new role of the same name, the users that
-	// still have the old one would get its permissions.
-	if h.directory != nil {
-		err = h.directory.ForgetRole(ctx, name)
-		if err != nil {
-			return answer{}, err //nolint:wrapcheck // it says enough
-		}
 	}
 
 	return done(), h.roles.Remove(ctx, name)

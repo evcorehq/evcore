@@ -6,8 +6,8 @@ import "github.com/evcorehq/evcore/backend/internal/web"
 
 Only this module can import this package.
 
-Package web answers the browser: the files of the frontend, the JSON API, the
-sign-in and the Keycloak of the package.
+Package web answers the browser: the files of the frontend, the JSON API and the
+sign-in.
 
 Everything has one address, so the browser needs no other host and the site
 needs no Node. The files of the frontend are static: the program serves them

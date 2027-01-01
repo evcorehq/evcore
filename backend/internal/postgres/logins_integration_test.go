@@ -28,10 +28,12 @@ func newKey(value string) signin.Key {
 
 // newLogin returns a login with every field set.
 func newLogin() signin.Login {
+	now := time.Now().Truncate(time.Second)
+
 	return signin.Login{
-		CheckedUntil: time.Now().Truncate(time.Second),
+		CheckedUntil: now, ExpiresAt: now.Add(time.Hour),
 		User: user.User{
-			Subject: "7f3a", Name: "ana", Granted: nil,
+			Subject: "7f3a", Name: accountName, Granted: nil,
 			Roles: []string{user.RoleOperator, "offline_access"},
 		},
 		RefreshToken: "refresh", IDToken: "id",
@@ -42,7 +44,9 @@ func newLogin() signin.Login {
 // the zone of the session.
 func sameLogin(got, want signin.Login) bool {
 	equalTime := got.CheckedUntil.Equal(want.CheckedUntil)
+	equalTime = equalTime && got.ExpiresAt.Equal(want.ExpiresAt)
 	got.CheckedUntil, want.CheckedUntil = time.Time{}, time.Time{}
+	got.ExpiresAt, want.ExpiresAt = time.Time{}, time.Time{}
 
 	return equalTime && reflect.DeepEqual(got, want)
 }
@@ -133,35 +137,6 @@ func TestLogins_Renew(t *testing.T) {
 	got, err := logins.Get(t.Context(), key)
 	if err != nil || !sameLogin(got, want) {
 		t.Errorf("Get = %+v, %v; want %+v", got, err, want)
-	}
-}
-
-// After a change of a user, the provider has to say again who they are.
-func TestLogins_Recheck(t *testing.T) {
-	t.Parallel()
-
-	logins, key := postgres.NewLogins(testdb.Pool(t)), newKey(cookie)
-	login := newLogin()
-	login.CheckedUntil = login.CheckedUntil.Add(time.Hour)
-
-	err := logins.Add(t.Context(), key, login)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, test := range []struct {
-		subject string
-		due     bool
-	}{{"another", false}, {login.User.Subject, true}} {
-		err := logins.Recheck(t.Context(), test.subject)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		got, err := logins.Get(t.Context(), key)
-		if err != nil || got.CheckedUntil.Before(time.Now()) != test.due {
-			t.Errorf("after %s: %v, %v", test.subject, got.CheckedUntil, err)
-		}
 	}
 }
 

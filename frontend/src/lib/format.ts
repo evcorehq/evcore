@@ -51,3 +51,6 @@ export function toInput(text: string | null): string {
 export function fromInput(text: string): string | null {
     return text === '' ? null : new Date(text).toISOString();
 }
+
+/** What the name of a user or a program looks like, for an input. */
+export const namePattern = '[A-Za-z0-9][A-Za-z0-9._@+\\-]*';

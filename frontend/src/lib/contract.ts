@@ -223,10 +223,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List the users, ordered by their names
-         * @description Without the programs, which are clients in Keycloak.
-         */
+        /** List the users, ordered by their names */
         get: operations['listUsers'];
         put?: never;
         /**
@@ -277,6 +274,47 @@ export interface paths {
          */
         post: operations['resetPassword'];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    '/programs': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the programs, ordered by their names */
+        get: operations['listPrograms'];
+        put?: never;
+        /**
+         * Add a program
+         * @description The answer has the token that the program sends in the header Authorization, after the word Bearer. No other call returns it. Nobody can give a program more rights than they have.
+         */
+        post: operations['createProgram'];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    '/programs/{id}': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a program
+         * @description Its token stops working at once. Nobody can delete a program with more rights than they have.
+         */
+        delete: operations['deleteProgram'];
         options?: never;
         head?: never;
         patch?: never;
@@ -617,7 +655,7 @@ export interface components {
             roles: string[];
         };
         NewUser: {
-            /** @description What the user signs in with. It cannot change. */
+            /** @description What the user signs in with, in lower case: a-z, 0-9 and . _ @ + -. It cannot change. */
             name: string;
             email?: string;
             firstName?: string;
@@ -635,7 +673,10 @@ export interface components {
             roles: string[];
             /** Format: date-time */
             createdAt: string;
-            /** @description An administrator of Keycloak, that only its console can change. */
+            /**
+             * @deprecated
+             * @description Always false, because Keycloak is not in the package.
+             */
             keycloakAdmin: boolean;
         };
         Users: {
@@ -646,6 +687,35 @@ export interface components {
         CreatedUser: {
             user: components['schemas']['User'];
             password: string;
+        };
+        NewProgram: {
+            /** @description In lower case: a-z, 0-9 and . _ @ + -. */
+            name: string;
+            /** @description The names of the roles. The program may do what any allows. */
+            roles: string[];
+            /**
+             * Format: date-time
+             * @description When the token stops working. Null or missing is never.
+             */
+            expiresAt?: string | null;
+        };
+        Program: {
+            id: string;
+            name: string;
+            roles: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+        };
+        Programs: {
+            programs: components['schemas']['Program'][];
+            /** @description The pageToken of the next page. Empty on the last one. */
+            nextPageToken: string;
+        };
+        CreatedProgram: {
+            program: components['schemas']['Program'];
+            token: string;
         };
         Password: {
             password: string;
@@ -678,7 +748,7 @@ export interface components {
         StationFilter: string;
         /** @description Only the sessions that did not end. */
         OpenFilter: boolean;
-        /** @description The ID of the user in Keycloak. */
+        /** @description The ID of the user. */
         UserID: string;
         RoleName: string;
         /** @description Only the users with this text in a name or the email address. */
@@ -1308,7 +1378,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The ID of the user in Keycloak. */
+                /** @description The ID of the user. */
                 id: components['parameters']['UserID'];
             };
             cookie?: never;
@@ -1336,7 +1406,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The ID of the user in Keycloak. */
+                /** @description The ID of the user. */
                 id: components['parameters']['UserID'];
             };
             cookie?: never;
@@ -1369,7 +1439,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The ID of the user in Keycloak. */
+                /** @description The ID of the user. */
                 id: components['parameters']['UserID'];
             };
             cookie?: never;
@@ -1395,7 +1465,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The ID of the user in Keycloak. */
+                /** @description The ID of the user. */
                 id: components['parameters']['UserID'];
             };
             cookie?: never;
@@ -1415,6 +1485,91 @@ export interface operations {
             403: components['responses']['Error'];
             404: components['responses']['Error'];
             409: components['responses']['Error'];
+            503: components['responses']['Error'];
+        };
+    };
+    listPrograms: {
+        parameters: {
+            query?: {
+                /** @description The most items that the answer may have. */
+                pageSize?: components['parameters']['PageSize'];
+                /** @description The nextPageToken of the page before. */
+                pageToken?: components['parameters']['PageToken'];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the programs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Programs'];
+                };
+            };
+            400: components['responses']['Error'];
+            401: components['responses']['Error'];
+            403: components['responses']['Error'];
+            503: components['responses']['Error'];
+        };
+    };
+    createProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                'application/json': components['schemas']['NewProgram'];
+            };
+        };
+        responses: {
+            /** @description The new program. */
+            201: {
+                headers: {
+                    /** @description The path of what the call made. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['CreatedProgram'];
+                };
+            };
+            400: components['responses']['Error'];
+            401: components['responses']['Error'];
+            403: components['responses']['Error'];
+            409: components['responses']['Error'];
+            503: components['responses']['Error'];
+        };
+    };
+    deleteProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The ID of the program. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The program is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components['responses']['Error'];
+            403: components['responses']['Error'];
+            404: components['responses']['Error'];
             503: components['responses']['Error'];
         };
     };

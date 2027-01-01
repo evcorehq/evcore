@@ -7,12 +7,13 @@ package gen
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"time"
 )
 
 const getLogin = `-- name: GetLogin :one
-SELECT key, subject, name, refresh_token, id_token, checked_until, roles FROM csms.login
+SELECT key, subject, name, refresh_token, id_token, checked_until, roles, expires_at FROM csms.login
 WHERE key = $1
 `
 
@@ -27,12 +28,13 @@ func (q *Queries) GetLogin(ctx context.Context, key []byte) (CsmsLogin, error) {
 		&i.IDToken,
 		&i.CheckedUntil,
 		&i.Roles,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
 
 const lockLogin = `-- name: LockLogin :one
-SELECT key, subject, name, refresh_token, id_token, checked_until, roles FROM csms.login
+SELECT key, subject, name, refresh_token, id_token, checked_until, roles, expires_at FROM csms.login
 WHERE key = $1
 FOR UPDATE
 `
@@ -48,25 +50,15 @@ func (q *Queries) LockLogin(ctx context.Context, key []byte) (CsmsLogin, error) 
 		&i.IDToken,
 		&i.CheckedUntil,
 		&i.Roles,
+		&i.ExpiresAt,
 	)
 	return i, err
-}
-
-const recheckLogins = `-- name: RecheckLogins :exec
-UPDATE csms.login
-SET checked_until = now()
-WHERE subject = $1 AND checked_until > now()
-`
-
-func (q *Queries) RecheckLogins(ctx context.Context, subject string) error {
-	_, err := q.db.ExecContext(ctx, recheckLogins, subject)
-	return err
 }
 
 const removeLogin = `-- name: RemoveLogin :one
 DELETE FROM csms.login
 WHERE key = $1
-RETURNING key, subject, name, refresh_token, id_token, checked_until, roles
+RETURNING key, subject, name, refresh_token, id_token, checked_until, roles, expires_at
 `
 
 func (q *Queries) RemoveLogin(ctx context.Context, key []byte) (CsmsLogin, error) {
@@ -80,6 +72,7 @@ func (q *Queries) RemoveLogin(ctx context.Context, key []byte) (CsmsLogin, error
 		&i.IDToken,
 		&i.CheckedUntil,
 		&i.Roles,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -96,11 +89,13 @@ func (q *Queries) RemoveUnusedLogins(ctx context.Context) error {
 
 const setLogin = `-- name: SetLogin :exec
 INSERT INTO csms.login (
-    key, subject, name, roles, refresh_token, id_token, checked_until
+    key, subject, name, roles, refresh_token, id_token, checked_until,
+    expires_at
 )
 VALUES (
     $1, $2, $3, $4,
-    $5, $6, $7
+    $5, $6, $7,
+    $8
 )
 ON CONFLICT (key) DO UPDATE
 SET
@@ -109,7 +104,8 @@ SET
     roles = excluded.roles,
     refresh_token = excluded.refresh_token,
     id_token = excluded.id_token,
-    checked_until = excluded.checked_until
+    checked_until = excluded.checked_until,
+    expires_at = excluded.expires_at
 `
 
 type SetLoginParams struct {
@@ -120,6 +116,7 @@ type SetLoginParams struct {
 	RefreshToken string
 	IDToken      string
 	CheckedUntil time.Time
+	ExpiresAt    sql.NullTime
 }
 
 func (q *Queries) SetLogin(ctx context.Context, arg SetLoginParams) error {
@@ -131,6 +128,7 @@ func (q *Queries) SetLogin(ctx context.Context, arg SetLoginParams) error {
 		arg.RefreshToken,
 		arg.IDToken,
 		arg.CheckedUntil,
+		arg.ExpiresAt,
 	)
 	return err
 }

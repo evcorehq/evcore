@@ -148,11 +148,6 @@ func explainEngine(refusal *status.Status) (int, string) {
 	}
 }
 
-// errorOf is an error in the log.
-func errorOf(err error) slog.Attr {
-	return slog.Any(errorField, err)
-}
-
 func writeError(writer http.ResponseWriter, code int, message string) {
 	writeJSON(writer, code, map[string]string{errorField: message})
 }

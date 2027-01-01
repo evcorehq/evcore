@@ -26,6 +26,11 @@ const usage = `usage:
   csms token remove ID          remove a token
   csms token list               print every token
   csms session list             print the last 50 charging sessions
+  csms user add [flags] NAME    add a user, and print the first password
+      -role ROLE                admin, operator, viewer or one of your own;
+                                repeat it for more than one
+  csms user password NAME       give a user a new password, and end a lock
+  csms user list                print every user
   csms authority create FOLDER HOST
                                 make a certificate authority for the stations,
                                 and certificates for the gateway at HOST`
@@ -53,6 +58,12 @@ func parse(args []string) (command, error) {
 		return withoutArguments(listTokens, args[commandWords:])
 	case "session list":
 		return withoutArguments(listSessions, args[commandWords:])
+	case "user add":
+		return parseUserAdd(args[commandWords:])
+	case "user password":
+		return parseUserPassword(args[commandWords:])
+	case "user list":
+		return withoutArguments(listUsers, args[commandWords:])
 	default:
 		return nil, errUsage
 	}

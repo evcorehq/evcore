@@ -12,8 +12,6 @@ const north = {
             sites: [1],
         },
     ],
-    managesUsers: true,
-    console: '',
 };
 
 test('a role counts only for the chosen sites', async ({ page }) => {

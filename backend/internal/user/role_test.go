@@ -64,9 +64,6 @@ func TestNewRole_Refuses(t *testing.T) {
 		{name: "a/b", description: "", permissions: nil},
 		{name: longName, description: "", permissions: nil},
 		{name: user.RoleAdmin, description: "", permissions: nil},
-		{name: user.RoleAPI, description: "", permissions: nil},
-		{name: user.RoleKeycloakAdmin, description: "", permissions: nil},
-		{name: "default-roles-evcore", description: "", permissions: nil},
 		{
 			name: support, description: strings.Repeat("ñ", longText),
 			permissions: nil,

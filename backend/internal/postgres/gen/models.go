@@ -10,6 +10,21 @@ import (
 	"time"
 )
 
+type CsmsAccount struct {
+	ID           string
+	Name         string
+	Email        string
+	FirstName    string
+	LastName     string
+	Enabled      bool
+	Roles        json.RawMessage
+	CreatedAt    time.Time
+	PasswordHash string
+	MustChange   bool
+	Failures     int32
+	LockedUntil  sql.NullTime
+}
+
 type CsmsAudit struct {
 	ID          int64
 	CreatedAt   time.Time
@@ -39,6 +54,16 @@ type CsmsLogin struct {
 	IDToken      string
 	CheckedUntil time.Time
 	Roles        json.RawMessage
+	ExpiresAt    sql.NullTime
+}
+
+type CsmsProgram struct {
+	ID        string
+	Name      string
+	Key       []byte
+	Roles     json.RawMessage
+	CreatedAt time.Time
+	ExpiresAt sql.NullTime
 }
 
 type CsmsRole struct {

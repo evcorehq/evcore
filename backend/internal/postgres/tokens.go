@@ -41,13 +41,11 @@ func (t *Tokens) Get(ctx context.Context, id token.ID) (token.Token, error) {
 // Set adds the token, or replaces the one with the same ID.
 func (t *Tokens) Set(ctx context.Context, tok token.Token) error {
 	err := t.queries.SetToken(ctx, gen.SetTokenParams{
-		ID:      string(tok.ID),
-		GroupID: string(tok.GroupID),
-		Holder:  tok.Holder,
-		Blocked: tok.Blocked,
-		ExpiresAt: sql.NullTime{
-			Time: tok.ExpiresAt, Valid: !tok.ExpiresAt.IsZero(),
-		},
+		ID:        string(tok.ID),
+		GroupID:   string(tok.GroupID),
+		Holder:    tok.Holder,
+		Blocked:   tok.Blocked,
+		ExpiresAt: toNullTime(tok.ExpiresAt),
 	})
 	if err != nil {
 		return fmt.Errorf("postgres: set token: %w", err)

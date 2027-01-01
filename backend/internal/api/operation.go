@@ -77,7 +77,7 @@ func callerOf(ctx context.Context) user.User {
 func (h *handler) operations() []operation {
 	return slices.Concat(
 		h.stationCalls(), h.siteAndTokenCalls(), h.recordCalls(),
-		h.userCalls(),
+		h.userCalls(), h.programCalls(),
 	)
 }
 
@@ -228,6 +228,23 @@ func (h *handler) userCalls() []operation {
 		{
 			h.answer(h.deleteRole), "deleteRole", "DELETE /roles/{name}",
 			everywhere(), user.WriteRoles,
+		},
+	}
+}
+
+func (h *handler) programCalls() []operation {
+	return []operation{
+		{
+			h.answer(h.listPrograms), "listPrograms", "GET /programs",
+			everywhere(), user.ReadUsers,
+		},
+		{
+			h.answer(h.createProgram), "createProgram", "POST /programs",
+			everywhere(), user.WriteUsers,
+		},
+		{
+			h.answer(h.deleteProgram), "deleteProgram",
+			"DELETE /programs/{id}", everywhere(), user.WriteUsers,
 		},
 	}
 }

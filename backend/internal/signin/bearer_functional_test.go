@@ -101,8 +101,9 @@ func TestService_RefusesAnAccessToken(t *testing.T) {
 		"another key": bearer + other.sign(map[string]any{
 			audienceClaim: audience, issuerClaim: client.provider.address,
 		}),
-		"no token":       bearer,
-		"another scheme": "Basic " + client.provider.sign(valid),
+		"an unknown program": bearer + "evcore_ABC",
+		"no token":           bearer,
+		"another scheme":     "Basic " + client.provider.sign(valid),
 	} {
 		got, err := client.authorized(header)
 		if !errors.Is(err, signin.ErrSignedOut) {

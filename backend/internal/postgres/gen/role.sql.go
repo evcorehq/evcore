@@ -64,10 +64,32 @@ func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
 }
 
 const removeRole = `-- name: RemoveRole :execrows
+WITH accounts AS (
+    UPDATE csms.account
+    SET roles = roles - $1::text
+    WHERE roles @> to_jsonb($1::text)
+),
+
+programs AS (
+    UPDATE csms.program
+    SET roles = roles - $1::text
+    WHERE roles @> to_jsonb($1::text)
+),
+
+rechecked AS (
+    UPDATE csms.login
+    SET checked_until = now()
+    WHERE
+        roles @> to_jsonb($1::text)
+        AND checked_until > now()
+)
+
 DELETE FROM csms.role
-WHERE name = $1
+WHERE role.name = $1
 `
 
+// RemoveRole also takes the role from everybody. With a new role of the same
+// name, they would get its permissions.
 func (q *Queries) RemoveRole(ctx context.Context, name string) (int64, error) {
 	result, err := q.db.ExecContext(ctx, removeRole, name)
 	if err != nil {

@@ -106,6 +106,8 @@ linters:
             # token is not a job for code of our own.
             - github.com/coreos/go-oidc/v3
             - golang.org/x/oauth2
+            # Argon2id, for the hashes of the passwords.
+            - golang.org/x/crypto/argon2
             # Timestamps in the answers of the Decider.
             - google.golang.org/protobuf
             # testdb for the integration tests: PostgreSQL 19 in

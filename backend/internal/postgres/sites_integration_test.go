@@ -142,7 +142,7 @@ func newChange() audit.Change {
 	return audit.Change{
 		Operation: "createStation", Target: "/stations",
 		User: user.User{
-			Subject: "7f3a", Name: "ana", Roles: nil, Granted: nil,
+			Subject: "7f3a", Name: accountName, Roles: nil, Granted: nil,
 		},
 	}
 }

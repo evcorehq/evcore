@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/evcorehq/evcore/backend/internal/signin"
 	"github.com/evcorehq/evcore/backend/internal/user"
@@ -16,15 +15,17 @@ type Users interface {
 	User(request *http.Request) (user.User, error)
 }
 
-// me is the user in the JSON API.
+// me says who uses the page.
 type me struct {
-	Name   string  `json:"name"`
-	Grants []grant `json:"grants"`
+	// User is null when nobody is signed in.
+	User *signedIn `json:"user"`
 	// ManagesUsers is false when another provider signs the users in.
 	ManagesUsers bool `json:"managesUsers"`
-	// Console is the page of Keycloak for its administrators. It is empty for
-	// the other users.
-	Console string `json:"console"`
+}
+
+type signedIn struct {
+	Name   string  `json:"name"`
+	Grants []grant `json:"grants"`
 }
 
 // grant is what one role allows, and where.
@@ -47,38 +48,30 @@ func grantsOf(roles []user.Role) []grant {
 	return grants
 }
 
-// newMe tells the page who is signed in: null when nobody is.
-func newMe(users Users, keycloak string) http.Handler {
+// newMe tells the page who is signed in.
+func newMe(users Users, managesUsers bool) http.Handler {
 	return http.HandlerFunc(func(
 		writer http.ResponseWriter, request *http.Request,
 	) {
 		writer.Header().Set(cacheControl, "no-store")
 
+		answer := me{User: nil, ManagesUsers: managesUsers}
 		found, err := users.User(request)
 
-		switch {
-		case errors.Is(err, signin.ErrSignedOut):
-			writeJSON(writer, nil)
-		case err != nil:
+		if err != nil && !errors.Is(err, signin.ErrSignedOut) {
 			writer.WriteHeader(http.StatusServiceUnavailable)
-		default:
-			answer := me{
-				Name: found.Name, Grants: grantsOf(found.Granted),
-				ManagesUsers: keycloak != "", Console: "",
-			}
-			if answer.ManagesUsers &&
-				slices.Contains(found.Roles, user.RoleKeycloakAdmin) {
-				answer.Console = keycloakConsole
-			}
 
-			writeJSON(writer, &answer)
+			return
 		}
+
+		if err == nil {
+			answer.User = &signedIn{
+				Name: found.Name, Grants: grantsOf(found.Granted),
+			}
+		}
+
+		writer.Header().Set("Content-Type", "application/json")
+
+		_ = json.NewEncoder(writer).Encode(answer)
 	})
-}
-
-// writeJSON answers with value. A browser that went away needs no answer.
-func writeJSON(writer http.ResponseWriter, value *me) {
-	writer.Header().Set("Content-Type", "application/json")
-
-	_ = json.NewEncoder(writer).Encode(value) //nolint:errchkjson // no reader
 }

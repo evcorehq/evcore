@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/evcorehq/evcore/backend/internal/session"
-	"github.com/evcorehq/evcore/backend/internal/testutil"
 	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
@@ -210,8 +209,8 @@ func TestAPI_GivesOnlyTheOwnSites(t *testing.T) {
 			"description": "", "permissions": ["stations.read"],
 			"builtIn": false, ` + atNorth + end, okay},
 		{
-			"POST /users/" + testutil.KeycloakAna + password, noBody, notYours,
-			refused,
+			post + tested.add(anaName, user.RoleViewer) + reset, noBody,
+			notYours, refused,
 		},
 	})
 	tested.do(addUser, `{"name": "eva", "enabled": true, "roles": ["new"]}`,

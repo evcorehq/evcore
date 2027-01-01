@@ -71,9 +71,6 @@ test('some users have no buttons', async ({ page }) => {
     await expect(page.getByRole('row', { name: /^ana/ })).toContainText(
         'This is you',
     );
-    await expect(page.getByRole('row', { name: /^root/ })).toContainText(
-        'Change it in Keycloak',
-    );
 });
 
 // The API refuses it too.
@@ -110,12 +107,11 @@ test('a search finds a user', async ({ page }) => {
 
 test('another provider manages its users', async ({ page }) => {
     const csms = new FakeCsms(page);
-    await csms.open('/users', {
-        name: 'ana',
-        grants: [everywhere(['users.read', 'users.write'])],
-        managesUsers: false,
-        console: '',
-    });
+    await csms.open(
+        '/users',
+        { name: 'ana', grants: [everywhere(['users.read', 'users.write'])] },
+        { managesUsers: false },
+    );
 
     await expect(page.getByText('manage them there')).toBeVisible();
     await expect(page.getByRole('button')).toHaveText(['Sign out']);
@@ -173,8 +169,6 @@ test('a role with few permissions sees few buttons', async ({ page }) => {
     await csms.open('/station?id=CP001', {
         name: 'eva',
         grants: [everywhere(['stations.read', 'charging.control'])],
-        managesUsers: true,
-        console: '',
     });
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('CP001');
@@ -188,5 +182,36 @@ test('a role with few permissions sees few buttons', async ({ page }) => {
     await expect(page.getByText('Sessions')).toBeHidden();
     // It asks for nothing that the user may not see.
     expect(csms.calls.map(({ path }) => path)).toEqual(['/stations/CP001']);
+    expect(csms.errors).toEqual([]);
+});
+
+test('a new program shows its token once', async ({ page }) => {
+    const csms = new FakeCsms(page);
+    await csms.openAs('admin', '/programs');
+
+    await expect(page.getByRole('row', { name: /^billing/ })).toContainText(
+        /viewer.*Never/,
+    );
+    await page.getByRole('button', { name: 'Add a program' }).click();
+    await page.keyboard.type('billing');
+    await page.getByLabel('viewer').check();
+    await page.getByRole('button', { name: 'Save the program' }).click();
+
+    await expect(page.getByText('evcore_TOKEN')).toBeVisible();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByText('evcore_TOKEN')).toBeHidden();
+
+    await page.getByRole('button', { name: 'Delete billing' }).click();
+    await page.getByRole('button', { name: 'Delete the program' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    expect(csms.changes()).toMatchObject([
+        {
+            method: 'POST',
+            path: '/programs',
+            body: { name: 'billing', roles: ['viewer'], expiresAt: null },
+        },
+        { method: 'DELETE', path: '/programs/p1' },
+    ]);
     expect(csms.errors).toEqual([]);
 });
