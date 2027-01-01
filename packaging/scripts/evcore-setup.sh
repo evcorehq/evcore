@@ -43,6 +43,10 @@ query() {
 start_postgresql() {
   mkdir -p "${data%/*}"
   install -d -m 0700 -o evcore-postgres -g evcore-postgres "${data}"
+  # The SELinux module of the package has the label of this folder.
+  if command -v restorecon >/dev/null; then
+    restorecon -R "${data}"
+  fi
 
   version="$("${postgresql}" version)" || fail "install PostgreSQL 16 or later"
 

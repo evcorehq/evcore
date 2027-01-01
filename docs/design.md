@@ -76,6 +76,9 @@ flowchart LR
   settings that EVCore needs are in the service, and win.
 - **An upgrade to another major version is a step of the operator**, with an
   export and an import. The README has the commands.
+- **SELinux stays on.** The policy of Red Hat limits PostgreSQL and Valkey to
+  their own folders. The `.rpm` adds a small module to it, `evcore.cil`, which
+  gives the folders of EVCore the same labels.
 
 ## Valkey
 

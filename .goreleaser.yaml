@@ -86,6 +86,9 @@ nfpms:
         dst: /usr/share/evcore/pg_hba.conf
       - src: packaging/valkey/queue.conf
         dst: /usr/share/evcore/queue.conf
+      - src: packaging/selinux/evcore.cil
+        dst: /usr/share/evcore/evcore.cil
+        packager: rpm
       - src: packaging/scripts/postgresql.sh
         dst: /usr/lib/evcore/postgresql
         file_info:
@@ -136,6 +139,8 @@ nfpms:
           - util-linux
           - postgresql-server >= 16
           - valkey
+          # semodule and restorecon, for SELinux.
+          - policycoreutils
     # After an upgrade of one of these files, the post-install script restarts
     # its service. rpm has no such trigger here: README.md says what to do.
     deb:
