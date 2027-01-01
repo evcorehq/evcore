@@ -42,6 +42,7 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 | `npm run lint && npm run check && npm test` | Lint, check the types, and load the page in a browser |
 | `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Node |
 | `packaging/test/test-package.sh <package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
+| `packaging/test/test-package-vm.sh <.rpm file>` | The same on a virtual machine with SELinux. Needs KVM and Go |
 | `shellcheck packaging/*/*.sh scripts/*.sh backend/scripts/*.sh` | Lint the scripts |
 | `bats scripts backend/scripts` | Test the scripts |
 | `npx markdownlint-cli@0.45.0 --config .markdownlint.json --ignore frontend/node_modules '**/*.md'` | Lint the Markdown files |

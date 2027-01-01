@@ -290,7 +290,8 @@ jobs:
           retention-days: 7
 
   # Each package is installed, used for a charge, upgraded and removed on a
-  # clean host with systemd.
+  # clean host with systemd: a container, or a virtual machine for Enterprise
+  # Linux, because a container has no SELinux.
   package-test:
     name: Package on ${{ matrix.image }} (${{ matrix.arch }})
     needs: packages
@@ -304,7 +305,7 @@ jobs:
         include:
           - { image: "debian:13", format: deb, arch: amd64 }
           - { image: "ubuntu:24.04", format: deb, arch: amd64 }
-          - { image: "rockylinux/rockylinux:9", format: rpm, arch: amd64 }
+          - { image: "Rocky Linux 9", format: rpm, arch: amd64 }
           - { image: "debian:13", format: deb, arch: arm64 }
     steps:
       - name: Checkout repository
@@ -322,5 +323,14 @@ jobs:
           name: packages-${{ github.run_number }}
           path: dist
 
+      - name: Install, charge, upgrade and remove on a virtual machine
+        if: ${{ matrix.format == 'rpm' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          sudo chmod 666 /dev/kvm
+          packaging/test/test-package-vm.sh dist/*_linux_${{ matrix.arch }}.rpm
+
       - name: Install, charge, upgrade and remove
+        if: ${{ matrix.format == 'deb' }}
         run: packaging/test/test-package.sh dist/*_linux_${{ matrix.arch }}.${{ matrix.format }} ${{ matrix.image }}
