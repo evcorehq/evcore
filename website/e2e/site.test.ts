@@ -79,6 +79,23 @@ test('the menus open below the header', async ({ page }) => {
     ).toBeVisible();
 });
 
+test('a menu closes after a link to a section of the same page', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto('platform/');
+    await page.getByRole('button', { name: 'Platform' }).click();
+    await page.getByRole('link', { name: 'Charging sessions' }).click();
+    await expect(page).toHaveURL(/platform\/#sessions$/);
+    await expect(page.locator('header .panel:popover-open')).toHaveCount(0);
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.getByRole('button', { name: 'Menu' }).click();
+    const menu = page.getByRole('navigation', { name: 'All pages' });
+    await menu.getByRole('link', { name: 'Charging sessions' }).click();
+    await expect(menu).toBeHidden();
+});
+
 test('an address without a page shows the page 404', async ({ page }) => {
     await page.goto('404.html');
     await expect(
@@ -145,6 +162,36 @@ test.describe('the measurement of visits', () => {
             page.getByRole('button', { name: 'Refuse' }).click(),
         ]);
         expect(await page.evaluate(() => document.cookie)).toBe('');
+        expect(others).toEqual([google]);
+    });
+
+    test('deletes old cookies after a no', async ({ page, baseURL }) => {
+        await visit(page, baseURL);
+        await page.evaluate(() => {
+            document.cookie = '_ga=GA1.1.1; path=/';
+        });
+        await page.getByRole('button', { name: 'Refuse' }).click();
+        expect(await page.evaluate(() => document.cookie)).toBe('');
+    });
+
+    test('does not keep an old yes when the browser cannot save the no', async ({
+        page,
+        baseURL,
+    }) => {
+        const others = await visit(page, baseURL);
+        await page.getByRole('button', { name: 'Accept' }).click();
+        await expect.poll(() => others).toEqual([google]);
+        await page.evaluate(() => {
+            Storage.prototype.setItem = () => {
+                throw new DOMException('full', 'QuotaExceededError');
+            };
+        });
+        await page.getByRole('button', { name: 'Cookie settings' }).click();
+        await Promise.all([
+            page.waitForEvent('load'),
+            page.getByRole('button', { name: 'Refuse' }).click(),
+        ]);
+        await expect(page.getByText('May we use the cookies')).toBeVisible();
         expect(others).toEqual([google]);
     });
 
