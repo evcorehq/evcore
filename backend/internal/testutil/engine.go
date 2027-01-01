@@ -162,7 +162,7 @@ func (administration) SetAuthorizationKey(
 	context.Context, *admin.SetAuthorizationKeyRequest,
 ) (*admin.SetAuthorizationKeyResponse, error) {
 	return &admin.SetAuthorizationKeyResponse{
-		AuthorizationKey: new(MadePassword),
+		AuthorizationKey: new(MadePassword), BasicAuthPassword: nil,
 	}, nil
 }
 
