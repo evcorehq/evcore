@@ -62,8 +62,8 @@ func (k *realKeycloak) admin(t *testing.T) console {
 		address: k.address + "/admin",
 		token: grant(
 			t, k.address+"/realms/master"+tokenPath, "", "", url.Values{
-				grantType: {passwordField}, "client_id": {"admin-cli"},
-				"username": {keycloakAdmin}, passwordField: {personPassword},
+				grantType: {passwordField}, clientField: {"admin-cli"},
+				usernameField: {keycloakAdmin}, passwordField: {personPassword},
 			},
 		),
 	}

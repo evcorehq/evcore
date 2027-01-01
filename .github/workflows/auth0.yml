@@ -1,0 +1,51 @@
+name: Auth0
+
+# Signs in with a real account at Auth0, to prove that EVCore works with an
+# online service too. It is not in CI, because it needs secrets and a service
+# that can be down.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/auth0.yml
+      - backend/internal/signin/**
+
+# The runs share one account, so they wait for each other.
+concurrency:
+  group: auth0
+
+permissions: {}
+
+jobs:
+  test:
+    name: Sign in with Auth0
+    # A pull request from a fork gets no secrets.
+    if: ${{ !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - name: Sign in, change the role, sign out and block the user
+        working-directory: backend
+        env:
+          AUTH0_DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
+          AUTH0_CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+        run: |
+          if [[ -z "${AUTH0_DOMAIN}" ]]; then
+            echo "::error::The secret AUTH0_DOMAIN is not set"
+            exit 1
+          fi
+          go test -count=1 -v -run 'TestService_WithAuth0' ./internal/signin
