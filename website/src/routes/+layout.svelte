@@ -1,7 +1,9 @@
 <script lang="ts">
     import '../app.css';
     import { page } from '$app/state';
+    import { asset } from '$app/paths';
     import Close from '#lib/components/Close.svelte';
+    import Consent from '#lib/components/Consent.svelte';
     import Footer from '#lib/components/Footer.svelte';
     import Header from '#lib/components/Header.svelte';
     import To from '#lib/components/To.svelte';
@@ -9,15 +11,16 @@
 
     const { children }: LayoutProps = $props();
 
-    const origin = 'https://evcorehq.github.io';
+    const origin = 'https://evcore.co';
 </script>
 
 <svelte:head>
     <link rel="canonical" href="{origin}{page.url.pathname}" />
+    <script type="module" src={asset('analytics.js')}></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="EVcore" />
     <meta property="og:url" content="{origin}{page.url.pathname}" />
-    <meta property="og:image" content="{origin}/evcore/preview.png" />
+    <meta property="og:image" content="{origin}/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
@@ -32,6 +35,7 @@
 </main>
 <Close />
 <Footer />
+<Consent />
 
 <style>
     aside {

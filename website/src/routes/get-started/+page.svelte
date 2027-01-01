@@ -8,11 +8,11 @@ cd evcore
 goreleaser release --snapshot --clean --skip=sign`;
 
     const install = `# Debian, Ubuntu
-sudo apt install ./evcore_*_linux_amd64.deb ./evcore-zitadel_*_amd64.deb
+sudo apt install ./dist/evcore_*_linux_amd64.deb ./dist/evcore-zitadel_*_amd64.deb
 
 # Red Hat, Rocky, Alma. Only version 9 needs the first line.
 sudo dnf module enable postgresql:16
-sudo dnf install ./evcore_*_linux_amd64.rpm ./evcore-zitadel-*.x86_64.rpm`;
+sudo dnf install ./dist/evcore_*_linux_amd64.rpm ./dist/evcore-zitadel-*.x86_64.rpm`;
 </script>
 
 <Top
@@ -35,7 +35,7 @@ sudo dnf install ./evcore_*_linux_amd64.rpm ./evcore-zitadel-*.x86_64.rpm`;
                     package for the sign-in comes from
                     <To href="https://github.com/evcorehq/evcore-zitadel">
                         evcore-zitadel
-                    </To>.
+                    </To>. Put it in <code>dist/</code> too.
                 </p>
             </div>
             <pre><code>{build}</code></pre>

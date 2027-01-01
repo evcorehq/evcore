@@ -173,6 +173,7 @@ export const footer: Group[] = [
             { name: 'Open source', href: '/open-source/' },
             { name: 'Roadmap', href: '/roadmap/' },
             { name: 'Contact', href: '/company/#contact' },
+            { name: 'Privacy', href: '/privacy/' },
         ],
     },
 ];

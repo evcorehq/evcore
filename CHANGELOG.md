@@ -33,7 +33,7 @@ with the section names of Conventional Changelog. The project follows
 - `EVCORE_OIDC_USERS_URL` is the page of your provider for the link **Users**, and
   `EVCORE_OIDC_PROXY_PATHS` the pages of it that EVCore forwards.
 - PostgreSQL 16 or later works, not only 19.
-- EVCore has a website: <https://evcorehq.github.io/evcore/>.
+- EVCore has a website: <https://evcore.co/>.
 - Zitadel can sign the users in, and other providers that do not have the roles in
   the claim `roles`. `EVCORE_OIDC_ROLES_CLAIM` names the claim, and
   `EVCORE_OIDC_SCOPES` what the sign-in asks for.

@@ -229,11 +229,31 @@ The Go module is in `backend/`:
 - **`website/` is SvelteKit too, apart from `frontend/`.** Its pages share a
   header, a footer and a style. The package does not have it, and the
   documentation stays in this repository.
-- **The pages have no script.** The menus are popovers of the browser.
+- **The pages are HTML and CSS.** The menus are popovers of the browser. The only
+  script is `static/analytics.js`.
 - **Its pictures come from the real screens**, with sample data.
-- **It loads nothing from another host**, and has no cookies and no analytics.
+- **It measures a visit only after the visitor accepts.** Before that, and after
+  a refusal, it loads nothing from another host and sets no cookie, as the cookie
+  guide of the Spanish data protection agency (AEPD) asks. So a visitor who
+  refuses is not counted. Consent for advertising is always denied.
+- **It counts only on `evcore.co`**, so a copy on another host does not.
 - **It says what is missing.** A feature that does not work yet is on the page
   Roadmap only, or the text says that it comes later.
+
+Google Analytics counts the pages, the scrolls, the downloads and the links to
+other sites by itself. The site also sends these events, and the page Privacy
+names what they hold:
+
+| Event | Parameters | When |
+| --- | --- | --- |
+| `click_link` | `link_text`, `link_url`, `link_place` | The visitor follows a link |
+| `open_github` | The same | The link goes to a repository of EVCore |
+| `open_menu` | `menu_name` | A menu of the header opens |
+| `read_section` | `section_name` | The title of a section is on the screen for a second |
+| `copy_code` | `code_text`, the first line | The visitor copies code |
+
+`open_github` and `copy_code` are key events in the property. A new parameter
+needs a custom dimension there.
 
 ## Sign-in
 
