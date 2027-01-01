@@ -314,16 +314,19 @@ var (
 	valueText = regexp.MustCompile(`\svalue="([^"]*)"`)
 )
 
-// readForm returns where the form of a page goes, and its fields with the name
-// and the password of the person.
+// readForm returns where the first form of a page goes, and its fields with the
+// name and the password of the person.
 func readForm(t *testing.T, page string) (string, url.Values) {
 	t.Helper()
 
 	// A form without an action goes to the address of its page.
-	formText := formTag.FindString(page)
-	if formText == "" {
+	start := formTag.FindStringIndex(page)
+	if start == nil {
 		t.Fatalf("no form in the page: %s", page)
 	}
+
+	// Auth0 has one more form for each other way to sign in, such as Google.
+	page, _, _ = strings.Cut(page[start[0]:], "</form>")
 
 	const every = -1
 
@@ -352,7 +355,7 @@ func readForm(t *testing.T, page string) (string, url.Values) {
 		form.Set(name, value)
 	}
 
-	return attribute(actionText, formText), form
+	return attribute(actionText, formTag.FindString(page)), form
 }
 
 // attribute returns what the group of pattern finds in text, or nothing.
