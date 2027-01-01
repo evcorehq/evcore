@@ -1,14 +1,15 @@
 /**
  * Takes the pictures of the website in ../website: each screen in light and
- * dark, with sample data, and the picture of a shared link.
+ * dark, with sample data.
  */
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';
 import { everywhere, FakeCsms, roles, usersUrl } from './fake.ts';
 
-const website = new URL('../../website/', import.meta.url);
-/** The same folder as a path, also when its name has spaces. */
-const folder = decodeURIComponent(website.pathname);
+/** The folder of the pictures, also when its name has spaces. */
+const folder = decodeURIComponent(
+    new URL('../../website/static/screens/', import.meta.url).pathname,
+);
 
 const sites = [
     { id: 1, name: 'North car park', city: 'Madrid' },
@@ -153,19 +154,12 @@ try {
             });
             await page.getByRole('table').first().waitFor();
             await page.screenshot({
-                path: `${folder}screens/${screen.name}-${colorScheme}.png`,
+                path: `${folder}${screen.name}-${colorScheme}.png`,
             });
             await page.close();
         }
         await context.close();
     }
-
-    const page = await browser.newPage({
-        viewport: { width: 1200, height: 630 },
-        colorScheme: 'light',
-    });
-    await page.goto(`${website.href}index.html`);
-    await page.screenshot({ path: `${folder}preview.png` });
 } finally {
     await browser.close();
     await server.close();

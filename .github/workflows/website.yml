@@ -1,7 +1,7 @@
 name: Website
 
-# A push to main publishes the public page in website/ on GitHub Pages:
-# https://evcorehq.github.io/evcore/
+# Checks the website in website/. A push to main also publishes it on GitHub
+# Pages: https://evcorehq.github.io/evcore/
 on:
   push:
     branches:
@@ -9,42 +9,74 @@ on:
     paths:
       - website/**
       - .github/workflows/website.yml
+  pull_request:
+    paths:
+      - website/**
+      - .github/workflows/website.yml
   workflow_dispatch:
 
-# A run that started to publish always finishes.
+# A run that started to publish always finishes. A new push to a pull request
+# cancels the run of the older commit.
 concurrency:
-  group: website
-  cancel-in-progress: false
+  group: website-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 jobs:
-  publish:
-    name: Publish
-    if: github.ref == 'refs/heads/main'
+  build:
+    name: Website
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: website/.nvmrc
 
-      - name: Upload the page
+      - name: Install the packages
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check the types
+        run: npm run check
+
+      - name: Build, and load each page in a browser
+        run: |
+          npx playwright install --with-deps chromium
+          npm test
+
+      - name: Upload the website
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: website
+          path: website/build
 
-      - name: Publish the page
+  publish:
+    name: Publish
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the website
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,370 @@
+/* The fonts come from this site, so a visit sends nothing to another host. */
+@font-face {
+    font-family: 'Inter';
+    src: url('./lib/fonts/inter.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'JetBrains Mono';
+    src: url('./lib/fonts/jetbrains-mono.woff2') format('woff2');
+    font-weight: 100 800;
+    font-display: swap;
+}
+
+:root {
+    --dark: #18171d;
+    --dark-raised: #2b2a31;
+    --dark-line: #403f47;
+    --dark-quiet: #b3b1bc;
+    --light: #fbfbfc;
+    --shade: #e8e7ec;
+    --line: #d9d7df;
+    --quiet: #626069;
+    --orange: #f2662b;
+    --violet: #6b3fc2;
+    --mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    --edge: clamp(1.25rem, 4vw, 3rem);
+    --glow-pale: linear-gradient(
+        155deg,
+        #f6f3f6 20%,
+        #ffb98e 55%,
+        #ee7fae 80%,
+        #a78be6
+    );
+
+    color-scheme: light;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
+    scroll-padding-block-start: 6rem;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    color: var(--dark);
+    background-color: var(--light);
+}
+
+main:focus {
+    outline: none;
+}
+
+:focus-visible {
+    outline: 3px solid var(--violet);
+    outline-offset: 3px;
+}
+
+.skip:not(:focus) {
+    position: absolute;
+    clip-path: inset(50%);
+}
+
+a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+}
+
+img,
+svg {
+    display: block;
+}
+
+h1,
+h2,
+h3 {
+    margin-block: 0;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+}
+
+h2 {
+    font-size: clamp(2.25rem, 5vw, 4rem);
+}
+
+h3 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+}
+
+p {
+    margin-block: 1rem 0;
+    text-wrap: pretty;
+}
+
+.inner {
+    position: relative;
+    width: 100%;
+    max-width: calc(70rem + 2 * var(--edge));
+    margin-inline: auto;
+    padding-inline: var(--edge);
+}
+
+.band {
+    position: relative;
+    padding-block: clamp(4.5rem, 9vw, 7.5rem);
+}
+
+.dark {
+    color: var(--light);
+    background-color: var(--dark);
+
+    :focus-visible {
+        outline-color: #c4a8ff;
+    }
+}
+
+.lede {
+    max-width: 44rem;
+    margin-block-start: 1.5rem;
+    font-size: clamp(1.125rem, 1.6vw, 1.3125rem);
+    color: var(--quiet);
+}
+
+.dark .lede,
+.dark .text {
+    color: var(--dark-quiet);
+}
+
+.text {
+    color: var(--quiet);
+}
+
+/* The small technical words above a title. */
+.label {
+    margin-block: 0 1.25rem;
+    font-family: var(--mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.label.mark::before {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    margin-inline-end: 0.625rem;
+    background: linear-gradient(135deg, var(--orange), #b13bb5);
+    content: '';
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2rem;
+    margin-block-start: 2.25rem;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.125rem;
+    border-radius: 0.25rem;
+    font-size: 1rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    color: var(--light);
+    background-color: var(--dark);
+
+    &:hover {
+        background-color: var(--dark-line);
+    }
+}
+
+.dark .button {
+    color: var(--dark);
+    background-color: var(--light);
+
+    &:hover {
+        background-color: var(--shade);
+    }
+}
+
+.more {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    &::after {
+        width: 0.4375rem;
+        height: 0.4375rem;
+        border: solid currentColor;
+        border-width: 2px 2px 0 0;
+        content: '';
+        rotate: 45deg;
+        transition: translate 150ms;
+    }
+
+    &:hover::after {
+        translate: 0.25rem 0;
+    }
+}
+
+/* A glow of colour under a raster of dots. */
+.glow {
+    position: relative;
+    /* A picture may stand out at the top only. */
+    clip-path: inset(-10rem 0 0);
+    isolation: isolate;
+    background:
+        radial-gradient(ellipse at 8% 15%, #6a4fd0, transparent 42%),
+        radial-gradient(ellipse at 38% 70%, #d8349c, transparent 40%),
+        radial-gradient(ellipse at 68% 35%, #f4622d, transparent 46%),
+        radial-gradient(ellipse at 100% 90%, #ffb27c, transparent 45%), #f3e6ec;
+
+    &::before {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(
+                circle,
+                rgb(255 255 255 / 0.62) 32%,
+                transparent 36%
+            )
+            0 0 / 6px 6px;
+        content: '';
+        mask-image: linear-gradient(100deg, rgb(0 0 0 / 0.25), #000);
+    }
+}
+
+/* Blocks and a raster of lines behind a band. */
+.blocks::before {
+    position: absolute;
+    inset: 0;
+    background-color: var(--shade);
+    content: '';
+    mask: url('./lib/blocks.svg') right top / max(100%, 90rem) auto no-repeat;
+}
+
+.blocks::after {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(rgb(24 23 29 / 0.035) 1px, transparent 1px) 0 0 / 1.5rem
+            1.5rem,
+        linear-gradient(90deg, rgb(24 23 29 / 0.035) 1px, transparent 1px) 0 0 /
+            1.5rem 1.5rem;
+    content: '';
+}
+
+.dark.blocks::before {
+    background-color: #24232a;
+}
+
+.blocks > .inner {
+    z-index: 1;
+}
+
+/* A section of text next to a picture or a list. */
+.split {
+    display: grid;
+    gap: 2rem 4rem;
+    align-items: start;
+
+    @media (width >= 56rem) {
+        grid-template-columns: 2fr 3fr;
+    }
+}
+
+.split > * {
+    min-width: 0;
+}
+
+.split + .split {
+    margin-block-start: clamp(4rem, 8vw, 6.5rem);
+}
+
+.split h2 {
+    font-size: clamp(2rem, 3.6vw, 2.75rem);
+}
+
+.split ul {
+    margin-block: 1.25rem 0;
+    padding-inline-start: 1.25rem;
+}
+
+.split li {
+    padding-block: 0.25rem;
+
+    &::marker {
+        color: var(--orange);
+    }
+}
+
+.picture {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+}
+
+/* A phone shows the top left part of a picture, so that its text is readable. */
+@media (width < 40rem) {
+    .picture {
+        aspect-ratio: 1;
+        object-fit: cover;
+        object-position: left top;
+    }
+}
+
+/* Items in columns with a line above each. */
+.columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 2.5rem 2rem;
+    margin-block-start: 3rem;
+}
+
+.columns > div {
+    padding-block-start: 1.5rem;
+    border-block-start: 1px solid var(--line);
+}
+
+.dark .columns > div {
+    border-color: var(--dark-line);
+}
+
+.columns h3 {
+    margin-block-start: 1rem;
+    font-size: 1.25rem;
+}
+
+.columns svg {
+    color: var(--orange);
+}
+
+pre {
+    margin: 1.25rem 0 0;
+    padding: 1.25rem 1.5rem;
+    overflow-x: auto;
+    border: 1px solid var(--dark-line);
+    color: var(--light);
+    background-color: var(--dark);
+    font-size: 0.875rem;
+    line-height: 1.7;
+}
+
+code {
+    font-family: var(--mono);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
