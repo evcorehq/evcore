@@ -24,6 +24,8 @@ with the section names of Conventional Changelog. The project follows
 
 - The distribution ships the security fixes of PostgreSQL and Valkey, so they
   need no release of this package.
+- The integration tests run on PostgreSQL 16, the oldest version that EVCore
+  supports. `testkit` v0.2.0 starts it.
 - By default, `make test-fuzz` runs each target for a number of inputs, not for
   a time. With a time, Go can fail when no input failed.
 
