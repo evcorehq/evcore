@@ -14,10 +14,10 @@ require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/evcorehq/ocppapi v0.6.1
 	github.com/evcorehq/tcsms v0.0.0-20261229061609-034f4bb58caa
-	github.com/evcorehq/testkit v0.1.0
+	github.com/evcorehq/testkit v0.2.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	golang.org/x/oauth2 v0.38.0
 	google.golang.org/grpc v1.86.0

@@ -108,7 +108,7 @@ linters:
             - golang.org/x/oauth2
             # Timestamps in the answers of the Decider.
             - google.golang.org/protobuf
-            # testdb for the integration tests: PostgreSQL 19 in
+            # testdb for the integration tests: PostgreSQL 16 in
             # Testcontainers (docs/testing.md section 5).
             - github.com/evcorehq/testkit
             # Tests only: the sign-in with a real Zitadel and a real Keycloak.
