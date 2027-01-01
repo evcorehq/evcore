@@ -293,8 +293,8 @@
     <p>
         The users with this role lose what it allows. Remove it at the sign-in
         provider too. If not, they get the rights of a later role with the same
-        name. EVCore learns of the removal when the provider confirms each login
-        again, so wait for that before you use the name again.
+        name. Logins and programs can keep the old role until their login or
+        token ends, so wait for that before you use the name again.
     </p>
 </Dialog>
 
