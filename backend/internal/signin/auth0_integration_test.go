@@ -265,8 +265,6 @@ func (a *realAuth0) bind(
 // with their list.
 func (a *realAuth0) clean(t *testing.T) {
 	t.Helper()
-	a.bind(t, "post-login", []map[string]any{})
-	a.bind(t, "credentials-exchange", []map[string]any{})
 
 	//nolint:tagliatelle // the names of Auth0
 	type item struct {
@@ -280,6 +278,14 @@ func (a *realAuth0) clean(t *testing.T) {
 	}
 
 	a.call(t, http.MethodGet, auth0Actions, nil, &actions)
+
+	// Auth0 deletes no action that a trigger runs. An account that never had
+	// an action has no triggers.
+	if len(actions.Actions) > 0 {
+		a.bind(t, "post-login", []map[string]any{})
+		a.bind(t, "credentials-exchange", []map[string]any{})
+	}
+
 	found := map[string][]item{auth0Actions: actions.Actions}
 
 	for _, path := range []string{
