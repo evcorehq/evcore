@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -345,7 +346,8 @@ func TestAPI_SecureStation(t *testing.T) {
 	t.Parallel()
 
 	const (
-		secured = `{"authorizationKey": %s, "basicAuthPassword": %s, "station": {
+		secured = `{"authorizationKey": %s, "basicAuthPassword": %s,
+			"station": {
 			"stationId": "CS001", "siteId": null, "protocol": "ocpp2.0.1",
 			"certificateSubject": {"serialNumber": "S2",
 				"organization": "Acme"},
@@ -385,8 +387,8 @@ func TestAPI_SecureStation(t *testing.T) {
 			"PUT /stations/CS001/security",
 			`{"securityProfile": 1, "newPassword": true}`,
 			fmt.Sprintf(
-				secured, `"`+testutil.MadeAuthorizationKey+`"`,
-				`"`+testutil.MadeBasicAuthPassword+`"`, withPassword,
+				secured, strconv.Quote(testutil.MadeAuthorizationKey),
+				strconv.Quote(testutil.MadeBasicAuthPassword), withPassword,
 			), okay,
 		},
 		{
@@ -398,10 +400,21 @@ func TestAPI_SecureStation(t *testing.T) {
 			noStation, missing,
 		},
 		{"PUT /stations/CP001/security", `{"profile": 0}`, "profile", wrong},
-		{"PUT /stations/CP001/security", `{}`, "securityProfile", wrong},
+	})
+}
+
+// Profile 0 lets a station connect without a password, so a caller that forgot
+// the profile gets an error.
+func TestAPI_SecureStation_NeedsAProfile(t *testing.T) {
+	t.Parallel()
+
+	const secure = "PUT /stations/CP001/security"
+
+	newClient(t).run([]step{
+		{secure, "{ }", "securityProfile is missing", wrong},
 		{
-			"PUT /stations/CP001/security", `{"securityProfile": null}`,
-			"securityProfile", wrong,
+			secure, `{"securityProfile": null}`,
+			"securityProfile is missing", wrong,
 		},
 	})
 }
@@ -427,7 +440,8 @@ func TestAPI_CreateStation(t *testing.T) {
 			addOne, `{"stationId": "A2", "securityProfile": 3,
 			"certificateSubject": {"serialNumber": "S1",
 				"organization": "Acme"}}`,
-			`{"authorizationKey": null, "basicAuthPassword": null, "station": {
+			`{"authorizationKey": null, "basicAuthPassword": null,
+				"station": {
 				"stationId": "A2", "securityProfile": 3,
 				"certificateSubject": {"serialNumber": "S1",
 					"organization": "Acme"}, ` + fields + `}}`,
