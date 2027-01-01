@@ -292,7 +292,8 @@
 >
     <p>
         The users with this role lose what it allows. Remove it at the sign-in
-        provider too, or they get a new role with the same name.
+        provider too. If not, they get the rights of a later role with the same
+        name.
     </p>
 </Dialog>
 
