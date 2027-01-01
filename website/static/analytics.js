@@ -26,6 +26,8 @@ function savedAnswer() {
 function answer(accepted) {
     banner.hidden = true;
     try {
+        // A full storage can refuse the new answer, so the old one goes first.
+        localStorage.removeItem(key);
         localStorage.setItem(
             key,
             JSON.stringify({ accepted, time: Date.now() }),
@@ -33,8 +35,14 @@ function answer(accepted) {
     } catch {
         // Without storage, the answer counts for this page only.
     }
-    if (accepted) measure();
-    else if (measuring) stop();
+    if (accepted) {
+        measure();
+        return;
+    }
+    if (measuring) gtag('consent', 'update', { analytics_storage: 'denied' });
+    deleteCookies();
+    // Only a new page load removes the script of Google.
+    if (measuring) location.reload();
 }
 
 // Google reads a command only as an "arguments" object, not as an array.
@@ -68,16 +76,13 @@ function measure() {
     document.head.append(script);
 }
 
-/** Deletes the cookies. Only a new page load removes the script of Google. */
-function stop() {
-    gtag('consent', 'update', { analytics_storage: 'denied' });
+function deleteCookies() {
     for (const cookie of document.cookie.split('; ')) {
         const name = cookie.split('=')[0] ?? '';
         if (!name.startsWith('_ga')) continue;
         document.cookie = `${name}=; Max-Age=0; path=/`;
         document.cookie = `${name}=; Max-Age=0; path=/; domain=${location.hostname}`;
     }
-    location.reload();
 }
 
 /** @param {Element} element */

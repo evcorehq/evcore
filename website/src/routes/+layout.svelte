@@ -16,6 +16,7 @@
 
 <svelte:head>
     <link rel="canonical" href="{origin}{page.url.pathname}" />
+    <script type="module" src={asset('menu.js')}></script>
     <script type="module" src={asset('analytics.js')}></script>
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="EVcore" />
