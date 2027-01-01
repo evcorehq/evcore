@@ -37,7 +37,7 @@ func TestService_AcceptsAnAccessToken(t *testing.T) {
 	t.Parallel()
 
 	client := newBrowser(t, publicURL)
-	operator := []string{"operator"}
+	operator := []string{user.RoleOperator}
 
 	for name, test := range map[string]struct {
 		claims map[string]any
@@ -60,6 +60,21 @@ func TestService_AcceptsAnAccessToken(t *testing.T) {
 			},
 			want: user.User{
 				Subject: subject, Name: subject, Roles: operator,
+				Granted: nil,
+			},
+		},
+		"with the roles in an object": {
+			claims: map[string]any{
+				audienceClaim: audience, rolesClaim: map[string]any{
+					user.RoleViewer: nil,
+					user.RoleOperator: map[string]any{
+						"1": "a.example",
+					},
+				},
+			},
+			want: user.User{
+				Subject: subject, Name: subject,
+				Roles:   []string{user.RoleOperator, user.RoleViewer},
 				Granted: nil,
 			},
 		},
@@ -101,12 +116,58 @@ func TestService_RefusesAnAccessToken(t *testing.T) {
 		"another key": bearer + other.sign(map[string]any{
 			audienceClaim: audience, issuerClaim: client.provider.address,
 		}),
+		"an ID token that has the audience of the API": bearer +
+			client.provider.sign(map[string]any{
+				audienceClaim: []string{clientID, audience},
+			}),
+		"an ID token of another program": bearer +
+			client.provider.sign(map[string]any{
+				audienceClaim: []string{"other", audience}, "at_hash": "a",
+			}),
 		"no token":       bearer,
 		"another scheme": "Basic " + client.provider.sign(valid),
 	} {
 		got, err := client.authorized(header)
 		if !errors.Is(err, signin.ErrSignedOut) {
 			t.Errorf("%s: %+v, %v; want ErrSignedOut", name, got, err)
+		}
+	}
+}
+
+// A claim of another name replaces the default ones.
+func TestService_ReadsTheRolesInTheClaimOfTheSettings(t *testing.T) {
+	t.Parallel()
+
+	const claim = "https://evcore.example/roles"
+
+	client := newBrowser(t, publicURL)
+	client.rolesClaim(claim)
+
+	got, err := client.authorized(bearer + client.provider.sign(map[string]any{
+		audienceClaim: audience, claim: []string{user.RoleViewer},
+		rolesClaim: []string{"admin"},
+		realmClaim: map[string]any{rolesClaim: []string{"admin"}},
+	}))
+	if err != nil || !reflect.DeepEqual(got.Roles, []string{user.RoleViewer}) {
+		t.Errorf("roles = %v, %v", got.Roles, err)
+	}
+}
+
+// Roles that nobody can read are a wrong setting, not a user without rights.
+func TestService_FailsWithoutAListOfRoles(t *testing.T) {
+	t.Parallel()
+
+	client := newBrowser(t, publicURL)
+
+	for name, claims := range map[string]map[string]any{
+		"a yes":          {rolesClaim: true},
+		"a wrong object": {realmClaim: map[string]any{rolesClaim: true}},
+	} {
+		claims[audienceClaim] = audience
+
+		got, err := client.authorized(bearer + client.provider.sign(claims))
+		if err == nil || errors.Is(err, signin.ErrSignedOut) {
+			t.Errorf("%s: %+v, %v", name, got, err)
 		}
 	}
 }

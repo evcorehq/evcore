@@ -16,7 +16,7 @@ user that is blocked there loses the access here too. Another program sends an
 access token of the provider instead of a cookie.
 
 The provider is the Keycloak of the package, or any other OpenID Connect
-provider.
+provider. [Config] says where its tokens have the roles.
 
 ## Config
 
@@ -28,6 +28,8 @@ provider.
 | `ClientID` | `string` |  |
 | `ClientSecret` | `string` |  |
 | `APIAudience` | `string` | APIAudience is the audience of the access tokens that other programs send. It must not be ClientID: the ID tokens have that one, and they pass through the browser. |
+| `RolesClaim` | `string` | RolesClaim is the claim with the roles of a user: a list, or an object with a name for each role. By default that is "roles", and also "realm_access", where Keycloak puts them in an access token. |
+| `Scopes` | `string` | Scopes is what the sign-in asks for, with spaces between. By default that is "openid profile". |
 
 ## Reference
 
@@ -47,5 +49,6 @@ This package is part of [`backend`](../../README.md).
 _This file comes from the Go source: change the package comment or the example,
 then run `make readmes`._
 
+[Config]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/signin#Config
 [Login]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/signin#Login
 [Service]: https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/signin#Service

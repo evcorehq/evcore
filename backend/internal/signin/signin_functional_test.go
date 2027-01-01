@@ -3,7 +3,6 @@
 package signin_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,11 +12,11 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/evcorehq/evcore/backend/internal/signin"
+	"github.com/evcorehq/evcore/backend/internal/testutil"
 	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
@@ -27,78 +26,23 @@ const (
 	callback  = "/auth/csms/callback"
 	signOut   = "/auth/csms/sign-out"
 	location  = "Location"
+	wrongUser = "user = %+v, %v"
 	empty     = 0
 	// later is after the provider has to confirm a user again.
 	later = 2 * tokenLife
+	// longLife is the one of a token of some providers.
+	longLife = 24 * time.Hour
 )
-
-// store keeps the logins in memory.
-type store struct {
-	logins map[signin.Key]signin.Login
-	lock   sync.Mutex
-}
-
-func (s *store) Add(
-	_ context.Context, key signin.Key, login signin.Login,
-) error {
-	s.logins[key] = login
-
-	return nil
-}
-
-func (s *store) Get(
-	_ context.Context, key signin.Key,
-) (signin.Login, error) {
-	login, ok := s.logins[key]
-	if !ok {
-		return signin.Login{}, signin.ErrSignedOut
-	}
-
-	return login, nil
-}
-
-func (s *store) Renew(
-	ctx context.Context,
-	key signin.Key,
-	renew func(signin.Login) (signin.Login, error),
-) (signin.Login, error) {
-	s.lock.Lock()
-	defer s.lock.Unlock()
-
-	login, err := s.Get(ctx, key)
-	if err != nil {
-		return signin.Login{}, err
-	}
-
-	login, err = renew(login)
-	if errors.Is(err, signin.ErrSignedOut) {
-		delete(s.logins, key)
-	}
-
-	if err == nil {
-		s.logins[key] = login
-	}
-
-	return login, err
-}
-
-func (s *store) Remove(
-	ctx context.Context, key signin.Key,
-) (signin.Login, error) {
-	login, err := s.Get(ctx, key)
-	delete(s.logins, key)
-
-	return login, err
-}
 
 // browser is one browser at a CSMS of its own.
 type browser struct {
 	t        *testing.T
 	provider *provider
-	store    *store
+	store    *testutil.Logins
 	service  *signin.Service
 	handler  *http.ServeMux
 	cookies  map[string]string
+	config   signin.Config
 	host     string
 	now      time.Time
 }
@@ -109,33 +53,41 @@ func newBrowser(t *testing.T, address string) *browser {
 	client := new(browser)
 	client.t = t
 	client.provider = newProvider(t)
-	client.store = &store{
-		logins: map[signin.Key]signin.Login{}, lock: sync.Mutex{},
-	}
+	client.store = testutil.NewLogins()
 	client.cookies = map[string]string{}
 	client.now = time.Now()
-	client.service = signin.New(
-		signin.Config{
-			PublicURL: address, Issuer: client.provider.address,
-			DiscoveryURL: client.provider.address,
-			ClientID:     clientID, ClientSecret: clientSecret,
-			APIAudience: audience,
-		},
-		client.store,
-		func() time.Time { return client.now },
-		slog.New(slog.NewTextHandler(t.Output(), nil)),
-	)
-	client.handler = http.NewServeMux()
-	client.service.Register(client.handler)
+	client.config = signin.Config{
+		PublicURL: address, Issuer: client.provider.address,
+		DiscoveryURL: client.provider.address,
+		ClientID:     clientID, ClientSecret: clientSecret,
+		APIAudience: audience, RolesClaim: "", Scopes: "",
+	}
+	client.restart()
 
 	_, client.host, _ = strings.Cut(address, "://")
 
 	return client
 }
 
+// restart starts the service with the settings.
+func (b *browser) restart() {
+	b.service = signin.New(
+		b.config, b.store, func() time.Time { return b.now },
+		slog.New(slog.NewTextHandler(b.t.Output(), nil)),
+	)
+	b.handler = http.NewServeMux()
+	b.service.Register(b.handler)
+}
+
+// rolesClaim starts the service again, with another claim for the roles.
+func (b *browser) rolesClaim(name string) {
+	b.config.RolesClaim = name
+	b.restart()
+}
+
 // signedOut reports whether the CSMS keeps no login.
 func (b *browser) signedOut() bool {
-	return len(b.store.logins) == empty
+	return len(b.store.Kept) == empty
 }
 
 // request returns a request with the cookies of the browser.
@@ -239,10 +191,10 @@ func TestService_SignsIn(t *testing.T) {
 
 	got, err := client.user()
 	if err != nil || !isAna(got, client.provider.roles...) {
-		t.Errorf("user = %+v, %v", got, err)
+		t.Errorf(wrongUser, got, err)
 	}
 
-	if len(client.cookies) != len(client.store.logins) {
+	if len(client.cookies) != len(client.store.Kept) {
 		t.Errorf("cookies = %v, want only the login", client.cookies)
 	}
 }
@@ -325,7 +277,7 @@ func TestService_RefusesTheCallback(t *testing.T) {
 			if answer.Code != test.want || !client.signedOut() {
 				t.Errorf(
 					"status = %d, want %d; logins = %v",
-					answer.Code, test.want, client.store.logins,
+					answer.Code, test.want, client.store.Kept,
 				)
 			}
 		})
@@ -347,8 +299,51 @@ func TestService_RenewsTheUser(t *testing.T) {
 
 		got, err := client.user()
 		if err != nil || !isAna(got, user.RoleViewer) {
-			t.Errorf("user = %+v, %v", got, err)
+			t.Errorf(wrongUser, got, err)
 		}
+	}
+}
+
+// The tokens of some providers are good for a day. That is too long for a role
+// that an admin took away.
+func TestService_RenewsTheUserBeforeALongTokenEnds(t *testing.T) {
+	t.Parallel()
+
+	client := newBrowser(t, publicURL)
+	client.provider.tokenLife = longLife
+	client.signIn()
+
+	client.provider.roles = []string{user.RoleViewer}
+	client.now = client.now.Add(later)
+
+	got, err := client.user()
+	if err != nil || !isAna(got, user.RoleViewer) {
+		t.Errorf(wrongUser, got, err)
+	}
+}
+
+// A provider without refresh tokens cannot confirm a user, so the login is as
+// good as the token.
+func TestService_KeepsALoginWithoutARefreshToken(t *testing.T) {
+	t.Parallel()
+
+	client := newBrowser(t, publicURL)
+	client.provider.tokenLife = time.Hour
+	client.provider.noRefreshToken = true
+	client.signIn()
+
+	client.now = client.now.Add(later)
+
+	got, err := client.user()
+	if err != nil || !isAna(got, client.provider.roles...) {
+		t.Errorf(wrongUser, got, err)
+	}
+
+	client.now = client.now.Add(time.Hour)
+
+	_, err = client.user()
+	if !errors.Is(err, signin.ErrSignedOut) {
+		t.Errorf("error = %v, want ErrSignedOut", err)
 	}
 }
 
@@ -356,15 +351,24 @@ func TestService_RenewsTheUser(t *testing.T) {
 func TestService_EndsALoginThatTheProviderRefuses(t *testing.T) {
 	t.Parallel()
 
-	client := newBrowser(t, publicURL)
-	client.signIn()
+	for refusal, ends := range map[string]bool{
+		"invalid_grant":   true,
+		"invalid_request": true,
+		// The settings of the CSMS are wrong, not the user.
+		"unauthorized_client": false,
+	} {
+		client := newBrowser(t, publicURL)
+		client.signIn()
 
-	client.provider.refuses = true
-	client.now = client.now.Add(later)
+		client.provider.refusal = refusal
+		client.now = client.now.Add(later)
 
-	_, err := client.user()
-	if !errors.Is(err, signin.ErrSignedOut) || !client.signedOut() {
-		t.Errorf("error = %v, logins = %v", err, client.store.logins)
+		_, err := client.user()
+		if err == nil || errors.Is(err, signin.ErrSignedOut) != ends ||
+			client.signedOut() != ends {
+			t.Errorf("%s: error = %v, logins = %v",
+				refusal, err, client.store.Kept)
+		}
 	}
 }
 
@@ -382,7 +386,7 @@ func TestService_KeepsALoginAfterAFailure(t *testing.T) {
 	_, err := client.user()
 	if err == nil || errors.Is(err, signin.ErrSignedOut) ||
 		client.signedOut() {
-		t.Errorf("error = %v, logins = %v", err, client.store.logins)
+		t.Errorf("error = %v, logins = %v", err, client.store.Kept)
 	}
 }
 
@@ -416,7 +420,7 @@ func TestService_SignsOut(t *testing.T) {
 
 	if len(client.cookies) != empty || !client.signedOut() {
 		t.Errorf("cookies = %v, logins = %v",
-			client.cookies, client.store.logins)
+			client.cookies, client.store.Kept)
 	}
 }
 

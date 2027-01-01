@@ -1,0 +1,65 @@
+{
+  "realm": "evcore",
+  "enabled": true,
+  "roles": {
+    "realm": [{ "name": "operator" }, { "name": "viewer" }]
+  },
+  "clients": [
+    {
+      "clientId": "csms",
+      "secret": "secret",
+      "redirectUris": ["ADDRESS/auth/csms/callback"],
+      "attributes": {
+        "post.logout.redirect.uris": "ADDRESS/auth/csms/signed-out"
+      },
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "billing",
+      "secret": "secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "csms-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ana",
+      "enabled": true,
+      "firstName": "Ana",
+      "lastName": "Lopez",
+      "email": "ana@example.com",
+      "emailVerified": true,
+      "realmRoles": ["operator"],
+      "credentials": [{ "type": "password", "value": "Long-Passw0rd-1" }]
+    },
+    {
+      "username": "service-account-billing",
+      "enabled": true,
+      "serviceAccountClientId": "billing",
+      "realmRoles": ["operator"]
+    }
+  ]
+}

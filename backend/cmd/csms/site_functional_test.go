@@ -47,18 +47,20 @@ func TestReadSignIn(t *testing.T) {
 				Issuer:       "https://csms.example/auth/realms/evcore",
 				DiscoveryURL: "http://127.0.0.1:8083/auth/realms/evcore",
 				ClientID:     defaultClientID, ClientSecret: secret,
-				APIAudience: defaultAPIAudience,
+				APIAudience: defaultAPIAudience, RolesClaim: "", Scopes: "",
 			},
 		},
 		"another provider": {
 			values: map[string]string{
 				envIssuer: provider, envClientID: "evcore",
 				envClientSecret: secret, envAPIAudience: "evcore-api",
+				envRolesClaim: "groups", envScopes: "openid offline_access",
 			},
 			want: signin.Config{
 				PublicURL: defaultPublicURL, Issuer: provider,
 				DiscoveryURL: provider, ClientID: "evcore",
 				ClientSecret: secret, APIAudience: "evcore-api",
+				RolesClaim: "groups", Scopes: "openid offline_access",
 			},
 		},
 	} {
@@ -95,6 +97,13 @@ func TestReadSignIn_Refuses(t *testing.T) {
 	}))
 	if !errors.Is(err, errAudience) {
 		t.Errorf("with the audience of ID tokens: error = %v", err)
+	}
+
+	_, err = readSignIn(environment(map[string]string{
+		envClientSecret: secret, envScopes: "profile",
+	}))
+	if !errors.Is(err, errScopes) {
+		t.Errorf("without the scope of OpenID Connect: error = %v", err)
 	}
 }
 

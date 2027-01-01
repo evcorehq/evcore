@@ -8,7 +8,7 @@
 // program sends an access token of the provider instead of a cookie.
 //
 // The provider is the Keycloak of the package, or any other OpenID Connect
-// provider.
+// provider. [Config] says where its tokens have the roles.
 package signin
 
 import (
@@ -72,6 +72,13 @@ type Config struct {
 	// send. It must not be ClientID: the ID tokens have that one, and they
 	// pass through the browser.
 	APIAudience string
+	// RolesClaim is the claim with the roles of a user: a list, or an object
+	// with a name for each role. By default that is "roles", and also
+	// "realm_access", where Keycloak puts them in an access token.
+	RolesClaim string
+	// Scopes is what the sign-in asks for, with spaces between. By default
+	// that is "openid profile".
+	Scopes string
 }
 
 // Service signs users in and out. Build it with [New]. It is safe for
@@ -96,8 +103,8 @@ func New(
 	config Config, store Store, now func() time.Time, logger *slog.Logger,
 ) *Service {
 	return &Service{
-		store: store, provider: newProvider(config), now: now, logger: logger,
-		config: config,
+		store: store, provider: newProvider(config, now), now: now,
+		logger: logger, config: config,
 	}
 }
 
