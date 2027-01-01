@@ -206,6 +206,9 @@ one. To move the data, for example from 16 to 17, install the new version and
 run as root:
 
 ```sh
+(
+set -e      # stop at the first step that fails
+umask 077   # only root may read the copy, it has the password hashes
 systemctl stop evcore.target 'evcore-*'
 systemctl start evcore-postgresql
 runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump \
@@ -216,9 +219,10 @@ evcore-setup database   # makes an empty one
 runuser -u evcore-postgres -- /usr/lib/evcore/postgresql psql \
   -h /run/evcore-postgresql -v ON_ERROR_STOP=1 evcore < evcore.sql
 systemctl start evcore.target
+)
 ```
 
-Delete `/var/opt/evcore/postgresql-16` when everything works.
+Delete `evcore.sql` and `/var/opt/evcore/postgresql-16` when everything works.
 
 ## Build
 
