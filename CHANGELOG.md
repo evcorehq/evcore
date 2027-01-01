@@ -25,10 +25,11 @@ with the section names of Conventional Changelog. The project follows
   under `/users` and the permission `users.write` are gone. `users.read` shows
   the roles and the link.
 - The settings `KC_DB_URL`, `KC_DB_USERNAME` and `KC_DB_PASSWORD` are gone.
-- The package has the engine ocpp v0.7.0. It refuses a ClearChargingProfile that
-  breaks its use case, for a station of OCPP 2.0.1 or 2.1 (Part 2, K10.FR.02 and
-  K10.FR.06). See the
-  [changelog of ocpp](https://github.com/evcorehq/ocpp/blob/v0.7.0/CHANGELOG.md).
+- The package has the engine ocpp v0.8.0. Its API refuses more wrong requests: a
+  ClearChargingProfile that breaks its use case, for a station of OCPP 2.0.1 or 2.1
+  (Part 2, K10.FR.02 and K10.FR.06), an empty list, and a SetSecurityProfile
+  without `securityProfile`. See the
+  [changelog of ocpp](https://github.com/evcorehq/ocpp/blob/v0.8.0/CHANGELOG.md).
 
 ### Features
 
