@@ -5,7 +5,7 @@
 
 `evcore` is one Linux package that runs charging stations: the EVCore protocol
 engines and a Charging Station Management System (CSMS) on top of them. See it
-on [the public page](https://evcorehq.github.io/evcore/).
+on [the website](https://evcorehq.github.io/evcore/).
 
 > **Status:** in development, before v1.0.0. Settings can change in any
 > release. [CHANGELOG.md](CHANGELOG.md) lists each change.
@@ -289,9 +289,17 @@ It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
 because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
 
-The public page is plain HTML and CSS in `website/`. Open `website/index.html`
-in a browser to see a change. A merge to `main` that changes `website/` publishes
-it. After a change of a screen, take its pictures again:
+The website of the product and the company is in `website/`. Start it with live
+reload, and open `http://localhost:5173/evcore/`:
+
+```sh
+cd website
+npm ci
+npm run dev
+```
+
+A merge to `main` that changes `website/` publishes it. Its pictures show the
+screens of `frontend/`. After a change of a screen, take them again:
 
 ```sh
 cd frontend

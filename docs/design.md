@@ -224,12 +224,16 @@ The Go module is in `backend/`:
 - **TypeScript stays at version 6** until typescript-eslint, which checks the
   code, supports 7.
 
-## The public page
+## The website
 
-- **`website/` is plain HTML and CSS, without a build.** It is one page, and the
+- **`website/` is SvelteKit too, apart from `frontend/`.** Its pages share a
+  header, a footer and a style. The package does not have it, and the
   documentation stays in this repository.
-- **Its pictures come from the real screens**, with sample data, in light and dark.
+- **The pages have no script.** The menus are popovers of the browser.
+- **Its pictures come from the real screens**, with sample data.
 - **It loads nothing from another host**, and has no cookies and no analytics.
+- **It says what is missing.** A feature that does not work yet is on the page
+  Roadmap only, or the text says that it comes later.
 
 ## Sign-in
 

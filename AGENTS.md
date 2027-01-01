@@ -12,7 +12,7 @@ This file is for people and coding agents who change `evcore`.
 | `backend/` | The Go module: the CSMS, in `cmd/csms` and `internal/`. `docs/design.md` lists its packages |
 | `backend/go.mod` | The version of each engine program in the package, in the `tool` lines |
 | `frontend/` | The web site: SvelteKit in TypeScript, built to static files |
-| `website/` | The public page on GitHub Pages, in plain HTML and CSS. It says what works today and what comes next, so keep it true |
+| `website/` | The website of the product and the company, on GitHub Pages: SvelteKit, built to static files. It says what works today and what comes next, so keep it true |
 | `.goreleaser.yaml` | How the programs and the packages are built |
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/postgresql/` | Who can sign in to the PostgreSQL of EVCore |
@@ -30,7 +30,7 @@ engine goes to that engine, and its new version comes here through
 ## Commands
 
 Run the `go` and `make` commands in `backend/`, the `npm` commands in
-`frontend/`, and the others in the root.
+`frontend/` or `website/`, and the others in the root.
 
 | Command | What it does |
 | --- | --- |
@@ -41,13 +41,14 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 | `npm ci` | Install the tools of the web site. Needs the Node version of `frontend/.nvmrc` |
 | `npm run dev` | Serve the web site with live reload |
 | `npm run lint && npm run check && npm test` | Lint, check the types, and load the page in a browser |
-| `npm run screenshots` | Take the pictures of the public page again, after a change of a screen |
+| `npm run screenshots` | In `frontend/`: take the pictures of the website again, after a change of a screen |
+| `npm run picture` | In `website/`: take the picture of a shared link again, after a change of the home page |
 | `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Node |
 | `packaging/test/test-package.sh <package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
 | `packaging/test/test-package-vm.sh <.rpm file>` | The same on a virtual machine with SELinux. Needs KVM and Go |
 | `shellcheck packaging/*/*.sh scripts/*.sh backend/scripts/*.sh` | Lint the scripts |
 | `bats scripts backend/scripts` | Test the scripts |
-| `npx markdownlint-cli@0.45.0 --config .markdownlint.json --ignore frontend/node_modules '**/*.md'` | Lint the Markdown files |
+| `npx markdownlint-cli@0.45.0 --config .markdownlint.json --ignore frontend/node_modules --ignore website/node_modules '**/*.md'` | Lint the Markdown files |
 
 ## Rules
 
