@@ -7,6 +7,8 @@ import { preview } from 'vite';
 import { everywhere, FakeCsms, roles, usersUrl } from './fake.ts';
 
 const website = new URL('../../website/', import.meta.url);
+/** The same folder as a path, also when its name has spaces. */
+const folder = decodeURIComponent(website.pathname);
 
 const sites = [
     { id: 1, name: 'North car park', city: 'Madrid' },
@@ -151,7 +153,7 @@ try {
             });
             await page.getByRole('table').first().waitFor();
             await page.screenshot({
-                path: `${website.pathname}screens/${screen.name}-${colorScheme}.png`,
+                path: `${folder}screens/${screen.name}-${colorScheme}.png`,
             });
             await page.close();
         }
@@ -163,7 +165,7 @@ try {
         colorScheme: 'light',
     });
     await page.goto(`${website.href}index.html`);
-    await page.screenshot({ path: `${website.pathname}preview.png` });
+    await page.screenshot({ path: `${folder}preview.png` });
 } finally {
     await browser.close();
     await server.close();

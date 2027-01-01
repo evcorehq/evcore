@@ -290,8 +290,8 @@ because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
 
 The public page is plain HTML and CSS in `website/`. Open `website/index.html`
-in a browser to see a change. A merge to `main` publishes it. After a change of a
-screen, take its pictures again:
+in a browser to see a change. A merge to `main` that changes `website/` publishes
+it. After a change of a screen, take its pictures again:
 
 ```sh
 cd frontend
