@@ -196,8 +196,8 @@ The Go module is in `backend/`:
   hash.
 - **Other programs send an access token** of the OpenID Connect provider, with
   the audience of the API. `csms` checks it without a call to the provider, so a
-  token of a program that an admin removed works until it ends, after five
-  minutes at most.
+  token of a program that an admin removed works until it ends. That is after
+  five minutes with Zitadel, and after the time that another provider gives it.
 - **An ID token does not open the API**, because it passes through the browser at
   a sign-out. It has the audience `csms`. Zitadel adds the audience of the API,
   so `csms` refuses each token with its own audience, a nonce or the hash of an
@@ -326,14 +326,14 @@ site. The provider needs:
   short life: `csms` accepts such a token until it ends.
 
 A test signs in with a real provider, changes the role, signs out, disables the
-user and calls the API as a program. It runs with these two:
+user and calls the API as a program. It runs with these three:
 
-| Setting | Keycloak | Zitadel |
-| --- | --- | --- |
-| `EVCORE_OIDC_ISSUER` | `https://<host>/realms/<realm>` | `https://<host>` |
-| `EVCORE_OIDC_API_AUDIENCE` | `csms-api` | The ID of the project |
-| `EVCORE_OIDC_ROLES_CLAIM` | Not set | `urn:zitadel:iam:org:project:<ID of the project>:roles` |
-| `EVCORE_OIDC_SCOPES` | Not set | `openid profile offline_access` |
+| Setting | Keycloak | Zitadel | Auth0 |
+| --- | --- | --- | --- |
+| `EVCORE_OIDC_ISSUER` | `https://<host>/realms/<realm>` | `https://<host>` | `https://<domain>/` |
+| `EVCORE_OIDC_API_AUDIENCE` | `csms-api` | The ID of the project | The identifier of the API |
+| `EVCORE_OIDC_ROLES_CLAIM` | Not set | `urn:zitadel:iam:org:project:<ID of the project>:roles` | `https://evcore.example/roles` |
+| `EVCORE_OIDC_SCOPES` | Not set | `openid profile offline_access` | `openid profile offline_access` |
 
 - **Keycloak** needs a mapper that puts the realm roles in the claim `roles` of
   the ID token, and one that puts `csms-api` in the audience of the access
@@ -343,6 +343,16 @@ user and calls the API as a program. It runs with these two:
   program. A program asks for the scopes
   `urn:zitadel:iam:org:project:id:<ID of the project>:aud` and
   `urn:zitadel:iam:org:projects:roles`.
+- **Auth0** needs an application of the type Regular Web Application with the
+  grant "Refresh Token", and an API with the signing algorithm RS256. A new
+  application takes the users of every connection of the account: turn off the
+  ones that EVCore doesn't need. Two
+  Actions put the roles into the tokens:
+  [auth0-login.js](../backend/internal/signin/testdata/auth0-login.js) at the
+  trigger `post-login`, and
+  [auth0-program.js](../backend/internal/signin/testdata/auth0-program.js) at
+  `credentials-exchange`. They work on the free plan, which has no roles of its
+  own.
 
 ## Next steps
 

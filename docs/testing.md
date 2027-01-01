@@ -237,8 +237,13 @@ The Go module and its Makefile are in `backend/`.
   the test; `internal/session`, with an Events API of each version in the test;
   and what `internal/web` serves and forwards.
 - Integration tests of `internal/signin`, with a real Zitadel and a real Keycloak
-  in Testcontainers. One set of steps runs with each. They prove that an operator
-  can change the provider.
+  in Testcontainers, and with an account at Auth0. One set of steps runs with
+  each. They prove that an operator can change the provider. The test with Auth0
+  runs in the workflow `auth0.yml`: each week, by hand, and on a pull request that
+  changes the sign-in. It needs the settings
+  `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID` and `AUTH0_CLIENT_SECRET`. On your own
+  computer, it is skipped when `AUTH0_DOMAIN` is not set; the workflow fails then.
+  It changes the Actions of the account, so nothing else can use that account.
 - Integration tests, on PostgreSQL 16 from `testdb`:
   - `internal/postgres`: the token and the login tables, the renewal of one
     login by many requests at once, the updates of a session in any order,
