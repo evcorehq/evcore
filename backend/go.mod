@@ -12,7 +12,7 @@ tool (
 require (
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/evcorehq/ocppapi v0.7.0
+	github.com/evcorehq/ocppapi v0.8.0
 	github.com/evcorehq/tcsms v0.0.0-20261229061609-034f4bb58caa
 	github.com/evcorehq/testkit v0.2.0
 	github.com/getkin/kin-openapi v0.154.0
