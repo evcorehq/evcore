@@ -189,6 +189,17 @@ wait_for_services() {
   done
 }
 
+# retire_services stops the services of an earlier version. An upgrade removes
+# their units, and systemd leaves the processes running.
+retire_services() {
+  for service in evcore-ocpp-gateway-tls evcore-queue; do
+    if systemctl is-active --quiet "${service}.service"; then
+      systemctl stop "${service}.service"
+    fi
+    rm -f "/etc/systemd/system/evcore.target.wants/${service}.service"
+  done
+}
+
 say_password() {
   cat <<TEXT
 
@@ -215,6 +226,12 @@ cd /
 if [ ! -d /run/systemd/system ]; then
   fail "systemd does not run here, so start the programs in /usr/lib/evcore yourself"
 fi
+
+if [ "$(setting OCPP_QUEUE_URL)" = unix:///run/evcore-queue/queue.sock ]; then
+  fail "EVCore has no queue server any more. Set OCPP_QUEUE_URL=\"memory://\"" \
+    "in ${settings}, then run: sudo evcore-setup"
+fi
+retire_services
 
 if [ "${command}" = station-certificates ]; then
   prepare_certificates "$2"

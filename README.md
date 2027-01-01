@@ -99,7 +99,8 @@ A restart or an upgrade of the engine makes the stations connect again. To keep
 them connected, install a Valkey or Redis server with `appendonly yes` and
 `maxmemory-policy noeviction`, and set its address in `OCPP_QUEUE_URL`. Then run
 `sudo evcore-setup`. It starts the service `evcore-ocpp-gateway`, which has the
-connections and restarts only when you upgrade the package `ocpp`.
+connections. It restarts when you upgrade the package `evcore` or `ocpp`, and when
+you run `sudo evcore-setup`.
 
 ## Sign in
 

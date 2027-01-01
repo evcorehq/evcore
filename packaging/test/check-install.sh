@@ -469,6 +469,22 @@ services_run
 valkey-cli -p 6380 shutdown nosave || true
 equal "a station without a queue server again" "$(station CP001)" 101
 
+step "services of an earlier version"
+for name in evcore-queue evcore-ocpp-gateway-tls; do
+  systemd-run --quiet --unit="${name}" sleep infinity
+done
+sed -i 's|^OCPP_QUEUE_URL=.*|OCPP_QUEUE_URL="unix:///run/evcore-queue/queue.sock"|' \
+  "${settings}"
+output="$(evcore-setup 2>&1)" && fail "evcore-setup takes the old queue"
+[[ "${output}" == *"no queue server any more"* ]] \
+  || fail "evcore-setup does not explain the old queue: ${output}"
+cp -p /root/evcore.env "${settings}"
+evcore-setup
+services_run
+for name in evcore-queue evcore-ocpp-gateway-tls; do
+  systemctl is-active --quiet "${name}.service" && fail "${name} still runs"
+done
+
 step "upgrade"
 before="$(token)"
 core="$(main_pid evcore-ocpp)"

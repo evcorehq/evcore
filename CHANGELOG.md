@@ -16,9 +16,13 @@ with the section names of Conventional Changelog. The project follows
 - The engine is one service, `evcore-ocpp`, without a queue server. The services
   `evcore-queue` and `evcore-ocpp-gateway-tls` are gone. A restart makes the
   stations connect again. With a Valkey or Redis of your own, the service
-  `evcore-ocpp-gateway` keeps them connected. In the settings of an earlier
-  version, set `OCPP_QUEUE_URL="memory://"`, delete
-  `/etc/evcore/station-tls.env`, and run `sudo evcore-setup`.
+  `evcore-ocpp-gateway` keeps them connected while the engine restarts. In the
+  settings of an earlier version, set `OCPP_QUEUE_URL="memory://"`, and run
+  `sudo evcore-setup`.
+- An authority of an earlier version has no revocation list, and the engine needs
+  one. With such an authority, delete `/etc/evcore/station-tls.env` and the folder
+  `/etc/evcore/certificates`, run `sudo evcore-setup station-certificates HOST`,
+  and put the new `authority.crt` in the stations.
 - With an authority of your own, the file `authority.crl` is required in
   `/etc/evcore/certificates`: the engine refuses a certificate without a current
   revocation list (OCPP 2.0.1 and 2.1, A00.FR.705).
