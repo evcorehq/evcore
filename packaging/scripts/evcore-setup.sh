@@ -39,12 +39,32 @@ query() {
     -XtAq -v ON_ERROR_STOP=1 -c "$1"
 }
 
+# label gives a folder of EVCore the SELinux labels of a folder of the
+# distribution. Red Hat limits PostgreSQL and Valkey to the folders with their
+# labels. Hosts without SELinux do not have these programs.
+label() {
+  if ! command -v semanage >/dev/null || ! selinuxenabled; then
+    return
+  fi
+
+  if ! grep -qs "^$1 " /etc/selinux/*/contexts/files/file_contexts.subs; then
+    semanage fcontext --add --equal "$2" "$1" \
+      || fail "SELinux does not accept the label of $1"
+  fi
+
+  if [ -e "$1" ]; then
+    restorecon -R "$1"
+  fi
+}
+
 # start_postgresql starts the PostgreSQL of EVCore and creates what is
 # missing. The folder has the major version in its name, because each one has
 # its own data format.
 start_postgresql() {
   mkdir -p "${data%/*}"
   install -d -m 0700 -o evcore-postgres -g evcore-postgres "${data}"
+  label "${data}" /var/lib/pgsql/data
+  label "${socket}" /var/run/postgresql
 
   version="$("${postgresql}" version)" || fail "install PostgreSQL 16 or later"
 
@@ -328,6 +348,8 @@ fi
 # A queue URL without the socket of EVCore names a server of their own.
 case "$(setting OCPP_QUEUE_URL)" in
   *unix:///run/evcore-queue/queue.sock*)
+    label /var/lib/evcore/queue /var/lib/redis
+    label /run/evcore-queue /var/run/redis
     systemctl enable --quiet evcore-queue.service
     systemctl start evcore-queue.service || fail \
       "the queue does not start. See: journalctl -u evcore-queue"

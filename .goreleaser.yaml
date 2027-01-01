@@ -153,6 +153,9 @@ nfpms:
           - util-linux
           - postgresql-server >= 16
           - valkey
+          # semanage and restorecon, for the SELinux labels of the data.
+          - policycoreutils
+          - policycoreutils-python-utils
           - glibc >= 2.34
     # After an upgrade of one of these files, the post-install script restarts
     # its service. rpm has no such trigger here: README.md says what to do.

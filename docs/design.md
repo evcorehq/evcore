@@ -84,6 +84,8 @@ flowchart LR
 
 - **The engine needs a queue server** between the core and the gateways: Valkey
   or Redis. The package depends on the Valkey of the distribution.
+- **SELinux stays on.** Red Hat limits PostgreSQL and Valkey to their own
+  folders. So `evcore-setup` gives the folders of EVCore the same labels.
 - **EVCore runs a server of its own** with this program, as the service
   `evcore-queue`. It listens on a socket only, and only the user `evcore` can
   open it.

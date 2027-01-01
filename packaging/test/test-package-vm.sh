@@ -74,8 +74,10 @@ scp -q "${options[@]}" -P "${port}" "${package}" root@127.0.0.1:/root/evcore.rpm
 
 # Enterprise Linux 9 has PostgreSQL 13, and 16 as a module.
 on_host dnf module enable -y postgresql:16
-on_host bash /root/check-install.sh /root/evcore.rpm /root/tools || {
-  echo "--- what SELinux denied"
-  on_host "ps -eZ | grep -E 'evcore|postgres|valkey|ocpp|csms|java'; ausearch -i -m avc,user_avc,selinux_err -ts boot" || true
-  exit 1
-}
+status=0
+on_host bash /root/check-install.sh /root/evcore.rpm /root/tools || status=$?
+
+echo "--- the SELinux domains, and what SELinux denied"
+on_host "ps -eo label,args | grep -E 'evcore|postgres:|valkey' | grep -v grep
+  ausearch --input-logs -i -m avc,selinux_err -ts boot" || true
+exit "${status}"
