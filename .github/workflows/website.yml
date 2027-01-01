@@ -1,7 +1,7 @@
 name: Website
 
 # Checks the website in website/. A push to main also publishes it on GitHub
-# Pages: https://evcorehq.github.io/evcore/
+# Pages: https://evcore.co/
 on:
   push:
     branches:

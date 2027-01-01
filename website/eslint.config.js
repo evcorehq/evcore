@@ -42,6 +42,10 @@ export default defineConfig(
             '@typescript-eslint/no-unsafe-return': 'off',
         },
     },
+    {
+        files: ['static/*.js'],
+        languageOptions: { globals: globals.browser },
+    },
     prettier,
     svelte.configs.prettier,
 );

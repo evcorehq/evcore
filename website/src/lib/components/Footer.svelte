@@ -22,9 +22,14 @@
                 </div>
             {/each}
         </nav>
-        <p>
-            <To href={file('LICENSE')}>MIT licence</To>, © 2026–2027 EVcore
-        </p>
+        <div class="end">
+            <p>
+                <To href={file('LICENSE')}>MIT licence</To>, © 2026–2027 EVcore
+            </p>
+            <button type="button" data-consent="ask" hidden>
+                Cookie settings
+            </button>
+        </div>
     </div>
 </footer>
 
@@ -83,12 +88,30 @@
         text-decoration: underline;
     }
 
-    p {
-        margin: 0;
+    .end {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 1rem 2rem;
         padding-block-start: 2rem;
         border-block-start: 1px solid var(--dark-line);
         font-size: 0.875rem;
         color: var(--dark-quiet);
+    }
+
+    .end p {
+        margin: 0;
+    }
+
+    button {
+        padding: 0;
+        border: 0;
+        font: inherit;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+        color: inherit;
+        background: none;
+        cursor: pointer;
     }
 
     @media (width >= 64rem) {
@@ -96,7 +119,7 @@
             grid-template-columns: 14rem 1fr;
         }
 
-        p {
+        .end {
             grid-column: 1 / -1;
         }
     }

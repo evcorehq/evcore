@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const pages = [
     '',
@@ -9,6 +9,7 @@ const pages = [
     'roadmap/',
     'company/',
     'get-started/',
+    'privacy/',
 ];
 
 for (const width of [1440, 768, 360]) {
@@ -76,4 +77,129 @@ test('the menus open below the header', async ({ page }) => {
     await expect(
         page.getByRole('heading', { name: 'About EVcore' }),
     ).toBeVisible();
+});
+
+test('an address without a page shows the page 404', async ({ page }) => {
+    await page.goto('404.html');
+    await expect(
+        page.getByRole('link', { name: 'Go to the start' }),
+    ).toBeVisible();
+});
+
+test.describe('the measurement of visits', () => {
+    const google = 'https://www.googletagmanager.com/gtag/js?id=G-PSLQERM1TT';
+
+    /** Shows the site on its real host, and lists the requests to others. */
+    async function visit(page: Page, baseURL: string | undefined) {
+        const others: string[] = [];
+        await page.route('**', async (route) => {
+            const url = new URL(route.request().url());
+            if (url.host === 'evcore.co') {
+                const local = new URL(url.pathname, baseURL);
+                await route.fulfill({
+                    response: await route.fetch({ url: local.href }),
+                });
+                return;
+            }
+            others.push(url.href);
+            await route.fulfill({ body: '' });
+        });
+        await page.goto('https://evcore.co/');
+        return others;
+    }
+
+    test('starts only after a yes', async ({ page, baseURL }) => {
+        const others = await visit(page, baseURL);
+        await page.getByRole('button', { name: 'Resources' }).click();
+        expect(others).toEqual([]);
+        await page.keyboard.press('Escape');
+
+        await page.getByRole('button', { name: 'Accept' }).click();
+        await expect.poll(() => others).toEqual([google]);
+        await page.reload();
+        await expect.poll(() => others).toEqual([google, google]);
+        await expect(page.getByText('May we use the cookies')).toBeHidden();
+    });
+
+    test('does not start after a no', async ({ page, baseURL }) => {
+        const others = await visit(page, baseURL);
+        await page.getByRole('button', { name: 'Refuse' }).click();
+        await page.reload();
+        await expect(page.getByText('May we use the cookies')).toBeHidden();
+        expect(others).toEqual([]);
+    });
+
+    test('stops when the visitor changes the answer', async ({
+        page,
+        baseURL,
+    }) => {
+        const others = await visit(page, baseURL);
+        await page.getByRole('button', { name: 'Accept' }).click();
+        await expect.poll(() => others).toEqual([google]);
+        await page.evaluate(() => {
+            document.cookie = '_ga=GA1.1.1; path=/';
+        });
+        await page.getByRole('button', { name: 'Cookie settings' }).click();
+        await Promise.all([
+            page.waitForEvent('load'),
+            page.getByRole('button', { name: 'Refuse' }).click(),
+        ]);
+        expect(await page.evaluate(() => document.cookie)).toBe('');
+        expect(others).toEqual([google]);
+    });
+
+    test('sends the events of the site', async ({ page, baseURL }) => {
+        await visit(page, baseURL);
+        await page.getByRole('button', { name: 'Accept' }).click();
+        await page.goto('https://evcore.co/get-started/');
+        await page.evaluate(() => {
+            // Stay on the page, to read the events.
+            addEventListener('click', (event) => {
+                if ((event.target as Element).closest('a'))
+                    event.preventDefault();
+            });
+        });
+        await page.getByRole('button', { name: 'Platform' }).click();
+        await expect(
+            page.getByRole('link', { name: 'Explore the platform' }),
+        ).toBeVisible();
+        // The browser reports an opened menu a moment later.
+        await page.waitForTimeout(100);
+        await page.keyboard.press('Escape');
+        await page.getByRole('link', { name: 'GitHub', exact: true }).click();
+        await page.getByText('git clone').selectText();
+        await page.keyboard.press('ControlOrMeta+c');
+        await page
+            .getByRole('heading', { name: 'Get the packages' })
+            .scrollIntoViewIfNeeded();
+        await page.waitForTimeout(1200);
+
+        const events = await page.evaluate(() =>
+            (window.dataLayer ?? [])
+                .map((command) => Array.from(command as ArrayLike<unknown>))
+                .filter(([name]) => name === 'event')
+                .map(([, name, values]) => [name, values]),
+        );
+        expect(events).toEqual(
+            expect.arrayContaining([
+                ['open_menu', { menu_name: 'Platform' }],
+                [
+                    'open_github',
+                    {
+                        link_text: 'GitHub',
+                        link_url: 'https://github.com/evcorehq/evcore',
+                        link_place: 'header',
+                    },
+                ],
+                [
+                    'copy_code',
+                    {
+                        code_text:
+                            'git clone https://github.com/evcorehq/evcore',
+                    },
+                ],
+                ['read_section', { section_name: 'Get the packages' }],
+            ]),
+        );
+    });
 });

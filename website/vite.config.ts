@@ -6,9 +6,9 @@ export default defineConfig({
     plugins: [
         sveltekit({
             compilerOptions: { runes: true },
-            adapter: adapter({ fallback: '404.html' }),
-            // GitHub Pages serves the site in this folder.
-            paths: { base: '/evcore' },
+            adapter: adapter(),
+            // GitHub Pages shows 404.html in every folder.
+            paths: { relative: false },
         }),
     ],
 });
