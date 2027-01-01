@@ -15,7 +15,7 @@ This file is for people and coding agents who change `evcore`.
 | `.goreleaser.yaml` | How the programs and the packages are built |
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/postgresql/` | Who can sign in to the PostgreSQL of EVCore |
-| `packaging/build-ocpp.sh` | Builds the package `ocpp`, which `evcore` depends on |
+| `packaging/build-ocpp.sh` | Builds the package `evcore-ocpp`, which `evcore` depends on |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
 | `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
 | `packaging/test/` | The install test, on a clean host in a container |
@@ -45,8 +45,8 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 | `npm run screenshots` | In `frontend/`: take the pictures of the website into `screens/`, after a change of a screen |
 | `goreleaser release --snapshot --clean --skip=sign` | Build the packages in `dist/`. Needs Node |
 | `packaging/build-ocpp.sh dist/ocpp` | Build the packages of the engine in `dist/ocpp/`. Run it after `goreleaser`, which empties `dist/` |
-| `packaging/test/test-package.sh <package file> <ocpp package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
-| `packaging/test/test-package-vm.sh <.rpm file> <ocpp .rpm file>` | The same on a virtual machine with SELinux. Needs KVM and Go |
+| `packaging/test/test-package.sh <package file> <evcore-ocpp package file> [base image]` | Install, charge, upgrade and remove. Needs Docker and Go |
+| `packaging/test/test-package-vm.sh <.rpm file> <evcore-ocpp .rpm file>` | The same on a virtual machine with SELinux. Needs KVM and Go |
 | `shellcheck packaging/*.sh packaging/*/*.sh scripts/*.sh backend/scripts/*.sh` | Lint the scripts |
 | `bats scripts backend/scripts` | Test the scripts |
 | `npx markdownlint-cli@0.45.0 --config .markdownlint.json --ignore frontend/node_modules '**/*.md'` | Lint the Markdown files |

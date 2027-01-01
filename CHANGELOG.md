@@ -11,7 +11,7 @@ with the section names of Conventional Changelog. The project follows
 ### ⚠ BREAKING CHANGES
 
 - The package depends on the package
-  [ocpp](https://github.com/evcorehq/ocpp) and no longer holds a copy of the
+  [evcore-ocpp](https://github.com/evcorehq/ocpp) and no longer holds a copy of the
   engine. Before, the two could not be on one host.
 - The engine is one service, `evcore-ocpp`, without a queue server. The services
   `evcore-queue` and `evcore-ocpp-gateway-tls` are gone. A restart makes the

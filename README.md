@@ -17,10 +17,10 @@ on [the website](https://evcore.co/).
 
 | Service | Program | What it does |
 | --- | --- | --- |
-| `evcore-ocpp` | The package [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1. It has the WebSocket connections of the stations |
+| `evcore-ocpp` | The package [evcore-ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1. It has the WebSocket connections of the stations |
 | `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
 | `evcore-postgresql` | The [PostgreSQL](https://www.postgresql.org/) of the distribution | The database of the others |
-| `evcore-ocpp-gateway` | The package `ocpp` | Optional, with [a Valkey of your own](#keep-the-stations-connected): has the connections in place of `evcore-ocpp` |
+| `evcore-ocpp-gateway` | The package `evcore-ocpp` | Optional, with [a Valkey of your own](#keep-the-stations-connected): has the connections in place of `evcore-ocpp` |
 
 `evcore.target` starts and stops the services together.
 
@@ -52,20 +52,20 @@ git clone https://github.com/evcorehq/evcore-zitadel
 (cd evcore-zitadel && ./build.sh)
 ```
 
-The second command builds the package `ocpp`, the engine that `evcore` needs.
+The second command builds the package `evcore-ocpp`, the engine that `evcore` needs.
 `apt` or `dnf` also installs PostgreSQL 16 or later from your distribution. On
 arm64, write `arm64` in place of `amd64`, and `aarch64` in place of `x86_64`:
 
 ```sh
 # Debian, Ubuntu
 sudo apt install ./evcore/dist/evcore_*_linux_amd64.deb \
-    ./evcore/dist/ocpp/ocpp_*_linux_amd64.deb \
+    ./evcore/dist/ocpp/evcore-ocpp_*_linux_amd64.deb \
     ./evcore-zitadel/dist/evcore-zitadel_*_amd64.deb
 
 # Red Hat, Rocky, Alma. Version 9 needs the first line, and later ones do not.
 sudo dnf module enable postgresql:16
 sudo dnf install ./evcore/dist/evcore_*_linux_amd64.rpm \
-    ./evcore/dist/ocpp/ocpp_*_linux_amd64.rpm \
+    ./evcore/dist/ocpp/evcore-ocpp_*_linux_amd64.rpm \
     ./evcore-zitadel/dist/evcore-zitadel-*.x86_64.rpm
 ```
 
@@ -89,8 +89,8 @@ Set them in `/etc/evcore/evcore.env`, then run
 `sudo evcore-setup`, which stops what you replaced. Your data does not move by
 itself.
 
-One host runs one engine. When you already use the package `ocpp` alone, its data
-does not move to EVCore. Stop it first with
+One host runs one engine. When you already use the package `evcore-ocpp` alone,
+with its service `ocpp`, its data does not move to EVCore. Stop it first with
 `sudo systemctl disable --now ocpp ocpp-gateway`.
 
 ### Keep the stations connected
@@ -99,8 +99,8 @@ A restart or an upgrade of the engine makes the stations connect again. To keep
 them connected, install a Valkey or Redis server with `appendonly yes` and
 `maxmemory-policy noeviction`, and set its address in `OCPP_QUEUE_URL`. Then run
 `sudo evcore-setup`. It starts the service `evcore-ocpp-gateway`, which has the
-connections. It restarts when you upgrade the package `evcore` or `ocpp`, and when
-you run `sudo evcore-setup`.
+connections. It restarts when you upgrade the package `evcore` or `evcore-ocpp`,
+and when you run `sudo evcore-setup`.
 
 ## Sign in
 
@@ -250,9 +250,9 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
 | Back up the database | `sudo runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump -h /run/evcore-postgresql evcore > evcore.sql`. Do the same with the database `evcore-zitadel`, and keep a copy of `/var/opt/evcore/zitadel`: without its key, nobody can read the secrets of Zitadel |
 | Upgrade | Install the new package. It keeps the settings and the data, and restarts the services, so the stations connect again |
-| Use a new version of PostgreSQL or `ocpp` | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl restart evcore.target` |
+| Use a new version of PostgreSQL or `evcore-ocpp` | `sudo apt upgrade` restarts them for EVCore. After `sudo dnf upgrade`, run `sudo systemctl restart evcore.target` |
 | Move to a later PostgreSQL | [Upgrade PostgreSQL](#upgrade-postgresql) |
-| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The package `ocpp` stays too, and starts nothing. The database always stays, in `/var/opt/evcore` |
+| Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them. The package `evcore-ocpp` stays too, and starts nothing. The database always stays, in `/var/opt/evcore` |
 
 Only the ports of the stations answer other hosts. The engine API (`8080`), the
 web site (`8081`) and the Decider of the CSMS (`8082`) listen on `127.0.0.1`.
@@ -304,7 +304,7 @@ You need Go 1.26 or later, Node 26 or later, Docker for the tests, and
 ```sh
 goreleaser release --snapshot --clean --skip=sign   # the packages, in dist/
 packaging/build-ocpp.sh dist/ocpp                   # the engine
-packaging/test/test-package.sh dist/evcore_*_linux_amd64.deb dist/ocpp/ocpp_*_linux_amd64.deb
+packaging/test/test-package.sh dist/evcore_*_linux_amd64.deb dist/ocpp/evcore-ocpp_*_linux_amd64.deb
 make -C backend check   # the linters and the Go tests
 ```
 

@@ -2,11 +2,11 @@
 # Tests a package on a clean host: a container with systemd. It needs Docker
 # and Go.
 #
-# usage: packaging/test/test-package.sh <package file> <ocpp package file> [base image]
+# usage: packaging/test/test-package.sh <package file> <evcore-ocpp package file> [base image]
 set -euo pipefail
 
 if [[ $# -lt 2 || $# -gt 3 ]]; then
-  echo "usage: packaging/test/test-package.sh <package file> <ocpp package file> [base image]" >&2
+  echo "usage: packaging/test/test-package.sh <package file> <evcore-ocpp package file> [base image]" >&2
   exit 2
 fi
 

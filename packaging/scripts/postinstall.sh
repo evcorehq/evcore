@@ -5,8 +5,8 @@ set -eu
 # dpkg also calls this script to undo a failed removal or upgrade.
 case "${1:-}" in
   abort-*) exit 0 ;;
-  # The distribution upgraded PostgreSQL, or somebody the package ocpp, so run the new
-  # version.
+  # The distribution upgraded PostgreSQL, or somebody the package
+  # evcore-ocpp, so run the new version.
   triggered)
     if [ -d /run/systemd/system ]; then
       case "$2" in

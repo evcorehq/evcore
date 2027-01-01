@@ -47,8 +47,8 @@ github.com/docker/go-units v0.5.0 h1:69rxXcBk27SvSaaxTtLh/8llcHD8vYHT7WSdRZ/jvr4
 github.com/docker/go-units v0.5.0/go.mod h1:fgPhTUdO+D/Jk86RDLlptpiXQzgHJF7gydDDbaIK4Dk=
 github.com/ebitengine/purego v0.10.1 h1:dewVBCBT2GaMu1SrNTYxQhgQBethzfhiwvZiLGP/qyY=
 github.com/ebitengine/purego v0.10.1/go.mod h1:iIjxzd6CiRiOG0UyXP+V1+jWqUXVjPKLAI0mRfJZTmQ=
-github.com/evcorehq/ocpp v0.11.2-0.20270101224914-8e567111adc5 h1:lsPI5zMu4mHiFdqf5G06Ww1vfPzJdAdYswd2hF3uG5g=
-github.com/evcorehq/ocpp v0.11.2-0.20270101224914-8e567111adc5/go.mod h1:TCtCXg6C6T7rZiSHb9c/KflNbfAjn6Vy+FwdIbVIDMs=
+github.com/evcorehq/ocpp v0.11.2-0.20270101231804-44bf868404ae h1:mJIlUyiiA4WPsgWbmb8Xz3E5wXD8veYro85hN7puqFA=
+github.com/evcorehq/ocpp v0.11.2-0.20270101231804-44bf868404ae/go.mod h1:TCtCXg6C6T7rZiSHb9c/KflNbfAjn6Vy+FwdIbVIDMs=
 github.com/evcorehq/ocpp16 v0.5.2-0.20270101220707-856e4d3e646c h1:K71mbei8gpkTiGSC6ac1vsVhMug7N6nmTxiiJz1RXwA=
 github.com/evcorehq/ocpp16 v0.5.2-0.20270101220707-856e4d3e646c/go.mod h1:B7MA4Kx9JIWBwJEcqIvSJplh3YPD9lNgXkzV/n6KGF8=
 github.com/evcorehq/ocpp16j v1.2.4-0.20270101131858-fd598478912d h1:f7MTg3sCh/0BVCKtdZ+OOEkNDmNstfzPBcGoCMIobzQ=

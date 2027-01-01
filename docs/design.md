@@ -60,7 +60,8 @@ flowchart LR
 
 ## The OCPP engine
 
-- **It comes from the package `ocpp`**, as a dependency. `evcore` holds no copy.
+- **It comes from the package `evcore-ocpp`**, as a dependency. `evcore` holds no
+  copy.
 - **EVCore runs an engine of its own** with these programs, as the service
   `evcore-ocpp`. It has the user, the database and the settings of EVCore. The
   service `ocpp` of the other package stays off: `evcore` has the file
@@ -68,8 +69,8 @@ flowchart LR
   engine.
 - **One host runs one engine**, because both use the same ports. When the service
   `ocpp` runs already, `evcore-setup` stops and says so.
-- **An upgrade of `ocpp` restarts `evcore-ocpp`**, with a trigger of dpkg. rpm has
-  no such trigger, so the README has the command.
+- **An upgrade of that package restarts the service `evcore-ocpp`**, with a
+  trigger of dpkg. rpm has no such trigger, so the README has the command.
 - **The engine is one service** by default. It has the connections of the
   stations too, and needs no queue server
   ([ADR 0049 of ocpp](https://github.com/evcorehq/ocpp/blob/main/docs/adr/0049-small-install-in-one-program.md)).

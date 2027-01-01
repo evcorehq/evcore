@@ -23,4 +23,4 @@ git -C "${source}" checkout --quiet "${version}"
 sed -i '/^      - \(darwin\|windows\)$/d' "${source}/.goreleaser.yaml"
 
 (cd "${source}" && goreleaser release --snapshot --clean --skip=sign,docker)
-cp "${source}"/dist/ocpp_*.deb "${source}"/dist/ocpp_*.rpm "${out}"
+cp "${source}"/dist/evcore-ocpp_*.deb "${source}"/dist/evcore-ocpp_*.rpm "${out}"
