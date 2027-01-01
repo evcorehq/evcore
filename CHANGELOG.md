@@ -50,6 +50,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Build System
 
+- A package that comes from `main` has the time of its commit in its version, such
+  as `0.4.0~next.1798818000`. So `apt` and `dnf` install the later one.
 - The distribution ships the security fixes of PostgreSQL and Valkey, so they
   need no release of this package.
 - The integration tests run on PostgreSQL 16, the oldest version that EVCore
