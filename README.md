@@ -41,30 +41,19 @@ OCPP 2.1.
 
 ## Install
 
-Until the next release, the packages come from `main`, through the preview channel
-of the [repositories of evcorehq](https://github.com/evcorehq/packages#preview-packages).
-They are for amd64 and arm64. `apt` or `dnf` also installs PostgreSQL 16 or later
-and Valkey from your distribution, and the package `evcore-zitadel`.
-
-Debian 13, Ubuntu 24.04:
+The package needs PostgreSQL 16 or later and Valkey, and `apt` or `dnf` installs
+them from your distribution. Get the package of a
+[release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64, and
+the one of [evcore-zitadel](https://github.com/evcorehq/evcore-zitadel/releases):
 
 ```sh
-sudo curl -fsSLo /etc/apt/keyrings/evcorehq.asc https://evcorehq.github.io/packages/evcorehq.asc
-sudo curl -fsSLo /etc/apt/sources.list.d/evcorehq-preview.sources https://evcorehq.github.io/packages/evcorehq-preview.sources
-sudo apt update
-sudo apt install evcore
-```
+# Debian, Ubuntu
+sudo apt install ./evcore_*_linux_amd64.deb ./evcore-zitadel_*_amd64.deb
 
-Red Hat, Rocky, Alma. Version 9 needs the second line, and later ones do not:
-
-```sh
-sudo curl -fsSLo /etc/yum.repos.d/evcorehq-preview.repo https://evcorehq.github.io/packages/evcorehq-preview.repo
+# Red Hat, Rocky, Alma. Version 9 needs the first line, and later ones do not.
 sudo dnf module enable postgresql:16
-sudo dnf install evcore
+sudo dnf install ./evcore_*_linux_amd64.rpm ./evcore-zitadel-*.x86_64.rpm
 ```
-
-On a Mac, use [Homebrew](https://github.com/evcorehq/homebrew-tap#evcore). The rest
-of this page is about the Linux packages.
 
 The install creates the database, starts the services, and prints the first
 password of the user `admin`. It takes about a minute. The host needs 1 GB of
