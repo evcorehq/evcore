@@ -23,6 +23,8 @@ PostgreSQL instead.
 | [`NewLogins`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#NewLogins) | NewLogins returns a store without a login. |
 | [`Signer`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Signer) | Signer signs the requests of the stations that are not empty. |
 | [`Table`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Table) | Table is a token table. |
+| [`MadeAuthorizationKey`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#MadeAuthorizationKey) | The password that the engine of the tests makes for each new station with security profile 1: the hexadecimal digits for OCPP 1.6, and the same bytes as a text for OCPP 2.0.1 and 2.1. |
+| [`MadeBasicAuthPassword`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#MadeBasicAuthPassword) | The password that the engine of the tests makes for each new station with security profile 1: the hexadecimal digits for OCPP 1.6, and the same bytes as a text for OCPP 2.0.1 and 2.1. |
 | [`Accepted`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Accepted) | The tokens that every Table holds. |
 | [`Blocked`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Blocked) | The tokens that every Table holds. |
 | [`Expired`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Expired) | The tokens that every Table holds. |
@@ -30,7 +32,6 @@ PostgreSQL instead.
 | [`LongGroup`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#LongGroup) | LongGroup has a group of 21 characters, one too many for OCPP 1.6. |
 | [`Group`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Group) | The groups of Grouped and LongGroup. |
 | [`GroupOf21`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#GroupOf21) | The groups of Grouped and LongGroup. |
-| [`MadePassword`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#MadePassword) | MadePassword is the password that the engine of the tests makes for each new station with security profile 1. |
 | [`ErrDown`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#ErrDown) | ErrDown is the error of a failing table. |
 
 The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil).

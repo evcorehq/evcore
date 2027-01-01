@@ -910,13 +910,24 @@ components:
       required:
         - station
         - authorizationKey
+        - basicAuthPassword
       properties:
         station:
           $ref: "#/components/schemas/Station"
         authorizationKey:
           type: string
           nullable: true
-          description: The new password, or null.
+          description: >-
+            The new password as OCPP 1.6 writes it: the hexadecimal digits of
+            AuthorizationKey (Security Whitepaper, A00.FR.205). Null when the
+            call asked for none.
+        basicAuthPassword:
+          type: string
+          nullable: true
+          description: >-
+            The same password as OCPP 2.0.1 and 2.1 write it: the text of
+            BasicAuthPassword (Part 2, A00.FR.205). Null when authorizationKey
+            is null.
     CertificateSubject:
       type: object
       description: What the certificate of a station with profile 3 has.
@@ -936,6 +947,7 @@ components:
       required:
         - station
         - authorizationKey
+        - basicAuthPassword
       properties:
         station:
           $ref: "#/components/schemas/Station"
@@ -943,7 +955,16 @@ components:
           type: string
           nullable: true
           description: >-
-            The password that the engine made. Null when it made none.
+            The password that the engine made, as OCPP 1.6 writes it: the
+            hexadecimal digits of AuthorizationKey (Security Whitepaper,
+            A00.FR.205). Null when it made none.
+        basicAuthPassword:
+          type: string
+          nullable: true
+          description: >-
+            The same password as OCPP 2.0.1 and 2.1 write it: the text of
+            BasicAuthPassword (Part 2, A00.FR.205). Null when authorizationKey
+            is null.
     StationSite:
       type: object
       additionalProperties: false

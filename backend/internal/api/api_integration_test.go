@@ -345,7 +345,7 @@ func TestAPI_SecureStation(t *testing.T) {
 	t.Parallel()
 
 	const (
-		secured = `{"authorizationKey": %s, "station": {
+		secured = `{"authorizationKey": %s, "basicAuthPassword": %s, "station": {
 			"stationId": "CS001", "siteId": null, "protocol": "ocpp2.0.1",
 			"certificateSubject": {"serialNumber": "S2",
 				"organization": "Acme"},
@@ -379,13 +379,14 @@ func TestAPI_SecureStation(t *testing.T) {
 			"PUT /stations/CS001/security", `{"securityProfile": 3,
 				"certificateSubject": {"serialNumber": "S2",
 					"organization": "Acme"}}`,
-			fmt.Sprintf(secured, "null", withCertificate), okay,
+			fmt.Sprintf(secured, "null", "null", withCertificate), okay,
 		},
 		{
 			"PUT /stations/CS001/security",
 			`{"securityProfile": 1, "newPassword": true}`,
 			fmt.Sprintf(
-				secured, `"`+testutil.MadePassword+`"`, withPassword,
+				secured, `"`+testutil.MadeAuthorizationKey+`"`,
+				`"`+testutil.MadeBasicAuthPassword+`"`, withPassword,
 			), okay,
 		},
 		{
@@ -397,6 +398,11 @@ func TestAPI_SecureStation(t *testing.T) {
 			noStation, missing,
 		},
 		{"PUT /stations/CP001/security", `{"profile": 0}`, "profile", wrong},
+		{"PUT /stations/CP001/security", `{}`, "securityProfile", wrong},
+		{
+			"PUT /stations/CP001/security", `{"securityProfile": null}`,
+			"securityProfile", wrong,
+		},
 	})
 }
 
@@ -410,7 +416,9 @@ func TestAPI_CreateStation(t *testing.T) {
 	tested.run([]step{
 		{
 			addOne, `{"stationId": "A 1", "securityProfile": 1}`,
-			`{"authorizationKey": "` + testutil.MadePassword + `", "station": {
+			`{"authorizationKey": "` + testutil.MadeAuthorizationKey + `",
+				"basicAuthPassword": "` + testutil.MadeBasicAuthPassword + `",
+				"station": {
 				"stationId": "A 1", "securityProfile": 1,
 				"certificateSubject": null, ` + fields + `}}`,
 			made,
@@ -419,7 +427,7 @@ func TestAPI_CreateStation(t *testing.T) {
 			addOne, `{"stationId": "A2", "securityProfile": 3,
 			"certificateSubject": {"serialNumber": "S1",
 				"organization": "Acme"}}`,
-			`{"authorizationKey": null, "station": {
+			`{"authorizationKey": null, "basicAuthPassword": null, "station": {
 				"stationId": "A2", "securityProfile": 3,
 				"certificateSubject": {"serialNumber": "S1",
 					"organization": "Acme"}, ` + fields + `}}`,

@@ -139,7 +139,8 @@ Roles** of that user. The user `admin` of the install is one already.
 On the web site, as an `admin` or an `operator`:
 
 1. **Stations**, **Add a station**: enter an ID, for example `CP001`. The site
-   shows the password of the station once. Set it in the station.
+   shows the password of the station once, in the form of each OCPP version. Set
+   the one of its version in the station.
 2. **Tokens**, **Add a token**: enter what the card sends, for example `CARD-1`.
 3. In the station, set the address `ws://<host>:9000/CP001`.
 

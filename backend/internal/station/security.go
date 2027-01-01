@@ -22,12 +22,23 @@ type Security struct {
 	NewPassword bool
 }
 
+// Password is a password that the engine made, in the form of each OCPP
+// version. It is empty when the engine made none.
+type Password struct {
+	// AuthorizationKey is the form of OCPP 1.6: hexadecimal digits (Security
+	// Whitepaper, A00.FR.205).
+	AuthorizationKey string
+	// BasicAuthPassword is the form of OCPP 2.0.1 and 2.1: a text that the
+	// station sends as it is (Part 2, A00.FR.205).
+	BasicAuthPassword string
+}
+
 // Secure changes how a station proves who it is, from its next connection on.
 // It returns the station with its new password, if any. The engine tells the
 // password only here.
 func (d *Directory) Secure(
 	ctx context.Context, stationID string, wanted Security,
-) (Station, string, error) {
+) (Station, Password, error) {
 	if wanted.Subject != nil {
 		_, err := d.stations.SetCertificateSubject(
 			ctx, &admin.SetCertificateSubjectRequest{
@@ -36,7 +47,7 @@ func (d *Directory) Secure(
 			},
 		)
 		if err != nil {
-			return Station{}, "", fmt.Errorf("set subject: %w", err)
+			return Station{}, Password{}, fmt.Errorf("set subject: %w", err)
 		}
 	}
 
@@ -46,12 +57,12 @@ func (d *Directory) Secure(
 		},
 	)
 	if err != nil {
-		return Station{}, "", fmt.Errorf("set security profile: %w", err)
+		return Station{}, Password{}, fmt.Errorf("set security profile: %w", err)
 	}
 
 	changed, err := d.complete(ctx, answer.GetStation())
 	if err != nil || !wanted.NewPassword {
-		return changed, "", err
+		return changed, Password{}, err
 	}
 
 	// Nothing may fail after this call.
@@ -61,10 +72,13 @@ func (d *Directory) Secure(
 		},
 	)
 	if err != nil {
-		return Station{}, "", fmt.Errorf("set password: %w", err)
+		return Station{}, Password{}, fmt.Errorf("set password: %w", err)
 	}
 
-	return changed, made.GetAuthorizationKey(), nil
+	return changed, Password{
+		AuthorizationKey:  made.GetAuthorizationKey(),
+		BasicAuthPassword: made.GetBasicAuthPassword(),
+	}, nil
 }
 
 // ToEngine returns the subject in the form of the engine, or nil for none.

@@ -23,6 +23,7 @@ password of a station only once, when it makes it, so [Directory.Create] and
 | [`Directory`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/station#Directory) | Directory is the stations of an engine. |
 | [`NewDirectory`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/station#NewDirectory) | NewDirectory returns the stations of the engine that conn reaches. |
 | [`Page`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/station#Page) | Page is a part of the stations. |
+| [`Password`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/station#Password) | Password is a password that the engine made, in the form of each OCPP version. |
 | [`Security`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/station#Security) | Security is how a station proves who it is. |
 | [`Station`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/station#Station) | Station is a charging station. |
 | [`Subject`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/station#Subject) | Subject is what the certificate of a station with security profile 3 has. |
