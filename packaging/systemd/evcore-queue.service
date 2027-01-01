@@ -2,6 +2,7 @@
 Description=EVCore: queue between the OCPP core and the OCPP gateway
 Documentation=https://valkey.io/docs/
 PartOf=evcore.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec

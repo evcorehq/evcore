@@ -38,8 +38,7 @@ step() { echo "--- $*"; }
 fail() {
   echo "FAILED: $*" >&2
   journalctl --no-pager -n 40 -u evcore-ocpp -u evcore-ocpp-gateway \
-    -u evcore-csms -u evcore-keycloak -u evcore-postgresql \
-    -u evcore-queue >&2 || true
+    -u evcore-csms -u evcore-postgresql -u evcore-queue >&2 || true
   exit 1
 }
 
@@ -68,7 +67,7 @@ station() {
 
 services_run() {
   for service in evcore-postgresql evcore-queue evcore-ocpp \
-    evcore-ocpp-gateway evcore-keycloak evcore-csms; do
+    evcore-ocpp-gateway evcore-csms; do
     systemctl is-active --quiet "${service}.service" \
       || fail "${service} does not run"
   done
@@ -84,19 +83,21 @@ all_permissions+=',"tokens.read","tokens.write","sessions.read","audit.read"'
 all_permissions+=',"users.read","users.write","roles.write"'
 
 # knows prints what the web site knows about a user with one role: the name, the
-# permissions, the page of Keycloak, and the site of the role.
+# permissions, and the site of the role.
 knows() {
   local everywhere=true
-  [[ -z "${4:-}" ]] || everywhere=false
-  printf '{"name":"%s","grants":[{"permissions":[%s],"sites":[%s],"everySite":%s}],' \
-    "$1" "$2" "${4:-}" "${everywhere}"
-  printf '"managesUsers":true,"console":"%s"}' "${3:-}"
+  [[ -z "${3:-}" ]] || everywhere=false
+  printf '{"user":{"name":"%s","grants":[{"permissions":[%s],"sites":[%s],' \
+    "$1" "$2" "${3:-}"
+  printf '"everySite":%s}]},"managesUsers":true}' "${everywhere}"
 }
+
+nobody='{"user":null,"managesUsers":true}'
 
 # signs_in signs the user admin in, and compares what the web site knows.
 signs_in() {
   equal "$1" "$("${tools}/test-sign-in" -password "$2" -new-password "${3:-}" 2>&1)" \
-    "$(knows admin "${all_permissions}" /auth/admin/evcore/console/)"
+    "$(knows admin "${all_permissions}")"
 }
 
 main_pid() { systemctl show --property MainPID --value "$1.service"; }
@@ -155,7 +156,7 @@ equal "an unknown station" "$(station NOPE)" 404
 
 # Only the gateway answers other hosts.
 address="$(hostname -I | awk '{print $1}')"
-for port in 8080 8081 8082 8083; do
+for port in 8080 8081 8082; do
   (exec 3<>"/dev/tcp/${address}/${port}") 2>/dev/null \
     && fail "port ${port} answers on ${address}, not only on this host"
 done
@@ -183,14 +184,6 @@ for name in OCPP_API_TOKEN OCPP_DATABASE_URL; do
   grep -qz "^${name}=" "/proc/$(main_pid evcore-ocpp-gateway)/environ" \
     && fail "evcore-ocpp-gateway has ${name}"
 done
-for service in evcore-ocpp evcore-ocpp-gateway evcore-keycloak; do
-  grep -qz '^EVCORE_OIDC_CLIENT_SECRET=.' "/proc/$(main_pid "${service}")/environ" \
-    && fail "${service} has the secret of the CSMS"
-done
-runuser -u evcore -- "${postgresql}" psql -h /run/evcore-postgresql evcore \
-  -c 'SELECT 1 FROM keycloak.credential' >/dev/null 2>&1 \
-  && fail "the services can read the passwords of the users"
-
 step "web site"
 grep -q '<h1>EVCore</h1>' <<<"$(curl --silent localhost:8081)" \
   || fail "the first page does not load"
@@ -198,26 +191,20 @@ script="$(curl --silent localhost:8081 \
   | sed -n 's/.*href="\.\([^"]*\.js\)".*/\1/p' | head -n 1)"
 equal "a script of the page" "$(curl --silent --output /dev/null \
   --write-out '%{http_code}' "localhost:8081${script:-/none}")" 200
-for page in station sites tokens sessions audit users roles; do
+for page in station sites tokens sessions audit users programs roles password; do
   equal "the page /${page}" "$(curl --silent --output /dev/null \
     --write-out '%{http_code}' "localhost:8081/${page}")" 200
 done
 
 step "sign in"
-grep -q null <<<"$("${tools}/test-sign-in" -password wrong)" \
-  || fail "a wrong password signs in"
-grep -q null <<<"$("${tools}/test-sign-in" \
-  -password "$(first_password /tmp/install.log)")" \
-  || fail "the first password still works without a new one"
+equal "a wrong password" "$("${tools}/test-sign-in" -password wrong)" "${nobody}"
+equal "the first password without a new one" "$("${tools}/test-sign-in" \
+  -password "$(first_password /tmp/install.log)")" "${nobody}"
 signs_in "the first sign-in" "$(first_password /tmp/install.log)" Second-1234567
 signs_in "the second sign-in" Second-1234567
-equal "the realm of the administrator of Keycloak" \
-  "$(curl --silent --output /dev/null --write-out '%{http_code}' \
-    localhost:8081/auth/realms/master)" 404
-
 step "a new password for the admin"
-evcore-setup new-admin-password | tee /tmp/password.log
-signs_in "the sign-in after it" "$(first_password /tmp/password.log)" Third-12345678
+signs_in "the sign-in after it" "$(evcore-csms user password admin)" \
+  Third-12345678
 
 step "tokens"
 evcore-csms token set -group FLEET -holder "Ana Silva" CARD-1
@@ -228,10 +215,8 @@ equal "the tokens" "$(evcore-csms token list | tr -s ' ')" \
 CARD-1 Accepted never FLEET Ana Silva"
 evcore-csms >/dev/null 2>&1 && fail "evcore-csms without a command serves"
 
-step "charge, also without Keycloak"
-systemctl stop evcore-keycloak.service
+step "charge"
 charge
-systemctl start evcore-keycloak.service
 
 step "charging sessions"
 # has_session looks for an ended session with this energy, in Wh.
@@ -254,67 +239,31 @@ sleep 2
 equal "the sessions after a restart" "$(evcore-csms session list)" "${sessions}"
 
 step "API"
-keycloak=localhost:8081/auth
 site=localhost:8081/api/v1
-answers 200 "${keycloak}/realms/evcore/.well-known/openid-configuration"
 
-# access_token prints the token that Keycloak gives for a form.
-access_token() {
-  curl --silent "${keycloak}/realms/evcore/protocol/openid-connect/token" "$@" \
-    | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p'
-}
-
-# as_admin calls the administration of the realm, as the user admin.
-as_admin() {
-  curl --silent --show-error --fail -H "Authorization: Bearer ${admin}" \
-    -H 'Content-Type: application/json' "$@"
-}
-
-# csms prints the status and the body of a call as the program billing.
+# csms prints the status and the body of a call as the program in ${program}.
 csms() {
   curl --silent --write-out '%{http_code}' \
-    -H "Authorization: Bearer ${billing}" "$@"
+    -H "Authorization: Bearer ${program}" "$@"
 }
 
-admin="$(access_token -d grant_type=password -d client_id=admin-cli \
-  -d username=admin -d password=Third-12345678)"
-realm="${keycloak}/admin/realms/evcore"
+# field prints a field of some JSON.
+field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"$2"; }
 
-# give_role gives the program with this service account a role of the realm.
-give_role() {
-  as_admin "${realm}/users/$1/role-mappings/realm" \
-    -d "[$(as_admin "${realm}/roles/$2")]"
+# new_program adds a program with a role, and prints its token.
+new_program() {
+  field token "$("${tools}/test-sign-in" -password Third-12345678 \
+    -program "{\"name\": \"$1\", \"roles\": [\"$2\"]}")"
 }
 
-# new_client adds a program, with a role if there is one, and sets account to
-# its service account.
-new_client() {
-  local client
-  client="$(as_admin -D - -o /dev/null "${realm}/clients" -d "{
-    \"clientId\": \"$1\", \"secret\": \"$1-secret\", \"publicClient\": false,
-    \"standardFlowEnabled\": false, \"serviceAccountsEnabled\": true}" \
-    | sed -n 's|^[Ll]ocation: .*/clients/\([^[:space:]]*\).*|\1|p')"
-  account="$(as_admin "${realm}/clients/${client}/service-account-user" \
-    | sed 's/^{"id":"\([^"]*\)".*/\1/')"
-  [[ -z "${2:-}" ]] || give_role "${account}" "$2"
-}
-
-program_token() {
-  access_token -d grant_type=client_credentials -u "$1:$1-secret"
-}
-
-new_client billing
-billing="$(program_token billing)"
-equal "a program without a role" \
-  "$(csms -o /dev/null "${site}/tokens")" 401
-give_role "${account}" viewer
-billing="$(program_token billing)"
+program=evcore_wrong
+equal "a wrong token" "$(csms -o /dev/null "${site}/tokens")" 401
+program="$(new_program reports viewer)"
 grep -q '"holder":"Ana Silva".*200$' <<<"$(csms "${site}/tokens" | tr -d '\n')" \
   || fail "a viewer cannot read the tokens"
 equal "a viewer changes nothing" \
   "$(csms -o /dev/null -X PUT "${site}/tokens/CARD-9" -d '{}')" 403
-give_role "${account}" operator
-billing="$(program_token billing)"
+program="$(new_program billing operator)"
 equal "nobody" \
   "$(curl --silent -o /dev/null -w '%{http_code}' "${site}/stations")" 401
 equal "a token from the API" \
@@ -334,53 +283,45 @@ grep -q '"siteId":1' <<<"$(csms "${site}/stations/CP002")" \
 equal "remove the station" "$(csms -X DELETE "${site}/stations/CP002")" 204
 grep -q '"energyWh":150,' <<<"$(csms "${site}/sessions")" \
   || fail "the API does not list the sessions"
-grep -q '"name":"service-account-billing"},"operation":"deleteStation","target":"/stations/CP002"' \
+grep -q '"name":"billing"},"operation":"deleteStation","target":"/stations/CP002"' \
   <<<"$(csms "${site}/audit")" || fail "the audit log misses a change"
 
 step "users and roles"
 equal "an operator does not see the users" \
   "$(csms -o /dev/null "${site}/users")" 403
-give_role "${account}" admin
-billing="$(program_token billing)"
+program="$(new_program setup admin)"
 equal "a role" "$(csms -o /dev/null -X PUT "${site}/roles/night-shift" \
   -d '{"description": "Night", "everySite": true,
     "permissions": ["charging.control"]}')" 200
 created="$(csms "${site}/users" -d '{"name": "eva", "enabled": true,
   "email": "eva@example.org", "roles": ["night-shift"]}')"
-field() { sed -n "s/.*\"$1\":\"\([^\"]*\)\".*/\1/p" <<<"${created}"; }
-eva="$(field id)"
+eva="$(field id "${created}")"
 eva_signs_in() { "${tools}/test-sign-in" -user eva "$@" 2>&1; }
 equal "the first sign-in of a user" "$(eva_signs_in \
-  -password "$(field password)" -new-password Eva-123456789)" \
+  -password "$(field password "${created}")" -new-password Eva-123456789)" \
   "$(knows eva '"stations.read","charging.control"')"
 equal "another role" "$(csms -o /dev/null -X PUT "${site}/users/${eva}" \
   -d '{"enabled": true, "email": "eva@example.org", "roles": ["viewer"]}')" 200
 equal "the sign-in with another role" \
   "$(eva_signs_in -password Eva-123456789)" "$(knows eva \
     '"stations.read","sites.read","tokens.read","sessions.read","audit.read"')"
-# A program that is an admin is no administrator of Keycloak.
-boss="$(as_admin "${realm}/users?username=admin&exact=true" \
-  | sed 's/^\[{"id":"\([^"]*\)".*/\1/')"
-equal "a new password for an administrator of Keycloak" \
-  "$(csms -o /dev/null -X POST "${site}/users/${boss}/password")" 409
 grep -q '"name":"eva".*200$' <<<"$(csms "${site}/users?search=eva" \
   | tr -d '\n')" || fail "the search does not find a user"
 equal "disable a user" "$(csms -o /dev/null -X PUT "${site}/users/${eva}" \
   -d '{"enabled": false, "roles": ["viewer"]}')" 200
 equal "the sign-in of a disabled user" \
-  "$(eva_signs_in -password Eva-123456789)" null
+  "$(eva_signs_in -password Eva-123456789)" "${nobody}"
 equal "a role for one site" "$(csms -o /dev/null -X PUT "${site}/roles/depot" \
   -d '{"description": "", "everySite": false, "sites": [1],
     "permissions": ["stations.read"]}')" 200
 equal "a user with this role" "$(csms -o /dev/null -X PUT \
   "${site}/users/${eva}" -d '{"enabled": true, "roles": ["depot"]}')" 200
 equal "the sign-in with this role" "$(eva_signs_in -password Eva-123456789)" \
-  "$(knows eva '"stations.read"' "" 1)"
+  "$(knows eva '"stations.read"' 1)"
 equal "a station at the site" "$(csms -o /dev/null "${site}/stations" \
   -d '{"stationId": "CP004", "siteId": 1}')" 201
-new_client depot depot
-admin_token="${billing}"
-billing="$(program_token depot)"
+admin_program="${program}"
+program="$(new_program depot depot)"
 stations="$(csms "${site}/stations")"
 if ! grep -q '"stationId":"CP004"' <<<"${stations}" \
   || grep -q '"stationId":"CP001"' <<<"${stations}"; then
@@ -388,9 +329,12 @@ if ! grep -q '"stationId":"CP004"' <<<"${stations}" \
 fi
 equal "a station at another site" \
   "$(csms -o /dev/null "${site}/stations/CP001")" 404
-billing="${admin_token}"
+program="${admin_program}"
 equal "remove the station at the site" \
   "$(csms -X DELETE "${site}/stations/CP004")" 204
+deleted="$(csms "${site}/programs" \
+  | sed -n 's/.*"id":"\([^"]*\)","name":"depot".*/\1/p')"
+equal "remove a program" "$(csms -X DELETE "${site}/programs/${deleted}")" 204
 equal "remove a role" "$(csms -X DELETE "${site}/roles/night-shift")" 204
 equal "remove a user" "$(csms -X DELETE "${site}/users/${eva}")" 204
 equal "a user that is gone" \
@@ -437,7 +381,7 @@ equal "a station without TLS" "$(station CP001)" 101
 step "back up"
 (cd / && runuser -u evcore-postgres -- "${postgresql}" pg_dump \
   -h /run/evcore-postgresql evcore) >/tmp/evcore.sql
-for table in csms.token csms.session csms.audit keycloak.user_entity; do
+for table in csms.token csms.session csms.audit csms.account; do
   grep -q "^COPY ${table} " /tmp/evcore.sql || fail "the backup has no ${table}"
 done
 
@@ -461,15 +405,9 @@ as_own() { runuser -u evcore-postgres -- "$@"; }
 as_own "${postgresql}" initdb -D "${own}" --auth=trust --username=evcore >/dev/null
 as_own "${postgresql}" pg_ctl -D "${own}" -l /var/tmp/own.log -w \
   -o "-c listen_addresses=127.0.0.1 -c port=5433 -k /var/tmp" start >/dev/null
-"${postgresql}" psql -h 127.0.0.1 -p 5433 -U evcore postgres \
-  -c 'CREATE SCHEMA keycloak' >/dev/null
 cp -p "${settings}" /root/evcore.env
 sed -i 's|^OCPP_DATABASE_URL=.*|OCPP_DATABASE_URL="postgres://evcore@127.0.0.1:5433/postgres?sslmode=disable"|' \
   "${settings}"
-cat >>"${settings}" <<'TEXT'
-KC_DB_URL="jdbc:postgresql://127.0.0.1:5433/postgres"
-KC_DB_USERNAME="evcore"
-TEXT
 evcore-setup | tee /tmp/own.log
 signs_in "the sign-in on the other database" "$(first_password /tmp/own.log)" \
   Fourth-1234567
@@ -499,13 +437,18 @@ valkey-cli -p 6380 shutdown nosave || true
 equal "a station on the first queue again" "$(station CP001)" 101
 
 step "a provider of your own"
-echo 'EVCORE_OIDC_ISSUER="https://provider.example"' >>"${settings}"
+cat >>"${settings}" <<'TEXT'
+EVCORE_OIDC_ISSUER="https://provider.example"
+EVCORE_OIDC_CLIENT_SECRET="secret"
+TEXT
 evcore-setup
-systemctl is-active --quiet evcore-keycloak.service \
-  && fail "the Keycloak of the package runs"
-equal "Keycloak through the CSMS" \
-  "$(curl --silent --output /dev/null --write-out '%{http_code}' \
-    localhost:8081/auth/realms/evcore/account)" 404
+grep -q '"managesUsers":false' <<<"$(curl --silent localhost:8081/api/me)" \
+  || fail "the CSMS still signs the users in"
+for service in evcore-ocpp evcore-ocpp-gateway; do
+  grep -qz '^EVCORE_OIDC_CLIENT_SECRET=' \
+    "/proc/$(main_pid "${service}")/environ" \
+    && fail "${service} has the secret of the CSMS"
+done
 cp -p /root/evcore.env "${settings}"
 evcore-setup
 services_run
@@ -536,8 +479,7 @@ fi
 
 step "start with the host"
 for unit in evcore.target evcore-ocpp.service evcore-ocpp-gateway.service \
-  evcore-csms.service evcore-postgresql.service evcore-queue.service \
-  evcore-keycloak.service; do
+  evcore-csms.service evcore-postgresql.service evcore-queue.service; do
   systemctl is-enabled --quiet "${unit}" \
     || fail "${unit} does not start with the host"
 done
@@ -545,7 +487,7 @@ done
 step "remove"
 remove_package
 for service in evcore-postgresql evcore-queue evcore-ocpp evcore-ocpp-gateway \
-  evcore-ocpp-gateway-tls evcore-keycloak evcore-csms; do
+  evcore-ocpp-gateway-tls evcore-csms; do
   systemctl is-active --quiet "${service}.service" && fail "${service} runs"
 done
 equal "the token after a removal" "$(token)" "${before}"
@@ -571,7 +513,7 @@ if [[ "${package}" == *.deb ]]; then
   step "install after a purge: the users are still there"
   install_package
   services_run
-  signs_in "the sign-in with a new secret" Third-12345678
+  signs_in "the sign-in after it" Third-12345678
 fi
 
 echo "passed: ${package}"

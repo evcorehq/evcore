@@ -12,7 +12,6 @@ project_name: evcore
 
 before:
   hooks:
-    - packaging/keycloak/build.sh
     - npm --prefix frontend ci
     - npm --prefix frontend run build
 
@@ -79,8 +78,7 @@ nfpms:
     description: |-
       Charging Station Management System with its OCPP engine
       The OCPP core, the OCPP gateway and a CSMS, as systemd services. They run
-      on the PostgreSQL and the Valkey of the distribution. Keycloak, for the
-      users, is in the package.
+      on the PostgreSQL and the Valkey of the distribution.
     # The package ocpp runs the same engine on the same ports.
     conflicts: [ocpp]
     contents:
@@ -88,18 +86,6 @@ nfpms:
         dst: /usr/share/evcore/pg_hba.conf
       - src: packaging/valkey/queue.conf
         dst: /usr/share/evcore/queue.conf
-      - src: build/keycloak/server
-        dst: /opt/evcore/embedded/keycloak
-        type: tree
-      - src: build/keycloak/java/{{ .Arch }}
-        dst: /opt/evcore/embedded/java
-        type: tree
-      - src: packaging/keycloak/realm.json
-        dst: /usr/share/evcore/realm.json
-      - src: packaging/scripts/keycloak.sh
-        dst: /usr/lib/evcore/keycloak
-        file_info:
-          mode: 0755
       - src: packaging/scripts/postgresql.sh
         dst: /usr/lib/evcore/postgresql
         file_info:
@@ -111,8 +97,6 @@ nfpms:
         dst: /usr/lib/systemd/system/evcore-postgresql.service
       - src: packaging/systemd/evcore-queue.service
         dst: /usr/lib/systemd/system/evcore-queue.service
-      - src: packaging/systemd/evcore-keycloak.service
-        dst: /usr/lib/systemd/system/evcore-keycloak.service
       - src: packaging/systemd/evcore.target
         dst: /usr/lib/systemd/system/evcore.target
       - src: packaging/systemd/evcore-ocpp.service
@@ -146,14 +130,12 @@ nfpms:
           - passwd
           - postgresql (>= 16)
           - valkey-server
-          - libc6 (>= 2.34)
       rpm:
         dependencies:
           - shadow-utils
           - util-linux
           - postgresql-server >= 16
           - valkey
-          - glibc >= 2.34
     # After an upgrade of one of these files, the post-install script restarts
     # its service. rpm has no such trigger here: README.md says what to do.
     deb:

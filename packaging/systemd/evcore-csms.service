@@ -12,7 +12,6 @@ Type=exec
 User=evcore
 Group=evcore
 EnvironmentFile=/etc/evcore/evcore.env
-UnsetEnvironment=KC_DB_PASSWORD
 ExecStart=/usr/lib/evcore/csms
 Restart=on-failure
 RestartSec=5

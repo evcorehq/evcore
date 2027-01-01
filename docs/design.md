@@ -25,7 +25,7 @@ the OCPP engine. This package is the full product.
 | Stations, credentials, protocol state | OCPP engine |
 | Parties, OCPI credentials tokens, endpoints | OCPI engine |
 | Sites, tokens, tariffs, sessions, charge detail records | CSMS |
-| Users, passwords, roles | Keycloak |
+| Users, passwords, roles, tokens of programs | CSMS, or an OpenID Connect provider for the users |
 | Install, settings, upgrade, service control | This package |
 
 ## The package
@@ -37,23 +37,20 @@ flowchart LR
   core -- "Decider" --> csms["evcore-csms"]
   core -- "Events" --> csms
   browser["Browser"] --> csms
-  csms -- "Sign-in, /auth" --> keycloak["evcore-keycloak"]
   csms -- "schema csms" --> database[("PostgreSQL")]
-  keycloak -- "schema keycloak" --> database
+  core --> database
 ```
 
 - **One settings file.** `/etc/evcore/evcore.env` holds the settings of every
   service. The programs already read environment variables.
-- **One database.** The engine, the CSMS and Keycloak share the database
-  `evcore`. The CSMS and Keycloak keep their tables in schemas of their own.
-- **Two secrets.** The install makes a random token for the engine API and a
-  random secret for the CSMS at Keycloak. Each one goes only to the services
-  that need it.
-- **Three users.** The engine and the CSMS run as the system user `evcore`.
-  PostgreSQL and Keycloak have their own, `evcore-postgres` and
-  `evcore-keycloak`, so no other service can read the files of the one or the
-  password hashes of the other. Each signs in to PostgreSQL through the local
-  socket without a password.
+- **One database.** The engine and the CSMS share the database `evcore`. The
+  CSMS keeps its tables in a schema of its own.
+- **One secret.** The install makes a random token for the engine API. It goes
+  only to the services that need it.
+- **Two users.** The engine and the CSMS run as the system user `evcore`.
+  PostgreSQL has its own, `evcore-postgres`, so no other service can read its
+  files. Each signs in to PostgreSQL through the local socket without a
+  password.
 - **The programs are in `/usr/lib/evcore`.** They are services, not commands.
 - **It conflicts with the package `ocpp`.** Both run the same engine on the
   same ports.
@@ -119,11 +116,11 @@ The Go module is in `backend/`:
 | `internal/site` | What a site is |
 | `internal/audit` | What the audit log holds |
 | `internal/enumtext` | The words of OCPP 2.0.1 for its enumerations |
-| `internal/signin` | The sign-in with OpenID Connect |
+| `internal/signin` | The sign-in with a password, a token or OpenID Connect |
+| `internal/password` | The rules for a password, and its hash |
 | `internal/user` | Who a user is, the permissions and the roles |
 | `internal/access` | What the user of a request may do |
-| `internal/keycloak` | The users and their roles, in the Keycloak of the package |
-| `internal/web` | The answers to a browser, and the way to Keycloak |
+| `internal/web` | The answers to a browser |
 
 ### Charging sessions
 
@@ -192,16 +189,15 @@ The Go module is in `backend/`:
   does not have the commands of the administrator of the host, `evcore-csms`.
 - **The password of a new station is in one answer only.** The engine keeps a
   hash.
-- **Other programs send an access token** of the OpenID Connect provider, with
-  the audience `csms-api`. `csms` checks it without a call to the provider, so a
-  token of a program that an admin removed works until it ends, after five
-  minutes at most.
+- **Other programs send a token** that EVCore made for them, with a role of its
+  own. It starts with `evcore_`, so that a scanner can find one that leaked.
+  The database has only its hash. A token works until its end date, or until
+  somebody deletes the program, which counts at once.
+- **With a provider of your own, its access tokens work too**, with the audience
+  `csms-api`. `csms` checks them without a call to the provider, so such a token
+  works until it ends.
 - **An ID token does not open the API.** It has the audience `csms`, and it
   passes through the browser at a sign-out.
-- **In Keycloak, a role gives the audience.** The client `csms-api` is not a
-  program. Each role of the realm includes a role of it, and Keycloak then
-  adds it to the audience of the access tokens. So an admin gives a program a
-  role, and nothing else.
 
 ## The web site
 
@@ -226,29 +222,41 @@ The Go module is in `backend/`:
 
 ## Sign-in
 
-- **`csms` does the sign-in, not the page.** It uses OpenID Connect with an
-  authorization code and PKCE. The tokens of the provider stay in the
-  database, and the browser gets a random cookie that no script can read. The
-  database has only the hash of the cookie.
-- **The provider confirms a user again every few minutes.** So a new role, or
-  a user that an admin disabled, reaches an open page.
-- **A failure of the provider is not a sign-out.** The page says that EVCore
-  does not answer, and the login stays.
-- **Charging does not need Keycloak.** The Decider answers without it.
+- **`csms` signs the users in itself.** An operator needs no other service, and
+  nothing to keep up to date next to EVCore. The protocol for other identity
+  systems is OpenID Connect, and `csms` is a client of it, not a provider.
+- **The passwords are hashed with Argon2id**, with 19 MiB of memory and two
+  passes, as OWASP recommends. At most four are checked at the same time, so the
+  sign-ins use little memory together.
+- **A password has 12 characters or more**, and is not the name of the user.
+  There are no rules about its characters, and it does not expire, as NIST SP
+  800-63B says.
+- **Only the user knows their password.** EVCore makes the first one, and each
+  one that an admin resets, and the user replaces it at the next sign-in.
+- **Five wrong passwords lock a user for a minute**, and each further one for
+  twice as long, up to 15 minutes. So a guess takes too long, and nobody can lock
+  a user out for good. The answer is the same for a name that does not exist.
+- **The browser gets a random cookie** that no script can read. The database has
+  only the hash of the cookie.
+- **A login ends after 30 minutes without use, and after 10 hours.** A new
+  password ends every login of the user. A user that somebody disabled or
+  deleted is out at once.
+- **The gateways can read the hashes of the passwords.** They run as the same
+  system user as `csms`, which has one role in PostgreSQL. A system user of its
+  own for `csms` is a next step.
+- **Charging does not need the sign-in.** The Decider answers without it.
 
 ### Users, roles and permissions
 
-- **Keycloak has the users and who has which role. EVCore has what a role
-  allows**, in the table `csms.role`. The permissions belong to the calls of
-  EVCore, so they change with its code. Another provider only has to send the
-  names of the roles.
+- **EVCore has what a role allows**, in the table `csms.role`, also with a
+  provider of your own. The permissions belong to the calls of EVCore, so they
+  change with its code. The provider only has to send the names of the roles.
 - **The engine does not know the sites.** For a role with some sites, `csms`
   reads the ids of the stations from `csms.station_site` and asks the engine for
   each one.
-- **`csms` reads the roles at each request**, so a change counts at once. After a
-  change of a user, it asks Keycloak about their logins again at the next
-  request. A token of a program keeps its roles until it ends, after five
-  minutes at most.
+- **`csms` reads the roles at each request**, so a change of a role counts at
+  once. A change of a user does too. A token of a provider keeps its roles until
+  it ends.
 - **A permission to change something comes with what its screen reads.**
   `tokens.write`, for example, includes `tokens.read`.
 - **The built-in roles do not change**, so there is always one that allows
@@ -256,13 +264,6 @@ The Go module is in `backend/`:
 - **Nobody gets more rights than somebody gave them.** A caller needs every
   permission of a role to give it, to change it, or to change a user who has it.
   Without the last rule, a new password for an admin would be a way in.
-- **`admin` is no administrator of Keycloak.** The realm role `keycloak-admin`
-  is. EVCore does not change its users.
-- **`csms` has a standing right to manage the users and the roles of the
-  realm**, through the service account of its client. Keycloak refuses it the
-  role `keycloak-admin` and the clients. But who has the secret of `csms` can
-  make an admin of EVCore. The gateways still run as the same system user as
-  `csms`, so a user of its own for `csms` is a next step.
 - **A role counts for every site, or for some.** The sites are a part of the
   role, not of the user. So a program and a user of another provider can have
   such a role too, and one name tells all.
@@ -277,24 +278,16 @@ The Go module is in `backend/`:
 - **A role loses a site that somebody deletes.** Without its last site, it allows
   nothing. It never becomes a role for every site.
 
-### Keycloak in the package
-
-- **The official build**, with the Eclipse Temurin runtime of Java, for
-  Keycloak only. Both have a checksum in `packaging/keycloak/build.sh`.
-- **One address for the browser.** `csms` forwards the pages of the realm
-  `evcore` under `/auth`. The realm `master` stays on the host.
-- **No administrator of all realms.** The first admin manages the realm
-  `evcore` only. `evcore-setup` creates an administrator for the short time
-  that it needs one, and deletes it.
-- **It reaches PostgreSQL through the socket**, with junixsocket, because Java
-  has no such support for database drivers. So PostgreSQL needs no port and no
-  password.
-- **Keycloak supports PostgreSQL 14 to 18**, so 19 is without its support.
-
 ### A provider of your own
 
 Set `EVCORE_OIDC_ISSUER`, `EVCORE_OIDC_CLIENT_ID` and
-`EVCORE_OIDC_CLIENT_SECRET`. The provider needs:
+`EVCORE_OIDC_CLIENT_SECRET`. `csms` then signs the users in with an authorization
+code and PKCE. The tokens of the provider stay in the database. The provider
+confirms a user again every few minutes, so a new role, or a user that somebody
+disabled there, reaches an open page. A failure of the provider is not a
+sign-out: the page says that EVCore does not answer, and the login stays.
+
+The provider needs:
 
 - the redirect address `<EVCORE_PUBLIC_URL>/auth/csms/callback`, and
   `<EVCORE_PUBLIC_URL>/auth/csms/signed-out` after a sign-out;
@@ -312,7 +305,7 @@ Each step gives a package that installs and works.
 
 1. The package, with the engine. Done.
 2. The CSMS. Its token table, its Decider and the database in the package are
-   done. So are the sign-in, with Keycloak in the package, the charging
+   done. So are the sign-in, the charging
    sessions, the JSON API, the screens, the certificates of the stations, and the
    users with their roles and permissions, for every site or for some.
    Next: the rest of optional zero trust. That is one switch for each install, a

@@ -1,12 +1,11 @@
 #!/bin/sh
 # evcore-setup makes EVCore ready for stations. It starts a PostgreSQL and a
-# queue for EVCore only, creates the database and the users of Keycloak,
-# then starts the services. The install of the package runs it. Run it again
+# queue for EVCore only, creates the database and the user admin, then starts
+# the services. The install of the package runs it. Run it again
 # after you change a database, the queue or EVCORE_OIDC_ISSUER in
 # /etc/evcore/evcore.env: it keeps what exists.
 #
 #   evcore-setup                      prepare and start everything
-#   evcore-setup new-admin-password   give the user admin a new password
 #   evcore-setup station-certificates HOST
 #                                     give the stations certificates, and let
 #                                     them connect to wss://HOST:9443
@@ -17,7 +16,6 @@ template=/usr/share/evcore/evcore.env
 postgresql=/usr/lib/evcore/postgresql
 data=/var/opt/evcore/postgresql
 socket=/run/evcore-postgresql
-keycloak_data=/var/lib/evcore/keycloak
 certificates=/etc/evcore/certificates
 station_tls=/etc/evcore/station-tls.env
 csms_settings=/etc/systemd/system/evcore-csms.service.d/station-authority.conf
@@ -73,19 +71,13 @@ start_postgresql() {
   systemctl start evcore-postgresql.service || fail \
     "PostgreSQL does not start. See: journalctl -u evcore-postgresql"
 
-  for role in evcore evcore-keycloak; do
-    if [ -z "$(query "SELECT 1 FROM pg_roles WHERE rolname = '${role}'")" ]; then
-      query "CREATE ROLE \"${role}\" LOGIN"
-    fi
-  done
+  if [ -z "$(query "SELECT 1 FROM pg_roles WHERE rolname = 'evcore'")" ]; then
+    query 'CREATE ROLE evcore LOGIN'
+  fi
 
   if [ -z "$(query "SELECT 1 FROM pg_database WHERE datname = 'evcore'")" ]; then
     query 'CREATE DATABASE evcore OWNER evcore'
   fi
-
-  # Only Keycloak reads its schema, because it holds the password hashes.
-  query 'SET client_min_messages = warning;
-    CREATE SCHEMA IF NOT EXISTS keycloak AUTHORIZATION "evcore-keycloak"' evcore
 }
 
 # setting prints the value of one line of the settings file, without quotes.
@@ -93,90 +85,15 @@ setting() {
   sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}\$/\1/p" "${settings}" | tail -n 1
 }
 
-random() { od -An -N"$1" -tx1 /dev/urandom | tr -d ' \n'; }
+# create_admin adds the user admin when there is no user yet.
+create_admin() {
+  # The first line is the heading.
+  users="$(evcore-csms user list)" || fail "the CSMS cannot read its database"
 
-# create_realm gives Keycloak the realm evcore, with its roles, the CSMS and
-# the user admin. Keycloak skips a realm that exists. That takes half a
-# minute, so it runs once for each database.
-create_realm() {
-  done_for="$(printf 'realm in %s' "${KC_DB_URL}" | sha256sum)"
-
-  if [ "$(cat /var/lib/evcore/realm 2>/dev/null)" = "${done_for}" ]; then
-    return
+  if [ "$(echo "${users}" | wc -l)" -eq 1 ]; then
+    first_password="$(evcore-csms user add -role admin admin)" \
+      || fail "the CSMS cannot add the user admin"
   fi
-
-  echo "Preparing Keycloak. This takes up to a minute."
-  systemctl stop evcore-keycloak.service
-  install -d -m 0700 -o evcore-keycloak -g evcore-keycloak "${keycloak_data}"
-
-  EVCORE_OIDC_CLIENT_SECRET="$(setting EVCORE_OIDC_CLIENT_SECRET)"
-  EVCORE_ADMIN_PASSWORD="$(random 10)"
-  # Keycloak offers a page to create the administrator of all realms until
-  # there is one. So there is one, with a password that nobody knows.
-  KC_BOOTSTRAP_ADMIN_USERNAME=bootstrap
-  KC_BOOTSTRAP_ADMIN_PASSWORD="$(random 32)"
-  export EVCORE_OIDC_CLIENT_SECRET EVCORE_ADMIN_PASSWORD \
-    KC_BOOTSTRAP_ADMIN_USERNAME KC_BOOTSTRAP_ADMIN_PASSWORD
-
-  output="$(runuser -u evcore-keycloak -- /usr/lib/evcore/keycloak import \
-    --optimized --override=false --file=/usr/share/evcore/realm.json 2>&1)" \
-    || fail "Keycloak cannot create its realm:
-${output}"
-  unset KC_BOOTSTRAP_ADMIN_USERNAME KC_BOOTSTRAP_ADMIN_PASSWORD
-
-  case "${output}" in
-    *"Realm 'evcore' imported"*) first_password="${EVCORE_ADMIN_PASSWORD}" ;;
-    # The realm of an earlier install knows an earlier secret.
-    *) as_administrator set_client_secret ;;
-  esac
-
-  echo "${done_for}" >/var/lib/evcore/realm
-}
-
-kcadm() {
-  runuser -u evcore-keycloak -- env JAVA_HOME=/opt/evcore/embedded/java \
-    /opt/evcore/embedded/keycloak/bin/kcadm.sh "$@" \
-    --config "${keycloak_data}/kcadm.config"
-}
-
-# as_administrator runs a function while there is an administrator of all
-# realms that kcadm uses. Only a stopped Keycloak can create one.
-as_administrator() {
-  administrator="setup-$(random 8)"
-  KC_CLI_PASSWORD="$(random 32)"
-  export KC_CLI_PASSWORD
-
-  systemctl stop evcore-keycloak.service
-  runuser -u evcore-keycloak -- /usr/lib/evcore/keycloak bootstrap-admin user \
-    --optimized --no-prompt --username "${administrator}" \
-    --password:env KC_CLI_PASSWORD >/dev/null
-  systemctl start evcore-keycloak.service
-
-  kcadm config credentials --server http://127.0.0.1:8083/auth \
-    --realm master --user "${administrator}" 2>/dev/null
-  "$@"
-  kcadm delete "users/$(kcadm get users -r master \
-    -q "username=${administrator}" --fields id --format csv --noquotes)" \
-    -r master
-  rm -f "${keycloak_data}/kcadm.config"
-}
-
-set_client_secret() {
-  client="$(kcadm get clients -r evcore -q clientId=csms --fields id \
-    --format csv --noquotes)"
-  # The secret goes through a pipe, because other users see the arguments.
-  printf '{"secret": "%s"}' "$(setting EVCORE_OIDC_CLIENT_SECRET)" \
-    | kcadm update "clients/${client}" -r evcore --merge -f -
-}
-
-set_admin_password() {
-  first_password="$(random 10)"
-  user="$(kcadm get users -r evcore -q username=admin -q exact=true \
-    --fields id --format csv --noquotes)"
-  [ -n "${user}" ] || fail "Keycloak has no user admin"
-  printf '{"type": "password", "value": "%s", "temporary": true}' \
-    "${first_password}" \
-    | kcadm update "users/${user}/reset-password" -r evcore -n -f -
 }
 
 # prepare_certificates makes the certificate authority of the stations and the
@@ -267,8 +184,7 @@ start_services() {
     sleep 1
   done
 
-  for service in evcore-ocpp-gateway evcore-ocpp-gateway-tls evcore-keycloak \
-    evcore-csms; do
+  for service in evcore-ocpp-gateway evcore-ocpp-gateway-tls evcore-csms; do
     if systemctl is-enabled --quiet "${service}.service"; then
       systemctl is-active --quiet "${service}.service" || fail \
         "${service} does not run. See: journalctl -u ${service}"
@@ -278,11 +194,11 @@ start_services() {
 
 command="${1:-prepare}"
 case "${command}" in
-  prepare | new-admin-password) ;;
+  prepare) ;;
   station-certificates)
     [ "$#" -eq 2 ] || fail "usage: evcore-setup station-certificates HOST"
     ;;
-  *) fail "usage: evcore-setup [new-admin-password | station-certificates HOST]" ;;
+  *) fail "usage: evcore-setup [station-certificates HOST]" ;;
 esac
 
 [ "$(id -u)" -eq 0 ] || fail "run it as root: sudo evcore-setup"
@@ -306,15 +222,8 @@ fi
 
 systemctl daemon-reload
 
-# Another provider signs the users in when the settings name one.
-keycloak=yes
-if [ -n "$(setting EVCORE_OIDC_ISSUER)" ]; then
-  keycloak=
-fi
-
 # A database URL that somebody changed points to a database of their own.
-if grep -qxF "$(grep '^OCPP_DATABASE_URL=' "${template}")" "${settings}" \
-  || { [ -n "${keycloak}" ] && [ -z "$(setting KC_DB_URL)" ]; }; then
+if grep -qxF "$(grep '^OCPP_DATABASE_URL=' "${template}")" "${settings}"; then
   start_postgresql
 else
   systemctl disable --quiet --now evcore-postgresql.service
@@ -330,36 +239,24 @@ case "$(setting OCPP_QUEUE_URL)" in
   *) systemctl disable --quiet --now evcore-queue.service ;;
 esac
 
-KC_DB_URL="$(setting KC_DB_URL)"
-KC_DB_USERNAME="$(setting KC_DB_USERNAME)"
-KC_DB_PASSWORD="$(setting KC_DB_PASSWORD)"
-export KC_DB_URL KC_DB_USERNAME KC_DB_PASSWORD
-
-if [ -n "${keycloak}" ]; then
-  create_realm
-  systemctl enable --quiet evcore-keycloak.service
-else
-  systemctl disable --quiet --now evcore-keycloak.service
+# Another provider signs the users in when the settings name one.
+if [ -z "$(setting EVCORE_OIDC_ISSUER)" ]; then
+  create_admin
 fi
 
-if [ "${command}" = new-admin-password ]; then
-  [ -n "${keycloak}" ] || fail "another provider signs the users in"
-  as_administrator set_admin_password
-else
-  start_services
-  cat <<TEXT
+start_services
+cat <<TEXT
 EVCore runs. Its settings are in ${settings}.
 Create a station and a token, and it can charge at
 ws://<this host>:9000/<station id>, the default address. See
 https://github.com/evcorehq/evcore#first-charge
 TEXT
-fi
 
 if [ -n "${first_password}" ]; then
   cat <<TEXT
 
 Sign in at $(setting EVCORE_PUBLIC_URL) as the user admin, with the password
   ${first_password}
-Keycloak then asks for a new one. This password is not shown again.
+EVCore then asks for a new one. This password is not shown again.
 TEXT
 fi

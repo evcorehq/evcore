@@ -15,8 +15,7 @@ engines and a Charging Station Management System (CSMS) on top of them.
 | --- | --- | --- |
 | `evcore-ocpp-gateway` | [ocppgateway](https://github.com/evcorehq/ocppgateway) | Holds the WebSocket connections of the stations |
 | `evcore-ocpp` | [ocpp](https://github.com/evcorehq/ocpp) | The OCPP engine, for OCPP 1.6 and 2.0.1 |
-| `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the tokens, tells the engine which ones may charge, and serves the web site |
-| `evcore-keycloak` | [Keycloak](https://www.keycloak.org/) 26 | The users, their passwords and their roles |
+| `evcore-csms` | [csms](backend/cmd/csms) | The CSMS: keeps the users and the tokens, tells the engine which tokens may charge, and serves the web site |
 | `evcore-ocpp-gateway-tls` | ocpp-gateway | [Optional](#give-the-stations-certificates): the same with TLS, on a port of its own |
 | `evcore-postgresql` | The [PostgreSQL](https://www.postgresql.org/) of the distribution | The database of the others |
 | `evcore-queue` | The [Valkey](https://valkey.io/) of the distribution | The queue between the engine and the gateways |
@@ -43,9 +42,8 @@ sudo dnf install ./evcore_*_linux_amd64.rpm
 ```
 
 The install creates the database, starts the services, and prints the first
-password of the user `admin`. It takes about a minute. The host needs 1 GB of
-free memory, and Debian 13, Ubuntu 24.04, Enterprise Linux 9, or a later
-version.
+password of the user `admin`. The host needs Debian 13, Ubuntu 24.04, Enterprise
+Linux 9, or a later version.
 
 EVCore runs a PostgreSQL and a Valkey of its own, with the programs of the
 distribution. Each has its own data and listens on a socket only. A server that
@@ -57,11 +55,9 @@ not use them, so you can turn them off when nothing else does:
 sudo systemctl disable --now postgresql valkey-server
 ```
 
-You can use a PostgreSQL 16 or later of your own, for the engine and the CSMS, for
-Keycloak, or for both. You can also use a Valkey or Redis server of your own,
-and another OpenID Connect provider in the place of Keycloak. Set them in
-`/etc/evcore/evcore.env`, then run `sudo evcore-setup`, which stops what you
-replaced. Your data does not move by itself.
+You can use a PostgreSQL 16 or later, and a Valkey or Redis server, of your own.
+Set them in `/etc/evcore/evcore.env`, then run `sudo evcore-setup`, which stops
+what you replaced. Your data does not move by itself.
 
 The package `ocpp` holds the same engine on the same ports. Remove it first.
 
@@ -69,7 +65,8 @@ The package `ocpp` holds the same engine on the same ports. Remove it first.
 
 Open `http://localhost:8081` on the host, or from another computer through
 `ssh -L 8081:localhost:8081 <host>`. Sign in as `admin` with the password that
-the install printed. Keycloak then asks for a new one.
+the install printed. EVCore then asks for a new one. After five wrong passwords,
+a user waits a minute, and longer after each further one.
 
 To open the web site to other computers, set a certificate, the listen address
 and `EVCORE_PUBLIC_URL` in the settings, or put a proxy with TLS in front.
@@ -101,10 +98,11 @@ without a change of the stations.
 - Tokens, users and the audit log belong to no site, so they need a role for
   every site. So do adding and deleting a site, and a station without a site.
 
-The user `admin` of the install is also an administrator of Keycloak, with a
-link to its console. Only the console changes that user, the programs that call
-the API, and the policy for the passwords. To give another user this right, give
-them the realm role `keycloak-admin` there.
+An OpenID Connect provider, such as Keycloak or Microsoft Entra ID, can sign the
+users in instead. Set it in `/etc/evcore/evcore.env` and run
+`sudo evcore-setup`. The users and their roles are then in the provider, and the
+page **Users** is off. [docs/design.md](docs/design.md#a-provider-of-your-own)
+says what the provider needs.
 
 ## First charge
 
@@ -160,27 +158,15 @@ without it, each station needs a new authority.
 ## Use the API
 
 The CSMS has a JSON API for stations, sites, tokens, charging sessions, OCPP
-commands, users, roles and the audit log. Its OpenAPI contract is at
+commands, users, programs, roles and the audit log. Its OpenAPI contract is at
 `http://localhost:8081/api/v1/openapi.yaml`, and in
 [openapi.yaml](backend/internal/api/openapi.yaml).
 
-Each program that calls the API is a client in Keycloak, with a role of its
-own. To add one, open **Keycloak** as the user `admin`, then:
-
-1. Under **Clients**, create a client, for example `billing`. Turn on **Client
-   authentication** and **Service account roles**, and turn off **Standard
-   flow**.
-2. Under **Service account roles**, assign a realm role, such as `viewer`,
-   `operator` or a role of your own.
-3. Copy the secret under **Credentials**.
-
-The program asks for an access token, which is valid for five minutes, and
-sends it with each call:
+Each program that calls the API has a token of its own. Add the program on the
+page **Programs**, give it a role and, if you want, an end date. EVCore shows the
+token once. The program sends it with each call:
 
 ```sh
-token="$(curl -s -u "billing:<secret>" -d grant_type=client_credentials \
-    localhost:8081/auth/realms/evcore/protocol/openid-connect/token \
-    | sed 's/.*"access_token":"\([^"]*\)".*/\1/')"
 curl -H "Authorization: Bearer $token" localhost:8081/api/v1/stations
 curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
     localhost:8081/api/v1/stations/CP001/commands/Reset
@@ -196,7 +182,8 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | See who changed what | `GET /api/v1/audit` of the [API](#use-the-api) |
 | See every command | `sudo evcore-csms help` |
 | Change a setting | Edit `/etc/evcore/evcore.env`, then `sudo systemctl restart evcore.target` |
-| Give `admin` a new password | `sudo evcore-setup new-admin-password` |
+| Give a user a new password | The page **Users**, or `sudo evcore-csms user password NAME` |
+| Add an admin from the host | `sudo evcore-csms user add -role admin NAME` |
 | Read the log | `journalctl -u 'evcore-*'` |
 | Turn on `wss` | [Give the stations certificates](#give-the-stations-certificates) |
 | Use your own CSMS | Point `OCPP_DECIDER_ADDRESS` at it, then `sudo systemctl disable --now evcore-csms` |
@@ -207,9 +194,9 @@ curl -H "Authorization: Bearer $token" -d '{"type":"Soft"}' \
 | Remove | `sudo dpkg -r evcore` or `sudo rpm -e evcore`. The settings stay; `sudo dpkg --purge evcore` deletes them, and the messages that wait in the queue. The database always stays, in `/var/opt/evcore` |
 
 Only the gateways answer other hosts. The engine API (`8080`), the web site
-(`8081`), the Decider of the CSMS (`8082`) and Keycloak (`8083`) listen on
-`127.0.0.1`. The Decider has no authentication, so keep it there. PostgreSQL
-and Valkey listen on a socket only.
+(`8081`) and the Decider of the CSMS (`8082`) listen on `127.0.0.1`. The Decider
+has no authentication, so keep it there. PostgreSQL and Valkey listen on a
+socket only.
 
 ## Upgrade PostgreSQL
 
@@ -261,12 +248,6 @@ npm run dev
 It shows the data of the CSMS on this host. Open it at `http://localhost:5173`,
 because the sign-in is for `localhost`. After a change of the API contract, run
 `npm run generate` for its TypeScript types.
-
-The first build downloads Keycloak and Java.
-
-```sh
-packaging/keycloak/check-version.sh   # is there a later Keycloak or Java?
-```
 
 [AGENTS.md](AGENTS.md) has the rules for people and coding agents who change
 this repository.

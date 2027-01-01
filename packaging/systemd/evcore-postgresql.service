@@ -2,6 +2,7 @@
 Description=EVCore: PostgreSQL
 Documentation=https://www.postgresql.org/docs/
 PartOf=evcore.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec

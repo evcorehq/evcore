@@ -15,9 +15,25 @@ with the section names of Conventional Changelog. The project follows
   ./evcore.rpm`: `dpkg -i` and `rpm -i` do not install what it needs.
 - The database of an earlier version is PostgreSQL 19. This version does not
   move its data.
+- EVCore signs the users in itself. Keycloak and Java are no longer in the
+  package, and the settings `KC_*` are gone. Nothing moves the users, so add them
+  again on the page **Users**. Your own Keycloak still works as an OpenID
+  Connect provider.
+- A program that calls the API sends a token that EVCore made for it, not an
+  access token of Keycloak. Add the program on the page **Programs**. A provider
+  of your own still gives the programs their access tokens too.
+- `GET /api/me`, which the web site uses, has the user in the new member `user`.
+- A user in the API always has `keycloakAdmin: false`. The member is deprecated.
+- `evcore-setup new-admin-password` is now `evcore-csms user password admin`.
 
 ### Features
 
+- The page **Programs** and `/api/v1/programs` add and delete the programs that
+  call the API. Each one has roles, and an end date if you want.
+- Each user can change their password on the web site.
+- `evcore-csms user add`, `user password` and `user list` manage the users from
+  the host.
+- The package is 34 MB, not 270 MB.
 - PostgreSQL 16 or later works, not only 19.
 
 ### Build System

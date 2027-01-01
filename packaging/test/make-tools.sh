@@ -2,8 +2,8 @@
 # Puts what a charge needs in a folder: Octane, which simulates the station,
 # its stories, the adapter of the conformance kit, which creates the stations
 # and the tokens, test-operator, which gives the tokens to the CSMS,
-# test-sign-in, which signs a user in, and test-certificate, which is a station
-# that gets a certificate.
+# test-sign-in, which signs a user in and adds the programs, and
+# test-certificate, which is a station that gets a certificate.
 #
 # usage: packaging/test/make-tools.sh <folder>
 set -euo pipefail

@@ -17,7 +17,7 @@ EnvironmentFile=/etc/evcore/evcore.env
 # service. The settings in it win.
 EnvironmentFile=/etc/evcore/station-tls.env
 # The token and the database are for the core only.
-UnsetEnvironment=OCPP_API_TOKEN OCPP_DATABASE_URL EVCORE_OIDC_CLIENT_SECRET KC_DB_PASSWORD
+UnsetEnvironment=OCPP_API_TOKEN OCPP_DATABASE_URL EVCORE_OIDC_CLIENT_SECRET
 ExecStart=/usr/lib/evcore/ocpp-gateway
 Restart=on-failure
 RestartSec=5

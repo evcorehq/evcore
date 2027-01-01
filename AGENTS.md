@@ -16,7 +16,6 @@ This file is for people and coding agents who change `evcore`.
 | `packaging/evcore.env` | The settings, with their default values |
 | `packaging/postgresql/` | Who can sign in to the PostgreSQL of EVCore |
 | `packaging/valkey/` | The settings of Valkey, the queue of the engine |
-| `packaging/keycloak/` | The build of Keycloak and Java, with their versions, and the realm |
 | `packaging/systemd/` | One service for each program, and `evcore.target` |
 | `packaging/scripts/` | `evcore-setup`, `evcore-csms` and the scripts of the package |
 | `packaging/test/` | The install test, on a clean host in a container |
@@ -50,10 +49,6 @@ Run the `go` and `make` commands in `backend/`, the `npm` commands in
 
 - The distribution ships PostgreSQL and Valkey. Use nothing that PostgreSQL 16
   or Valkey 7.2 does not have: Ubuntu 24.04 has these versions.
-- Keycloak and Java get a new version in `packaging/keycloak/build.sh`, with
-  the checksums.
-- `packaging/keycloak/realm.json` makes the realm of a new install only. After
-  the first release, a change also needs a step for the installs that exist.
 - A change of the API starts in `backend/internal/api/openapi.yaml`. A client
   must be able to ignore what is new: never remove or rename a field in
   `/api/v1` after the first release. The one exception is v0.3.0, which
