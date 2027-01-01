@@ -41,18 +41,29 @@ OCPP 2.1.
 
 ## Install
 
-The package needs PostgreSQL 16 or later and Valkey, and `apt` or `dnf` installs
-them from your distribution. Get the package of a
-[release](https://github.com/evcorehq/evcore/releases), for amd64 or arm64, and
-the one of [evcore-zitadel](https://github.com/evcorehq/evcore-zitadel/releases):
+The packages that this page describes have no release yet. Version 0.3.0 is
+different, and its data does not move to the next version. So build them, with Go,
+Node, curl, [GoReleaser](https://goreleaser.com/) v2.20.7 and
+[nfpm](https://nfpm.goreleaser.com/) v2.49.2:
+
+```sh
+git clone https://github.com/evcorehq/evcore
+git clone https://github.com/evcorehq/evcore-zitadel
+(cd evcore && goreleaser release --snapshot --clean --skip=sign)
+(cd evcore-zitadel && ./build.sh)
+```
+
+`apt` or `dnf` also installs PostgreSQL 16 or later and Valkey from your
+distribution. On arm64, write `arm64` in place of `amd64`, and `aarch64` in place
+of `x86_64`:
 
 ```sh
 # Debian, Ubuntu
-sudo apt install ./evcore_*_linux_amd64.deb ./evcore-zitadel_*_amd64.deb
+sudo apt install ./evcore/dist/evcore_*_linux_amd64.deb ./evcore-zitadel/dist/evcore-zitadel_*_amd64.deb
 
 # Red Hat, Rocky, Alma. Version 9 needs the first line, and later ones do not.
 sudo dnf module enable postgresql:16
-sudo dnf install ./evcore_*_linux_amd64.rpm ./evcore-zitadel-*.x86_64.rpm
+sudo dnf install ./evcore/dist/evcore_*_linux_amd64.rpm ./evcore-zitadel/dist/evcore-zitadel-*.x86_64.rpm
 ```
 
 The install creates the database, starts the services, and prints the first
