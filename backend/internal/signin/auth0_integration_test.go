@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -175,7 +176,11 @@ func (a *realAuth0) addPerson(t *testing.T, application string) {
 		},
 	}, &list)
 	a.call(t, http.MethodPatch, "/connections/"+list.ID+"/clients",
-		[]map[string]any{{clientField: application, "status": true}}, nil)
+		[]map[string]any{
+			{clientField: application, "status": true},
+			// Auth0 lets only a program of the list add a user.
+			{clientField: os.Getenv("AUTH0_CLIENT_ID"), "status": true},
+		}, nil)
 
 	//nolint:tagliatelle // the name of Auth0
 	var one struct {
@@ -261,53 +266,59 @@ func (a *realAuth0) bind(
 	)
 }
 
+// auth0Item is one thing in the lists of Auth0. An application has a
+// ClientID, and the others have an ID.
+//
+//nolint:tagliatelle // the names of Auth0
+type auth0Item struct {
+	ID       string `json:"id"`
+	ClientID string `json:"client_id"`
+	Name     string `json:"name"`
+}
+
+func (i auth0Item) isFromTest() bool {
+	return strings.HasPrefix(i.Name, auth0Prefix)
+}
+
 // clean removes what this test makes, also from an earlier run. The users go
 // with their list.
 func (a *realAuth0) clean(t *testing.T) {
 	t.Helper()
 
-	//nolint:tagliatelle // the names of Auth0
-	type item struct {
-		ID       string `json:"id"`
-		ClientID string `json:"client_id"`
-		Name     string `json:"name"`
-	}
-
 	var actions struct {
-		Actions []item `json:"actions"`
+		Actions []auth0Item `json:"actions"`
 	}
 
 	a.call(t, http.MethodGet, auth0Actions, nil, &actions)
 
 	// Auth0 deletes no action that a trigger runs. An account that never had
 	// an action has no triggers.
-	if len(actions.Actions) > 0 {
+	if slices.ContainsFunc(actions.Actions, auth0Item.isFromTest) {
 		a.bind(t, "post-login", []map[string]any{})
 		a.bind(t, "credentials-exchange", []map[string]any{})
 	}
 
-	found := map[string][]item{auth0Actions: actions.Actions}
+	a.remove(t, auth0Actions, actions.Actions)
 
 	for _, path := range []string{
 		auth0Clients, "/connections", "/resource-servers",
 	} {
-		var items []item
+		var items []auth0Item
 
 		a.call(t, http.MethodGet, path, nil, &items)
-		found[path] = items
+		a.remove(t, path, items)
 	}
+}
 
-	for path, items := range found {
-		for _, one := range items {
-			if strings.HasPrefix(one.Name, auth0Prefix) {
-				a.call(
-					t,
-					http.MethodDelete,
-					path+"/"+one.ID+one.ClientID,
-					nil,
-					nil,
-				)
-			}
+// remove deletes the items that this test made.
+func (a *realAuth0) remove(t *testing.T, path string, items []auth0Item) {
+	t.Helper()
+
+	for _, one := range items {
+		if one.isFromTest() {
+			a.call(
+				t, http.MethodDelete, path+"/"+one.ID+one.ClientID, nil, nil,
+			)
 		}
 	}
 }
