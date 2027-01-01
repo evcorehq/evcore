@@ -237,12 +237,22 @@ func (v *visitor) bearer(token string) (user.User, error) {
 	return v.whoami("Bearer " + token)
 }
 
+// wantRole checks that the user has this role of EVCore, and no other. The
+// provider can have roles of its own.
 func (v *visitor) wantRole(role string) {
 	v.t.Helper()
 
 	got, err := v.whoami("")
 	if err != nil || got.Name != person || !slices.Contains(got.Roles, role) {
 		v.t.Errorf("user = %+v, %v; want the role %s", got, err, role)
+	}
+
+	for _, other := range []string{
+		user.RoleAdmin, user.RoleOperator, user.RoleViewer,
+	} {
+		if other != role && slices.Contains(got.Roles, other) {
+			v.t.Errorf("user = %+v; do not want the role %s", got, other)
+		}
 	}
 }
 

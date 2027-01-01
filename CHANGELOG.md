@@ -40,7 +40,9 @@ with the section names of Conventional Changelog. The project follows
 - `evcore-setup` can run many times in a row. Before, systemd refused to start
   PostgreSQL after the fifth start in ten seconds.
 - A new role, or a user that an admin disabled, reaches an open page after five
-  minutes, also when the tokens of the provider are good for longer.
+  minutes, also when the tokens of the provider are good for longer. The provider
+  has to give a refresh token, and some do that only for the scope
+  `offline_access`. Without one, the change counts when the token ends.
 - The API refuses an ID token that has the audience of the API too.
 
 ### Build System

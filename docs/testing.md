@@ -253,7 +253,8 @@ The Go module and its Makefile are in `backend/`.
 - `testmain_test.go` in `cmd/csms`, `internal/api` and `internal/postgres`
   builds the template with `postgres.Migrate`, the function the program runs on
   start.
-- Fuzz targets: `internal/session`, the reading that a station sends as text.
+- Fuzz targets: `internal/session`, the reading that a station sends as text;
+  `internal/signin`, the claim with the roles.
 - Benchmarks: none. No named hot path lives here yet.
 - The web site: `npm test` in `frontend/` opens each screen of the built site in
   Chromium, with the answers of a CSMS (`e2e/fake.ts`). It checks the calls that
