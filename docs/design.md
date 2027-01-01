@@ -229,8 +229,9 @@ The Go module is in `backend/`:
 - **`website/` is SvelteKit too, apart from `frontend/`.** Its pages share a
   header, a footer and a style. The package does not have it, and the
   documentation stays in this repository.
-- **The pages are HTML and CSS.** The menus are popovers of the browser. The only
-  script is `static/analytics.js`.
+- **The pages are HTML and CSS.** The menus are popovers of the browser.
+  The only scripts are `static/analytics.js` and `static/menu.js`, which closes
+  a menu after a link to a section of the same page.
 - **Its pictures come from the real screens**, with sample data.
 - **It measures a visit only after the visitor accepts.** Before that, and after
   a refusal, it loads nothing from another host and sets no cookie, as the cookie
