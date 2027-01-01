@@ -12,8 +12,11 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
+	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/evcorehq/evcore/backend/internal/access"
 	"github.com/evcorehq/evcore/backend/internal/api"
 	"github.com/evcorehq/evcore/backend/internal/keycloak"
@@ -41,6 +44,7 @@ const (
 var (
 	errRequired  = errors.New("it is required")
 	errAudience  = errors.New("it must differ from " + envClientID)
+	errScopes    = errors.New("it must have " + oidc.ScopeOpenID)
 	errPublicURL = errors.New(
 		"it must be http:// or https:// and a host, without a path",
 	)
@@ -122,10 +126,13 @@ func readSignIn(getenv func(string) string) (signin.Config, error) {
 		ClientID:     cmp.Or(getenv(envClientID), defaultClientID),
 		ClientSecret: secret,
 		APIAudience:  cmp.Or(getenv(envAPIAudience), defaultAPIAudience),
+		RolesClaim:   getenv(envRolesClaim),
+		Scopes:       getenv(envScopes),
 	}
 
-	if config.APIAudience == config.ClientID {
-		return signin.Config{}, settingError(envAPIAudience, errAudience)
+	err = checkTokens(config)
+	if err != nil {
+		return signin.Config{}, err
 	}
 
 	if config.Issuer == "" {
@@ -134,6 +141,22 @@ func readSignIn(getenv func(string) string) (signin.Config, error) {
 	}
 
 	return config, nil
+}
+
+// checkTokens refuses settings that give no ID token, or one that opens the
+// API.
+func checkTokens(config signin.Config) error {
+	if config.APIAudience == config.ClientID {
+		return settingError(envAPIAudience, errAudience)
+	}
+
+	if config.Scopes != "" && !slices.Contains(
+		strings.Fields(config.Scopes), oidc.ScopeOpenID,
+	) {
+		return settingError(envScopes, errScopes)
+	}
+
+	return nil
 }
 
 // serveWeb answers browsers until ctx ends.

@@ -21,6 +21,8 @@ here needs Docker. The integration tests use a real PostgreSQL instead.
 | [`Now`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Now) | Now returns the time of the tests. |
 | [`Keycloak`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Keycloak) | Keycloak is one that keeps its realm in memory. |
 | [`NewKeycloak`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#NewKeycloak) | NewKeycloak starts a Keycloak with the users of the tests. |
+| [`Logins`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Logins) | Logins is a store of the sign-in that keeps its logins in memory. |
+| [`NewLogins`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#NewLogins) | NewLogins returns a store without a login. |
 | [`Signer`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Signer) | Signer signs the requests of the stations that are not empty. |
 | [`Table`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#Table) | Table is a token table. |
 | [`KeycloakBoss`](https://pkg.go.dev/github.com/evcorehq/evcore/backend/internal/testutil#KeycloakBoss) | The users of the Keycloak of the tests. |

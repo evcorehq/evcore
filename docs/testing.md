@@ -236,6 +236,9 @@ The Go module and its Makefile are in `backend/`.
   Keycloak of `internal/testutil`; `internal/access`, with roles in the test;
   `internal/session`, with an Events API of each version in the test; and what
   `internal/web` serves and forwards.
+- Integration tests of `internal/signin`, with a real Zitadel and a real Keycloak
+  in Testcontainers. One set of steps runs with each. They prove that an operator
+  can change the provider.
 - Integration tests, on PostgreSQL 16 from `testdb`:
   - `internal/postgres`: the token and the login tables, the renewal of one
     login by many requests at once, the updates of a session in any order,

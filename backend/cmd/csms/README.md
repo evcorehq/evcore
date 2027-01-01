@@ -46,6 +46,14 @@ EVCORE_OIDC_CLIENT_ID        The name of this program there. Default csms.
 EVCORE_OIDC_CLIENT_SECRET    Required to serve. Its secret there.
 EVCORE_OIDC_API_AUDIENCE     The audience of the access tokens that
                              other programs send. Default csms-api.
+EVCORE_OIDC_ROLES_CLAIM      The claim of a token with the roles: a list,
+                             or an object with a name for each role.
+                             Default roles, and the realm_access of
+                             Keycloak.
+EVCORE_OIDC_SCOPES           What the sign-in asks for, with spaces
+                             between. Default "openid profile". Add
+                             offline_access when the provider gives a
+                             refresh token only with it.
 EVCORE_STATION_CA_CERT_FILE  The certificate authority that signs the
 EVCORE_STATION_CA_KEY_FILE   certificates of the stations, and its key.
                              Default none: a station that asks for a

@@ -199,8 +199,10 @@ The Go module is in `backend/`:
   the audience `csms-api`. `csms` checks it without a call to the provider, so a
   token of a program that an admin removed works until it ends, after five
   minutes at most.
-- **An ID token does not open the API.** It has the audience `csms`, and it
-  passes through the browser at a sign-out.
+- **An ID token does not open the API**, because it passes through the browser at
+  a sign-out. It has the audience `csms`. Zitadel adds the audience of the API,
+  so `csms` refuses each token with its own audience, a nonce or the hash of an
+  access token.
 - **In Keycloak, a role gives the audience.** The client `csms-api` is not a
   program. Each role of the realm includes a role of it, and Keycloak then
   adds it to the audience of the access tokens. So an admin gives a program a
@@ -233,8 +235,9 @@ The Go module is in `backend/`:
   authorization code and PKCE. The tokens of the provider stay in the
   database, and the browser gets a random cookie that no script can read. The
   database has only the hash of the cookie.
-- **The provider confirms a user again every few minutes.** So a new role, or
-  a user that an admin disabled, reaches an open page.
+- **The provider confirms a user again every five minutes**, also when its tokens
+  are good for a day. So a new role, or a user that an admin disabled, reaches an
+  open page.
 - **A failure of the provider is not a sign-out.** The page says that EVCore
   does not answer, and the login stays.
 - **Charging does not need Keycloak.** The Decider answers without it.
@@ -301,13 +304,35 @@ Set `EVCORE_OIDC_ISSUER`, `EVCORE_OIDC_CLIENT_ID` and
 
 - the redirect address `<EVCORE_PUBLIC_URL>/auth/csms/callback`, and
   `<EVCORE_PUBLIC_URL>/auth/csms/signed-out` after a sign-out;
-- a claim `roles` in the ID token: a list with `admin`, `operator`,
-  `viewer` or the name of a role of your own. The page of the users is off;
+- a claim with the roles in the ID token: `admin`, `operator`, `viewer` or the
+  name of a role of your own. It is a list, or an object with a name for each
+  role. `EVCORE_OIDC_ROLES_CLAIM` says which claim. The page of the users is off;
 - the claim `preferred_username`, for the name on the page;
 - a refresh token. Without one, a user signs in again when the first token
-  ends;
+  ends. Some providers give one only for the scope `offline_access`, which goes
+  in `EVCORE_OIDC_SCOPES`;
 - for other programs, access tokens that are signed JWTs, with the audience in
-  `EVCORE_OIDC_API_AUDIENCE` and the same claim `roles`.
+  `EVCORE_OIDC_API_AUDIENCE` and the same claim with the roles. Give them a
+  short life: `csms` accepts such a token until it ends.
+
+A test signs in with a real provider, changes the role, signs out, disables the
+user and calls the API as a program. It runs with these two:
+
+| Setting | Keycloak | Zitadel |
+| --- | --- | --- |
+| `EVCORE_OIDC_ISSUER` | `https://<host>/realms/<realm>` | `https://<host>` |
+| `EVCORE_OIDC_API_AUDIENCE` | `csms-api` | The ID of the project |
+| `EVCORE_OIDC_ROLES_CLAIM` | Not set | `urn:zitadel:iam:org:project:<ID of the project>:roles` |
+| `EVCORE_OIDC_SCOPES` | Not set | `openid profile offline_access` |
+
+- **Keycloak** needs a mapper that puts the realm roles in the claim `roles` of
+  the ID token, and one that puts `csms-api` in the audience of the access
+  tokens of a program.
+- **Zitadel** needs "User roles inside ID token" in the application, "Assert
+  roles on authentication" in the project, and JWT as the access token type of a
+  program. A program asks for the scopes
+  `urn:zitadel:iam:org:project:id:<ID of the project>:aud` and
+  `urn:zitadel:iam:org:projects:roles`.
 
 ## Next steps
 

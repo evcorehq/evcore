@@ -3,6 +3,7 @@
 package signin_test
 
 import (
+	"cmp"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/coreos/go-oidc/v3/oidc/oidctest"
+	"github.com/evcorehq/evcore/backend/internal/user"
 )
 
 const (
@@ -24,6 +26,7 @@ const (
 	keyID        = "key"
 	subject      = "7f3a"
 	goodCode     = "good"
+	refreshToken = "refresh_token"
 	tokenLife    = 5 * time.Minute
 )
 
@@ -37,10 +40,14 @@ type provider struct {
 	// subject and roles are the ones of the user.
 	subject string
 	roles   []string
-	// refuses makes it refuse every refresh token.
-	refuses bool
+	// refusal is its error for every refresh token, when there is one.
+	refusal string
 	// noIDToken makes it leave the ID token out of a refresh.
 	noIDToken bool
+	// noRefreshToken makes it give none.
+	noRefreshToken bool
+	// tokenLife is how long its tokens are good.
+	tokenLife time.Duration
 }
 
 // newProvider starts a provider for one test.
@@ -55,7 +62,8 @@ func newProvider(t *testing.T) *provider {
 	fake := new(provider)
 	fake.key = key
 	fake.subject = subject
-	fake.roles = []string{"offline_access", "operator"}
+	fake.tokenLife = tokenLife
+	fake.roles = []string{"offline_access", user.RoleOperator}
 
 	keys := new(oidctest.Server)
 	keys.PublicKeys = []oidctest.PublicKey{{
@@ -88,13 +96,13 @@ func (p *provider) discover(writer http.ResponseWriter, _ *http.Request) {
 
 // token gives the tokens for a code or for a refresh token.
 func (p *provider) token(writer http.ResponseWriter, request *http.Request) {
-	refresh := request.FormValue("grant_type") == "refresh_token"
+	refresh := request.FormValue("grant_type") == refreshToken
 	client, secret, _ := request.BasicAuth()
 
 	allowed := request.FormValue("code") == goodCode &&
 		request.FormValue("code_verifier") != ""
 	if refresh {
-		allowed = !p.refuses
+		allowed = p.refusal == ""
 	}
 
 	writer.Header().Set("Content-Type", "application/json")
@@ -102,15 +110,21 @@ func (p *provider) token(writer http.ResponseWriter, request *http.Request) {
 	if !allowed || client != clientID || secret != clientSecret {
 		writer.WriteHeader(http.StatusBadRequest)
 
-		writeJSON(writer, map[string]any{"error": "invalid_grant"})
+		writeJSON(writer, map[string]any{
+			"error": cmp.Or(p.refusal, "invalid_grant"),
+		})
 
 		return
 	}
 
 	answer := map[string]any{
 		"access_token": "access", "token_type": "Bearer",
-		"refresh_token": "refresh", "expires_in": tokenLife.Seconds(),
+		refreshToken: "refresh", "expires_in": p.tokenLife.Seconds(),
 	}
+	if p.noRefreshToken {
+		delete(answer, refreshToken)
+	}
+
 	if !refresh || !p.noIDToken {
 		answer["id_token"] = p.idToken()
 	}
@@ -120,7 +134,7 @@ func (p *provider) token(writer http.ResponseWriter, request *http.Request) {
 
 func (p *provider) idToken() string {
 	return p.sign(map[string]any{
-		"nonce": p.nonce, "preferred_username": "ana", "roles": p.roles,
+		"nonce": p.nonce, "preferred_username": "ana", rolesClaim: p.roles,
 	})
 }
 

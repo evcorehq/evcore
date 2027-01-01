@@ -19,6 +19,15 @@ with the section names of Conventional Changelog. The project follows
 ### Features
 
 - PostgreSQL 16 or later works, not only 19.
+- Zitadel can sign the users in, and other providers that do not have the roles in
+  the claim `roles`. `EVCORE_OIDC_ROLES_CLAIM` names the claim, and
+  `EVCORE_OIDC_SCOPES` what the sign-in asks for.
+
+### Bug Fixes
+
+- A new role, or a user that an admin disabled, reaches an open page after five
+  minutes, also when the tokens of the provider are good for longer.
+- The API refuses an ID token that has the audience of the API too.
 
 ### Build System
 
