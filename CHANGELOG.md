@@ -18,7 +18,9 @@ with the section names of Conventional Changelog. The project follows
 - Keycloak and Java are no longer in the package. Install the package
   [evcore-zitadel](https://github.com/evcorehq/evcore-zitadel) with it, or set an
   OpenID Connect provider of your own. Without one, nobody can sign in, and
-  charging works. The users of an earlier version do not move.
+  charging works. The users of an earlier version do not move. Before you use
+  Zitadel on such a host, delete the line `EVCORE_OIDC_CLIENT_SECRET` from
+  `/etc/evcore/evcore.env`.
 - The page **Users** is a link to the pages of the provider. The calls of the API
   under `/users` and the permission `users.write` are gone. `users.read` shows
   the roles and the link.

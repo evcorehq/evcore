@@ -41,7 +41,7 @@ const (
 	noHits     = 0
 )
 
-// realProvider is an OpenID Connect provider in a container.
+// realProvider is an OpenID Connect provider, in a container or as a service.
 type realProvider interface {
 	// config returns the settings of a CSMS at address. It adds the CSMS to
 	// the provider.
@@ -300,13 +300,16 @@ func (j cookieJar) Cookies(*url.URL) []*http.Cookie {
 }
 
 var (
-	formTag  = regexp.MustCompile(`(?s)<form[^>]*\saction="([^"]*)"`)
-	inputTag = regexp.MustCompile(`(?s)<input[^>]*>`)
+	formTag    = regexp.MustCompile(`(?s)<form[^>]*>`)
+	actionText = regexp.MustCompile(`\saction="([^"]*)"`)
+	inputTag   = regexp.MustCompile(`(?s)<input[^>]*>`)
 	// chosenTag is the first user in the list that Zitadel shows after a
 	// sign-out.
 	chosenTag = regexp.MustCompile(
 		`(?s)<button[^>]* name="userID" value="([^"]*)"`,
 	)
+	// buttonTag is the first button that Auth0 wants to know of.
+	buttonTag = regexp.MustCompile(`(?s)<button[^>]*\sname="action"[^>]*>`)
 	nameText  = regexp.MustCompile(`\sname="([^"]*)"`)
 	valueText = regexp.MustCompile(`\svalue="([^"]*)"`)
 )
@@ -316,8 +319,9 @@ var (
 func readForm(t *testing.T, page string) (string, url.Values) {
 	t.Helper()
 
-	action := attribute(formTag, page)
-	if action == "" {
+	// A form without an action goes to the address of its page.
+	formText := formTag.FindString(page)
+	if formText == "" {
 		t.Fatalf("no form in the page: %s", page)
 	}
 
@@ -328,13 +332,17 @@ func readForm(t *testing.T, page string) (string, url.Values) {
 		form.Set("userID", chosen)
 	}
 
+	if button := buttonTag.FindString(page); button != "" {
+		form.Set("action", attribute(valueText, button))
+	}
+
 	for _, input := range inputTag.FindAllString(page, every) {
 		name, value := attribute(nameText, input), attribute(valueText, input)
 
 		switch name {
 		case "":
 			continue
-		case "username", "loginName":
+		case usernameField, "loginName":
 			value = person
 		case passwordField:
 			value = personPassword
@@ -344,7 +352,7 @@ func readForm(t *testing.T, page string) (string, url.Values) {
 		form.Set(name, value)
 	}
 
-	return action, form
+	return attribute(actionText, formText), form
 }
 
 // attribute returns what the group of pattern finds in text, or nothing.
@@ -367,6 +375,9 @@ const (
 	jsonType = "application/json"
 
 	contentType       = "Content-Type"
+	nameField         = "name"
+	clientField       = "client_id"
+	usernameField     = "username"
 	passwordField     = "password"
 	grantType         = "grant_type"
 	clientCredentials = "client_credentials"
