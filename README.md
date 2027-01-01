@@ -207,10 +207,11 @@ run as root:
 
 ```sh
 (
-set -e      # stop at the first step that fails
-umask 077   # only root may read the copy, it has the password hashes
+set -e   # stop at the first step that fails
 systemctl stop evcore.target 'evcore-*'
 systemctl start evcore-postgresql
+# The copy has the password hashes, so only root may read it.
+install -m 0600 /dev/null evcore.sql
 runuser -u evcore-postgres -- /usr/lib/evcore/postgresql pg_dump \
   -h /run/evcore-postgresql evcore > evcore.sql
 systemctl stop evcore-postgresql
