@@ -45,6 +45,9 @@ with the section names of Conventional Changelog. The project follows
 
 - `evcore-setup` can run many times in a row. Before, systemd refused to start
   PostgreSQL after the fifth start in ten seconds.
+- On Enterprise Linux, a run of `evcore-setup` while PostgreSQL works no longer
+  stops now and then. PostgreSQL removed a file while the setup gave it an SELinux
+  label, and after an install Zitadel then did not start.
 - A new role, or a user that an admin disabled, reaches an open page after five
   minutes, also when the tokens of the provider are good for longer. The provider
   has to give a refresh token and a new ID token with it, as Zitadel and Keycloak

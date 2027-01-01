@@ -46,8 +46,11 @@ query() {
 start_postgresql() {
   mkdir -p "${data%/*}"
   install -d -m 0700 -o evcore-postgres -g evcore-postgres "${data}"
-  # The SELinux module of the package has the label of this folder.
-  if command -v restorecon >/dev/null; then
+  # The SELinux module of the package has the label of this folder. A PostgreSQL
+  # that runs has the labels already, and removes files while restorecon reads
+  # them, which makes restorecon fail.
+  if command -v restorecon >/dev/null \
+    && ! systemctl is-active --quiet evcore-postgresql.service; then
     restorecon -R "${data}"
   fi
 
