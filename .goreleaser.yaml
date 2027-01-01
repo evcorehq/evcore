@@ -164,8 +164,10 @@ signs:
     signature: "${artifact}.sigstore.json"
     args: [sign-blob, --yes, "--bundle=${signature}", "${artifact}"]
 
+# The preview packages come from main. The time puts each commit after the one
+# before it, and every one before the next release.
 snapshot:
-  version_template: "{{ incminor .Version }}-next"
+  version_template: "{{ incminor .Version }}-next.{{ .CommitTimestamp }}"
 
 release:
   mode: keep-existing
