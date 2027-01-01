@@ -42,7 +42,7 @@ func (d *Directory) Secure(
 
 	answer, err := d.stations.SetSecurityProfile(
 		ctx, &admin.SetSecurityProfileRequest{
-			StationId: stationID, SecurityProfile: wanted.Profile,
+			StationId: stationID, SecurityProfile: new(wanted.Profile),
 		},
 	)
 	if err != nil {
