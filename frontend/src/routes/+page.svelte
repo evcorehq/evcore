@@ -65,7 +65,11 @@
     let organization = $state('');
     let siteId = $state<number | null>(null);
     /** What the user must know about the new station. */
-    let added = $state<{ id: string; key: string | null } | null>(null);
+    let added = $state<{
+        id: string;
+        authorizationKey: string | null;
+        basicAuthPassword: string | null;
+    } | null>(null);
 
     async function askForStation() {
         stationId = serialNumber = organization = '';
@@ -91,8 +95,11 @@
                 },
             }),
         );
-        const id = answer.station.stationId;
-        added = { id, key: answer.authorizationKey };
+        added = {
+            id: answer.station.stationId,
+            authorizationKey: answer.authorizationKey,
+            basicAuthPassword: answer.basicAuthPassword,
+        };
         await stations.refresh();
     }
 </script>
@@ -115,10 +122,11 @@
                 <strong>{added.id}</strong> may connect to
                 <code>/{added.id}</code> on the port for the stations.
             </p>
-            {#if added.key}
-                <Password password={added.key}>
-                    Set this password in the station now.
-                </Password>
+            {#if added.authorizationKey && added.basicAuthPassword}
+                <Password
+                    authorizationKey={added.authorizationKey}
+                    basicAuthPassword={added.basicAuthPassword}
+                />
             {/if}
             <button
                 class="button quiet"

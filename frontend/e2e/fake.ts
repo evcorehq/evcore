@@ -165,13 +165,15 @@ const answers: Record<string, unknown> = {
     'GET /stations': { stations: [station, newStation], nextPageToken: '' },
     'POST /stations': {
         station: { ...newStation, stationId: 'CP/ñ?' },
-        authorizationKey: 'the-only-password',
+        authorizationKey: 'the-only-password-of-1.6',
+        basicAuthPassword: 'the-only-password-of-2.x',
     },
     'GET /stations/CP001': station,
     'GET /stations/CS014': newStation,
     'PUT /stations/CP001/security': {
         station: { ...station, securityProfile: 2 },
-        authorizationKey: 'the-only-password',
+        authorizationKey: 'the-only-password-of-1.6',
+        basicAuthPassword: 'the-only-password-of-2.x',
     },
     'PUT /stations/CP001/site': { ...station, siteId: null },
     'GET /sites': {

@@ -346,8 +346,10 @@ export interface components {
         };
         SecuredStation: {
             station: components['schemas']['Station'];
-            /** @description The new password, or null. */
+            /** @description The new password as OCPP 1.6 writes it: the hexadecimal digits of AuthorizationKey (Security Whitepaper, A00.FR.205). Null when the call asked for none. */
             authorizationKey: string | null;
+            /** @description The same password as OCPP 2.0.1 and 2.1 write it: the text of BasicAuthPassword (Part 2, A00.FR.205). Null when authorizationKey is null. */
+            basicAuthPassword: string | null;
         };
         /** @description What the certificate of a station with profile 3 has. */
         CertificateSubject: {
@@ -358,8 +360,10 @@ export interface components {
         };
         CreatedStation: {
             station: components['schemas']['Station'];
-            /** @description The password that the engine made. Null when it made none. */
+            /** @description The password that the engine made, as OCPP 1.6 writes it: the hexadecimal digits of AuthorizationKey (Security Whitepaper, A00.FR.205). Null when it made none. */
             authorizationKey: string | null;
+            /** @description The same password as OCPP 2.0.1 and 2.1 write it: the text of BasicAuthPassword (Part 2, A00.FR.205). Null when authorizationKey is null. */
+            basicAuthPassword: string | null;
         };
         StationSite: {
             /**

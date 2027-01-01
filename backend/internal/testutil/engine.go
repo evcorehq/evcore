@@ -44,9 +44,13 @@ const (
 				"connectorStatus": "CONNECTOR_STATUS_ENUM_TYPE_OCCUPIED"}}]}}`
 )
 
-// MadePassword is the password that the engine of the tests makes for each new
-// station with security profile 1.
-const MadePassword = "0123456789abcdef0123456789abcdef"
+// The password that the engine of the tests makes for each new station with
+// security profile 1: the hexadecimal digits for OCPP 1.6, and the same bytes
+// as a text for OCPP 2.0.1 and 2.1.
+const (
+	MadeAuthorizationKey  = "7468652d6d6164652d70617373776f7264"
+	MadeBasicAuthPassword = "the-made-password"
+)
 
 // The security profiles of a station with a password, and of one with a
 // certificate.
@@ -119,7 +123,8 @@ func (a administration) CreateStation(
 	answer.Station.CertificateSubject = request.GetCertificateSubject()
 
 	if request.GetSecurityProfile() == passwordProfile {
-		answer.AuthorizationKey = new(MadePassword)
+		answer.AuthorizationKey = new(MadeAuthorizationKey)
+		answer.BasicAuthPassword = new(MadeBasicAuthPassword)
 	}
 
 	return answer, nil
@@ -162,7 +167,8 @@ func (administration) SetAuthorizationKey(
 	context.Context, *admin.SetAuthorizationKeyRequest,
 ) (*admin.SetAuthorizationKeyResponse, error) {
 	return &admin.SetAuthorizationKeyResponse{
-		AuthorizationKey: new(MadePassword), BasicAuthPassword: nil,
+		AuthorizationKey:  new(MadeAuthorizationKey),
+		BasicAuthPassword: new(MadeBasicAuthPassword),
 	}, nil
 }
 

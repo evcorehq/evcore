@@ -70,13 +70,15 @@ test('a new station shows its password', async ({ page }) => {
         'POST /stations',
         {
             station: { stationId: 'CP 9' },
-            authorizationKey: 'the-only-password',
+            authorizationKey: 'the-only-password-of-1.6',
+            basicAuthPassword: 'the-only-password-of-2.x',
         },
         201,
     );
     await page.getByRole('button', { name: 'Add the station' }).click();
 
-    await expect(page.getByText('the-only-password')).toBeVisible();
+    await expect(page.getByText('the-only-password-of-1.6')).toBeVisible();
+    await expect(page.getByText('the-only-password-of-2.x')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeHidden();
     expect(csms.changes()).toEqual([
         {
@@ -216,9 +218,10 @@ test('a change of the security shows the new password', async ({ page }) => {
     await page.getByRole('button', { name: 'Save the security' }).click();
 
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(page.getByText('the-only-password')).toBeVisible();
+    await expect(page.getByText('the-only-password-of-1.6')).toBeVisible();
+    await expect(page.getByText('the-only-password-of-2.x')).toBeVisible();
     await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('the-only-password')).toBeHidden();
+    await expect(page.getByText(/the-only-password/)).toHaveCount(0);
     expect(csms.changes().map(({ body }) => body)).toEqual([
         {
             securityProfile: 2,

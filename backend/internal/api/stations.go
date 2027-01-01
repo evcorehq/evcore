@@ -77,13 +77,16 @@ func (s *subjectJSON) toStation() *station.Subject {
 
 type securityJSON struct {
 	CertificateSubject *subjectJSON `json:"certificateSubject"`
-	SecurityProfile    int32        `json:"securityProfile"`
-	NewPassword        bool         `json:"newPassword"`
+	// SecurityProfile is nil when the caller left it out. Profile 0 lets a
+	// station connect without a password, so it is never the default here.
+	SecurityProfile *int32 `json:"securityProfile"`
+	NewPassword     bool   `json:"newPassword"`
 }
 
 type createdStationJSON struct {
-	AuthorizationKey *string     `json:"authorizationKey"`
-	Station          stationJSON `json:"station"`
+	AuthorizationKey  *string     `json:"authorizationKey"`
+	BasicAuthPassword *string     `json:"basicAuthPassword"`
+	Station           stationJSON `json:"station"`
 }
 
 type stationSiteJSON struct {
@@ -197,22 +200,23 @@ func (h *handler) createStation(request *http.Request) (answer, error) {
 
 	wanted.CertificateSubject = body.CertificateSubject.toStation().ToEngine()
 
-	added, key, err := h.stations.Create(ctx, wanted)
+	added, password, err := h.stations.Create(ctx, wanted)
 	if err != nil {
 		return answer{}, err //nolint:wrapcheck // it says enough
 	}
 
 	err = h.sites.Move(ctx, added.ID, siteID)
 	if err != nil {
-		// The caller would not get the key, so the station would be of no use.
+		// The caller would not get the password, so the station would be of no use.
 		return answer{}, errors.Join(
 			err, h.stations.Delete(context.WithoutCancel(ctx), added.ID),
 		)
 	}
 
-	// The engine tells the key only once, so nothing may fail from here on.
+	// The engine tells the password only once, so nothing may fail from here on.
 	return created(createdStationJSON{
-		AuthorizationKey: known(key),
+		AuthorizationKey:  known(password.AuthorizationKey),
+		BasicAuthPassword: known(password.BasicAuthPassword),
 		Station: newStation(added, owned{
 			siteID: siteID, expiresAt: time.Time{},
 		}),
@@ -305,6 +309,12 @@ func (h *handler) secureStation(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
+	if body.SecurityProfile == nil {
+		return answer{}, fmt.Errorf(
+			"%w: securityProfile is missing", errBadRequest,
+		)
+	}
+
 	stationID := request.PathValue(idParameter)
 
 	// This comes first, because nothing may fail after the new password.
@@ -313,10 +323,10 @@ func (h *handler) secureStation(request *http.Request) (answer, error) {
 		return answer{}, err
 	}
 
-	changed, key, err := h.stations.Secure(
+	changed, password, err := h.stations.Secure(
 		request.Context(), stationID, station.Security{
 			Subject:     body.CertificateSubject.toStation(),
-			Profile:     body.SecurityProfile,
+			Profile:     *body.SecurityProfile,
 			NewPassword: body.NewPassword,
 		},
 	)
@@ -325,7 +335,9 @@ func (h *handler) secureStation(request *http.Request) (answer, error) {
 	}
 
 	return found(createdStationJSON{
-		AuthorizationKey: known(key), Station: newStation(changed, mine),
+		AuthorizationKey:  known(password.AuthorizationKey),
+		BasicAuthPassword: known(password.BasicAuthPassword),
+		Station:           newStation(changed, mine),
 	}), nil
 }
 

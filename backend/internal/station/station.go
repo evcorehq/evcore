@@ -118,13 +118,16 @@ func (d *Directory) List(
 // made, if any. The engine tells the password only here.
 func (d *Directory) Create(
 	ctx context.Context, request *admin.CreateStationRequest,
-) (Station, string, error) {
+) (Station, Password, error) {
 	answer, err := d.stations.CreateStation(ctx, request)
 	if err != nil {
-		return Station{}, "", fmt.Errorf("create station: %w", err)
+		return Station{}, Password{}, fmt.Errorf("create station: %w", err)
 	}
 
-	return fromEngine(answer.GetStation()), answer.GetAuthorizationKey(), nil
+	return fromEngine(answer.GetStation()), Password{
+		AuthorizationKey:  answer.GetAuthorizationKey(),
+		BasicAuthPassword: answer.GetBasicAuthPassword(),
+	}, nil
 }
 
 // Delete removes a station and closes its connection.

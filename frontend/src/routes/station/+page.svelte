@@ -126,7 +126,10 @@
     let organization = $state('');
     let newPassword = $state(false);
     /** The new password, which the API tells only once. */
-    let password = $state('');
+    let password = $state<{
+        authorizationKey: string;
+        basicAuthPassword: string;
+    } | null>(null);
     let deleteDialog: Dialog;
     let customDialog: Dialog;
     let customAction = $state('');
@@ -173,7 +176,13 @@
             }),
         );
         station = changed.station;
-        password = changed.authorizationKey ?? '';
+        password =
+            changed.authorizationKey && changed.basicAuthPassword
+                ? {
+                      authorizationKey: changed.authorizationKey,
+                      basicAuthPassword: changed.basicAuthPassword,
+                  }
+                : null;
     }
 
     async function remove() {
@@ -271,8 +280,12 @@
 {/if}
 
 {#if password}
-    <Password {password}>Set this password in the station now.</Password>
-    <button class="button quiet" type="button" onclick={() => (password = '')}>
+    <Password {...password} />
+    <button
+        class="button quiet"
+        type="button"
+        onclick={() => (password = null)}
+    >
         Done
     </button>
 {/if}

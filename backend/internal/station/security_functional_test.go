@@ -24,8 +24,8 @@ func TestDirectory_Secure(t *testing.T) {
 		station.Security{
 			Subject: subject, Profile: withCertificate, NewPassword: false,
 		})
-	if err != nil || password != "" {
-		t.Fatalf("Secure = %q, %v; want no password", password, err)
+	if err != nil || password != (station.Password{}) {
+		t.Fatalf("Secure = %+v, %v; want no password", password, err)
 	}
 
 	if got.SecurityProfile != withCertificate || got.Boot == nil ||
@@ -41,9 +41,9 @@ func TestDirectory_SecureMakesAPassword(t *testing.T) {
 		Secure(t.Context(), "CP001", station.Security{
 			Subject: nil, Profile: withPassword, NewPassword: true,
 		})
-	if err != nil || password != testutil.MadePassword ||
+	if err != nil || password != madePassword() ||
 		got.SecurityProfile != withPassword {
-		t.Errorf("Secure = %+v, %q, %v", got, password, err)
+		t.Errorf("Secure = %+v, %+v, %v", got, password, err)
 	}
 }
 

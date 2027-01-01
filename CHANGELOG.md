@@ -33,6 +33,10 @@ with the section names of Conventional Changelog. The project follows
 
 ### Features
 
+- A new station, and a new password, show the password in the form of each OCPP
+  version: `authorizationKey` for OCPP 1.6, and the new field `basicAuthPassword`
+  for OCPP 2.0.1 and 2.1 (A00.FR.205). Before, only the first was there, and a
+  station of OCPP 2.0.1 or 2.1 does not connect with it.
 - The package `evcore` recommends `evcore-zitadel`, which signs the users in with
   Zitadel, and does not need it. The download is 33 MB, not 264 MB.
 - `EVCORE_OIDC_USERS_URL` is the page of your provider for the link **Users**, and
@@ -49,6 +53,8 @@ with the section names of Conventional Changelog. The project follows
 
 ### Bug Fixes
 
+- `PUT /stations/{id}/security` without `securityProfile` answers 400. It set
+  profile 0, which lets the station connect without a password.
 - `evcore-setup` can run many times in a row. Before, systemd refused to start
   PostgreSQL after the fifth start in ten seconds.
 - On Enterprise Linux, a run of `evcore-setup` while PostgreSQL works no longer

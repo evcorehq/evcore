@@ -74,7 +74,7 @@ test('a new station goes to a site of the user', async ({ page }) => {
     await expect(site.getByRole('option')).toHaveText(['North lot']);
     await page.keyboard.type('CP9');
     await page.getByRole('button', { name: 'Add the station' }).click();
-    await expect(page.getByText('the-only-password')).toBeVisible();
+    await expect(page.getByText('the-only-password-of-2.x')).toBeVisible();
     expect(csms.changes()).toMatchObject([{ body: { siteId: 1 } }]);
 });
 

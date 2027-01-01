@@ -75,6 +75,16 @@ func TestDirectory_List(t *testing.T) {
 	}
 }
 
+// madePassword is the password of the engine of the tests, in the form of each
+// OCPP version: OCPP 1.6 Security Whitepaper, A00.FR.205, and OCPP 2.0.1 and
+// 2.1 Part 2, A00.FR.205.
+func madePassword() station.Password {
+	return station.Password{
+		AuthorizationKey:  testutil.MadeAuthorizationKey,
+		BasicAuthPassword: testutil.MadeBasicAuthPassword,
+	}
+}
+
 func TestDirectory_Create(t *testing.T) {
 	t.Parallel()
 
@@ -82,10 +92,10 @@ func TestDirectory_Create(t *testing.T) {
 	request.StationId = "CP002"
 	request.SecurityProfile = withPassword
 
-	got, key, err := station.NewDirectory(testutil.DialEngine(t)).
+	got, password, err := station.NewDirectory(testutil.DialEngine(t)).
 		Create(t.Context(), request)
-	if err != nil || got.ID != "CP002" || key != testutil.MadePassword {
-		t.Errorf("Create = %+v, %q, %v", got, key, err)
+	if err != nil || got.ID != "CP002" || password != madePassword() {
+		t.Errorf("Create = %+v, %+v, %v", got, password, err)
 	}
 }
 

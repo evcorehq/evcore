@@ -193,7 +193,9 @@ The Go module is in `backend/`:
 - **The audit log has no request bodies**, because they can hold passwords. It
   does not have the commands of the administrator of the host, `evcore-csms`.
 - **The password of a new station is in one answer only.** The engine keeps a
-  hash.
+  hash. The answer has the password in two forms, because the versions encode it
+  differently (A00.FR.205): `authorizationKey` for OCPP 1.6, and
+  `basicAuthPassword` for OCPP 2.0.1 and 2.1.
 - **Other programs send an access token** of the OpenID Connect provider, with
   the audience of the API. `csms` checks it without a call to the provider, so a
   token of a program that an admin removed works until it ends. That is after
