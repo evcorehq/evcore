@@ -79,13 +79,14 @@ flowchart LR
   settings that EVCore needs are in the service, and win.
 - **An upgrade to another major version is a step of the operator**, with an
   export and an import. The README has the commands.
+- **SELinux stays on.** The policy of Red Hat limits PostgreSQL and Valkey to
+  their own folders. The `.rpm` adds a small module to it, `evcore.cil`, which
+  gives the folders of EVCore the same labels.
 
 ## Valkey
 
 - **The engine needs a queue server** between the core and the gateways: Valkey
   or Redis. The package depends on the Valkey of the distribution.
-- **SELinux stays on.** Red Hat limits PostgreSQL and Valkey to their own
-  folders. So `evcore-setup` gives the folders of EVCore the same labels.
 - **EVCore runs a server of its own** with this program, as the service
   `evcore-queue`. It listens on a socket only, and only the user `evcore` can
   open it.

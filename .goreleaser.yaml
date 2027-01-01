@@ -88,6 +88,9 @@ nfpms:
         dst: /usr/share/evcore/pg_hba.conf
       - src: packaging/valkey/queue.conf
         dst: /usr/share/evcore/queue.conf
+      - src: packaging/selinux/evcore.cil
+        dst: /usr/share/evcore/evcore.cil
+        packager: rpm
       - src: build/keycloak/server
         dst: /opt/evcore/embedded/keycloak
         type: tree
@@ -153,9 +156,8 @@ nfpms:
           - util-linux
           - postgresql-server >= 16
           - valkey
-          # semanage and restorecon, for the SELinux labels of the data.
+          # semodule and restorecon, for SELinux.
           - policycoreutils
-          - policycoreutils-python-utils
           - glibc >= 2.34
     # After an upgrade of one of these files, the post-install script restarts
     # its service. rpm has no such trigger here: README.md says what to do.

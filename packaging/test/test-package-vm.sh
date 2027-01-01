@@ -77,7 +77,21 @@ on_host dnf module enable -y postgresql:16
 status=0
 on_host bash /root/check-install.sh /root/evcore.rpm /root/tools || status=$?
 
-echo "--- the SELinux domains, and what SELinux denied"
-on_host "ps -eo label,args | grep -E 'evcore|postgres:|valkey' | grep -v grep
-  ausearch --input-logs -i -m avc,selinux_err -ts boot" || true
+echo "--- the services, with their SELinux domains"
+on_host "ps -eo label,args | grep -E 'evcore|postgres|valkey' | grep -v grep" || true
+
+denied() {
+  on_host "ausearch --input-logs -m avc -ts boot | grep -o 'avc: .*' \
+    | sed -E 's/ (pid|ino)=[0-9]+//g' | sort | uniq -c" || true
+}
+echo "--- what SELinux denied"
+denied
+
+# The first denial stops a service. Without the limits, and without the rules
+# that hide a denial, the log has all of them.
+if [[ "${status}" != 0 ]]; then
+  echo "--- what SELinux denies to the whole setup"
+  on_host "semodule -DB; setenforce 0; evcore-setup" || true
+  denied
+fi
 [[ "${status}" == 0 ]]

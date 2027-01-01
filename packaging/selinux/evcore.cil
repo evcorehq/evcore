@@ -1,0 +1,16 @@
+; The SELinux module of EVCore, for Red Hat. Its policy limits PostgreSQL and
+; Valkey to files with their labels, so the folders of EVCore get them.
+(filecon "/var/opt/evcore/postgresql(/.*)?" any (system_u object_r postgresql_db_t ((s0) (s0))))
+(filecon "/var/lib/evcore/queue(/.*)?" any (system_u object_r redis_var_lib_t ((s0) (s0))))
+
+; Version 9 of Red Hat knows /run as /var/run.
+(filecon "/run/evcore-postgresql(/.*)?" any (system_u object_r postgresql_var_run_t ((s0) (s0))))
+(filecon "/var/run/evcore-postgresql(/.*)?" any (system_u object_r postgresql_var_run_t ((s0) (s0))))
+(filecon "/run/evcore-queue(/.*)?" any (system_u object_r redis_var_run_t ((s0) (s0))))
+(filecon "/var/run/evcore-queue(/.*)?" any (system_u object_r redis_var_run_t ((s0) (s0))))
+
+; The services have NoNewPrivileges. Without these rules, that setting also
+; keeps systemd from starting the two servers with their own, smaller rights.
+(allow init_t postgresql_t (process2 (nnp_transition)))
+(allow initrc_t postgresql_t (process2 (nnp_transition)))
+(allow init_t redis_t (process2 (nnp_transition)))
