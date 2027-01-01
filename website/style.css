@@ -1,0 +1,405 @@
+/* The colours are the ones of the web site of EVCore, in frontend/src/app.css.
+   The fonts come from this folder, so a visit sends nothing to another host. */
+
+@font-face {
+    font-family: 'IBM Plex Sans';
+    src: url('fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'IBM Plex Sans';
+    src: url('fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'IBM Plex Mono';
+    src: url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+}
+
+:root {
+    --text: light-dark(#1a2421, #e6eeeb);
+    --quiet: light-dark(#51605a, #a5b5ae);
+    --surface: light-dark(#ffffff, #121a17);
+    --tint: light-dark(#eaf1ee, #1a2622);
+    --line: light-dark(#c3d0cb, #3b4d46);
+    --accent: light-dark(#0f6b4f, #7fd6b6);
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+
+    color-scheme: light dark;
+    accent-color: var(--accent);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    scroll-padding-block-start: 1rem;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    color: var(--text);
+    background-color: var(--surface);
+}
+
+.bar,
+main > *,
+footer {
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+}
+
+main:focus {
+    outline: none;
+}
+
+a {
+    color: var(--accent);
+    text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.skip:not(:focus) {
+    position: absolute;
+    clip-path: inset(50%);
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--mono);
+    font-weight: 600;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+h1 {
+    max-width: 27ch;
+    margin-block: 0 1.25rem;
+    font-size: clamp(2.125rem, 6vw, 3.75rem);
+    letter-spacing: -0.03em;
+}
+
+h2 {
+    margin-block: 0 1rem;
+    font-size: clamp(1.625rem, 3.5vw, 2.25rem);
+    letter-spacing: -0.02em;
+}
+
+h3 {
+    margin-block: 0 0.75rem;
+    font-size: 1.25rem;
+}
+
+p {
+    max-width: 62ch;
+}
+
+.lede {
+    color: var(--quiet);
+    font-size: 1.1875rem;
+}
+
+/* The top of the page. */
+.bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 2rem;
+    padding-block: 1rem;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    color: inherit;
+    font-family: var(--mono);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.bar ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 clamp(1rem, 4vw, 1.5rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.bar li a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.bar li a:hover {
+    text-decoration: underline;
+}
+
+.hero {
+    padding-block: clamp(2rem, 6vw, 4.5rem) 2.5rem;
+}
+
+.eyebrow {
+    margin-block: 0 1rem;
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.9375rem;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-block: 1.75rem;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.125rem;
+    border: 1px solid var(--accent);
+    border-radius: 0.375rem;
+    color: var(--surface);
+    background-color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.button.quiet {
+    color: var(--accent);
+    background-color: transparent;
+}
+
+.button:hover {
+    text-decoration: underline;
+}
+
+.notice {
+    margin-block: 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 3px solid var(--accent);
+}
+
+/* The pictures of the web site. */
+.shot {
+    margin-block: 0;
+}
+
+.feature .shot {
+    margin-inline: 0;
+}
+
+.shot img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+}
+
+figcaption {
+    margin-block-start: 0.75rem;
+    color: var(--quiet);
+    font-size: 0.9375rem;
+}
+
+section[id] {
+    padding-block-start: clamp(4rem, 9vw, 7rem);
+}
+
+.feature {
+    display: grid;
+    gap: 1.5rem 3rem;
+    align-items: center;
+    margin-block-start: 3rem;
+}
+
+pre {
+    margin: 0;
+    padding: 1.25rem 1.5rem;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+    background-color: var(--tint);
+    font-size: 0.9375rem;
+}
+
+code {
+    font-family: var(--mono);
+}
+
+pre span {
+    color: var(--quiet);
+}
+
+.more {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 2rem 3rem;
+    margin-block: 4rem;
+}
+
+.more div {
+    padding-block-start: 1rem;
+    border-block-start: 1px solid var(--line);
+}
+
+.more dt {
+    font-weight: 600;
+}
+
+.more dd {
+    margin: 0.25rem 0 0;
+    color: var(--quiet);
+}
+
+/* The way of a message, from the station to the CSMS. */
+.flow {
+    display: grid;
+    gap: 2rem;
+    margin-block: 2.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.flow li {
+    position: relative;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.625rem;
+    background-color: var(--tint);
+}
+
+.flow li + li::before {
+    position: absolute;
+    inset-block-start: -1.9rem;
+    inset-inline-start: 1.25rem;
+    color: var(--accent);
+    content: '↕' / '';
+}
+
+.flow strong,
+.flow span {
+    display: block;
+}
+
+.flow span {
+    color: var(--quiet);
+    font-size: 0.9375rem;
+}
+
+.table {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    padding: 0.75rem 1.5rem 0.75rem 0;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+}
+
+thead th {
+    color: var(--quiet);
+    font-weight: 400;
+}
+
+.columns {
+    display: grid;
+    gap: 2rem 3rem;
+    margin-block: 2.5rem;
+}
+
+.columns ul,
+.columns ol {
+    margin: 0;
+    padding-inline-start: 1.5rem;
+}
+
+.columns li {
+    padding-block: 0.25rem;
+}
+
+.done li::marker {
+    color: var(--accent);
+    content: '✓  ';
+}
+
+footer {
+    margin-block-start: clamp(4rem, 9vw, 7rem);
+    padding-block: 2rem 3rem;
+    border-block-start: 1px solid var(--line);
+    color: var(--quiet);
+    font-size: 0.9375rem;
+}
+
+/* A phone shows the top left part of a picture, so that its text is readable. */
+@media (width < 40rem) {
+    .shot img {
+        aspect-ratio: 1;
+        object-fit: cover;
+        object-position: left top;
+    }
+}
+
+@media (width >= 56rem) {
+    .feature {
+        grid-template-columns: 2fr 3fr;
+    }
+
+    .flow {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .flow li + li::before {
+        inset-block-start: 50%;
+        inset-inline-start: -1.5rem;
+        translate: 0 -50%;
+        content: '↔' / '';
+    }
+
+    .columns {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}

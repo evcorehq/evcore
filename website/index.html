@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <title>EVCore: run your charging stations on your own server</title>
+        <meta
+            name="description"
+            content="EVCore is an open-source Charging Station Management System with its own OCPP engine, for OCPP 1.6 and 2.0.1. One Linux package, on your own server."
+        />
+        <link rel="canonical" href="https://evcorehq.github.io/evcore/" />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content="https://evcorehq.github.io/evcore/" />
+        <meta
+            property="og:title"
+            content="EVCore: run your charging stations on your own server"
+        />
+        <meta
+            property="og:description"
+            content="An open-source CSMS with its own OCPP engine, in one Linux package."
+        />
+        <meta
+            property="og:image"
+            content="https://evcorehq.github.io/evcore/preview.png"
+        />
+        <meta name="twitter:card" content="summary_large_image" />
+        <link rel="icon" href="favicon.svg" />
+        <link
+            rel="preload"
+            href="fonts/ibm-plex-mono-latin-600-normal.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin
+        />
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <a class="skip" href="#content">Skip to the content</a>
+        <header class="bar">
+            <a class="brand" href="./">
+                <img src="favicon.svg" alt="" width="28" height="28" />
+                EVCore
+            </a>
+            <nav aria-label="Page">
+                <ul>
+                    <li><a href="#features">Features</a></li>
+                    <li><a href="#parts">How it works</a></li>
+                    <li><a href="#status">Status</a></li>
+                    <li>
+                        <a href="https://github.com/evcorehq/evcore">GitHub</a>
+                    </li>
+                </ul>
+            </nav>
+        </header>
+
+        <main id="content" tabindex="-1">
+            <section class="hero">
+                <p class="eyebrow">OCPP 1.6 and 2.0.1 · Open source · MIT</p>
+                <h1>Run your charging stations on your own server</h1>
+                <p class="lede">
+                    EVCore is a Charging Station Management System (CSMS) with
+                    its own OCPP engine. One Linux package has both. You keep the
+                    stations, the users and the data.
+                </p>
+                <p class="actions">
+                    <a
+                        class="button"
+                        href="https://github.com/evcorehq/evcore"
+                        >See the code on GitHub</a
+                    >
+                    <a
+                        class="button quiet"
+                        href="https://github.com/evcorehq/evcore/blob/main/docs/design.md"
+                        >Read the design</a
+                    >
+                </p>
+                <p class="notice">
+                    <strong>EVCore is in development.</strong> It is not ready
+                    for production yet.
+                    <a href="#status">See what works today.</a>
+                </p>
+            </section>
+
+            <figure class="shot">
+                <picture>
+                    <source
+                        srcset="screens/stations-dark.png"
+                        media="(prefers-color-scheme: dark)"
+                    />
+                    <img
+                        src="screens/stations-light.png"
+                        width="2240"
+                        height="1000"
+                        fetchpriority="high"
+                        alt="The page Stations of EVCore: a table of six stations with their site, OCPP version, connection and connectors."
+                    />
+                </picture>
+                <figcaption>
+                    The stations of two sites, some with OCPP 1.6 and some with
+                    2.0.1. All pictures show sample data.
+                </figcaption>
+            </figure>
+
+            <section id="features">
+                <h2>What you do with it</h2>
+
+                <div class="feature">
+                    <div>
+                        <h3>See and control each station</h3>
+                        <p>
+                            Open a station to see its connectors and its charging
+                            sessions. Start or stop a charge, unlock a connector,
+                            reset the station, or send another OCPP command.
+                        </p>
+                        <p>
+                            The engine translates these commands to the OCPP
+                            version of the station.
+                        </p>
+                    </div>
+                    <figure class="shot">
+                        <picture>
+                            <source
+                                srcset="screens/station-dark.png"
+                                media="(prefers-color-scheme: dark)"
+                            />
+                            <img
+                                src="screens/station-light.png"
+                                width="2240"
+                                height="1660"
+                                loading="lazy"
+                                alt="The page of the station DEPOT-01, with its details, the buttons for each connector and its sessions."
+                            />
+                        </picture>
+                    </figure>
+                </div>
+
+                <div class="feature">
+                    <div>
+                        <h3>Give each person the right access</h3>
+                        <p>
+                            Use the roles for admins, operators and viewers, or
+                            make your own. A role can count for every site, or
+                            only for the sites that you choose.
+                        </p>
+                        <p>
+                            Users sign in with Zitadel, or with an OpenID Connect
+                            provider that you already have, such as Keycloak.
+                        </p>
+                    </div>
+                    <figure class="shot">
+                        <picture>
+                            <source
+                                srcset="screens/roles-dark.png"
+                                media="(prefers-color-scheme: dark)"
+                            />
+                            <img
+                                src="screens/roles-light.png"
+                                width="2240"
+                                height="1480"
+                                loading="lazy"
+                                alt="The page Roles: the built-in roles, and a role for the night shift at one site."
+                            />
+                        </picture>
+                    </figure>
+                </div>
+
+                <dl class="more">
+                    <div>
+                        <dt>Decide who may charge</dt>
+                        <dd>
+                            Add the cards of your drivers as tokens. Give them an
+                            expiry date or a group, or block them.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Follow every session</dt>
+                        <dd>
+                            See the start, the end, the energy and the reason for
+                            the stop, in the same form for both OCPP versions.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Secure the connections</dt>
+                        <dd>
+                            Use the OCPP security profiles, with passwords, TLS
+                            and client certificates. EVCore has a certificate
+                            authority, and renews the certificates of the
+                            stations. You can use your own authority instead.
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Know who changed what</dt>
+                        <dd>
+                            The audit log has every change that somebody makes on
+                            the web site or through the API, also one that fails.
+                        </dd>
+                    </div>
+                </dl>
+
+                <div class="feature code">
+                    <div>
+                        <h3>Connect your own software</h3>
+                        <p>
+                            The web site uses a JSON API, and your programs can
+                            use it too. Each program has its own account and
+                            role.
+                        </p>
+                        <p>
+                            <a
+                                href="https://github.com/evcorehq/evcore/blob/main/backend/internal/api/openapi.yaml"
+                                >Read the OpenAPI contract</a
+                            >
+                        </p>
+                    </div>
+                    <pre
+                        role="region"
+                        aria-label="Example: restart a station through the API"
+                        tabindex="0"
+                    ><code><span># Restart a station</span>
+curl -H "Authorization: Bearer $token" \
+    -d '{"type":"Soft"}' \
+    localhost:8081/api/v1/stations/PARK-01/commands/Reset</code></pre>
+                </div>
+            </section>
+
+            <section id="parts">
+                <h2>How it works</h2>
+                <p class="lede">
+                    The package installs each part as a service of its own. You
+                    can replace the parts with what you already run.
+                </p>
+
+                <ol class="flow">
+                    <li>
+                        <strong>Your stations</strong>
+                        <span>OCPP 1.6 or 2.0.1, over WebSocket</span>
+                    </li>
+                    <li>
+                        <strong>Gateway</strong>
+                        <span>Holds the connections</span>
+                    </li>
+                    <li>
+                        <strong>OCPP engine</strong>
+                        <span>Applies the rules of the protocol</span>
+                    </li>
+                    <li>
+                        <strong>CSMS</strong>
+                        <span>Decides who may charge. Has the web site and the API</span>
+                    </li>
+                </ol>
+
+                <div class="table" role="region" aria-label="The parts that you can replace" tabindex="0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Part</th>
+                                <th scope="col">By default</th>
+                                <th scope="col">You can use instead</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row">Database</th>
+                                <td>PostgreSQL of your Linux distribution</td>
+                                <td>Your own PostgreSQL 16 or later</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Queue</th>
+                                <td>Valkey of your Linux distribution</td>
+                                <td>Your own Valkey or Redis</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Sign-in</th>
+                                <td>Zitadel, in a package of its own</td>
+                                <td>Another OpenID Connect provider</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">CSMS</th>
+                                <td>The one of EVCore</td>
+                                <td>Your own, on top of the OCPP engine</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>
+                    EVCore is for Debian 13, Ubuntu 24.04 and Enterprise Linux 9,
+                    or a later version, on amd64 and arm64.
+                </p>
+            </section>
+
+            <section id="status">
+                <h2>What works today, and what comes next</h2>
+                <p class="lede">
+                    EVCore is before version 1.0.0, so settings can still change.
+                    This page describes the code on the main branch. The package
+                    for it is not released yet.
+                </p>
+                <div class="columns">
+                    <div>
+                        <h3>Works today</h3>
+                        <ul class="done">
+                            <li>OCPP 1.6 and 2.0.1</li>
+                            <li>Stations, sites, tokens and sessions</li>
+                            <li>Users, roles and permissions</li>
+                            <li>Certificates for the stations</li>
+                            <li>The JSON API and the audit log</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3>Comes next, in this order</h3>
+                        <ol>
+                            <li>More options for zero trust security</li>
+                            <li>Tariffs and charge detail records</li>
+                            <li>Roaming with OCPI</li>
+                            <li>OCPP 2.1</li>
+                            <li>OpenADR and more protocols</li>
+                        </ol>
+                    </div>
+                </div>
+                <p class="actions">
+                    <a
+                        class="button"
+                        href="https://github.com/evcorehq/evcore#build"
+                        >Build it from the source</a
+                    >
+                    <a
+                        class="button quiet"
+                        href="https://github.com/evcorehq/evcore/blob/main/CHANGELOG.md"
+                        >See what changed</a
+                    >
+                </p>
+            </section>
+        </main>
+
+        <footer>
+            <p>
+                From the same project:
+                <a href="https://evcorehq.github.io/octane/">Octane</a>, which
+                tests a CSMS against the OCPP specification, and
+                <a href="https://evcorehq.github.io/virtual-evse/"
+                    >virtual-evse</a
+                >, charging stations without the hardware.
+            </p>
+            <p>
+                <a
+                    href="https://github.com/evcorehq/evcore/blob/main/LICENSE"
+                    >MIT licence</a
+                >, © 2026–2027 Alexis Sánchez. EVCore is not affiliated with or
+                endorsed by the Open Charge Alliance. This page has no cookies and
+                no analytics.
+            </p>
+        </footer>
+    </body>
+</html>

@@ -224,6 +224,13 @@ The Go module is in `backend/`:
 - **TypeScript stays at version 6** until typescript-eslint, which checks the
   code, supports 7.
 
+## The public page
+
+- **`website/` is plain HTML and CSS, without a build.** It is one page, and the
+  documentation stays in this repository.
+- **Its pictures come from the real screens**, with sample data, in light and dark.
+- **It loads nothing from another host**, and has no cookies and no analytics.
+
 ## Sign-in
 
 - **`csms` does the sign-in, not the page.** It uses OpenID Connect with an
