@@ -12,7 +12,7 @@ tool (
 require (
 	github.com/coder/websocket v1.8.17
 	github.com/coreos/go-oidc/v3 v3.22.0
-	github.com/evcorehq/ocppapi v0.7.0
+	github.com/evcorehq/ocppapi v0.8.0
 	github.com/evcorehq/tcsms v0.0.0-20261229061609-034f4bb58caa
 	github.com/evcorehq/testkit v0.2.0
 	github.com/getkin/kin-openapi v0.154.0
@@ -40,20 +40,20 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
-	github.com/evcorehq/ocpp v0.7.0 // indirect
-	github.com/evcorehq/ocpp16 v0.2.0 // indirect
+	github.com/evcorehq/ocpp v0.8.0 // indirect
+	github.com/evcorehq/ocpp16 v0.2.1 // indirect
 	github.com/evcorehq/ocpp16j v1.2.0 // indirect
 	github.com/evcorehq/ocpp16messages v1.3.0 // indirect
 	github.com/evcorehq/ocpp16types v1.2.0 // indirect
-	github.com/evcorehq/ocpp201 v0.5.0 // indirect
+	github.com/evcorehq/ocpp201 v0.5.1 // indirect
 	github.com/evcorehq/ocpp201j v1.2.0 // indirect
 	github.com/evcorehq/ocpp201messages v1.1.0 // indirect
 	github.com/evcorehq/ocpp201types v1.2.0 // indirect
-	github.com/evcorehq/ocpp21 v0.4.0 // indirect
+	github.com/evcorehq/ocpp21 v0.5.0 // indirect
 	github.com/evcorehq/ocpp21j v1.2.0 // indirect
 	github.com/evcorehq/ocpp21messages v1.2.0 // indirect
 	github.com/evcorehq/ocpp21types v1.1.0 // indirect
-	github.com/evcorehq/ocppcore v0.3.0 // indirect
+	github.com/evcorehq/ocppcore v0.4.0 // indirect
 	github.com/evcorehq/ocppgateway v0.2.0 // indirect
 	github.com/evcorehq/ocppqueue v0.1.0 // indirect
 	github.com/evcorehq/ocppsecurity v0.2.0 // indirect
