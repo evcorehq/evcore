@@ -261,4 +261,6 @@ The Go module and its Makefile are in `backend/`.
   each button sends, a viewer, a narrow window and the console.
 - Exceptions: `main` of `cmd/csms` (signal handling and exit) has no test; the
   50% floor of `cmd/*` covers it. The programs in `backend/scripts` are
-  test tools, so they have no floor.
+  test tools, so they have no floor and no tests. The scripts in `packaging` work
+  on systemd, PostgreSQL and the files of the host, so the install test runs them
+  there, and they have no bats tests.

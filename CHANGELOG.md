@@ -41,8 +41,8 @@ with the section names of Conventional Changelog. The project follows
   PostgreSQL after the fifth start in ten seconds.
 - A new role, or a user that an admin disabled, reaches an open page after five
   minutes, also when the tokens of the provider are good for longer. The provider
-  has to give a refresh token, and some do that only for the scope
-  `offline_access`. Without one, the change counts when the token ends.
+  has to give a refresh token and a new ID token with it, as Zitadel and Keycloak
+  do. Some give the first only for the scope `offline_access`.
 - The API refuses an ID token that has the audience of the API too.
 
 ### Build System

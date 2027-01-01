@@ -230,9 +230,11 @@ The Go module is in `backend/`:
   authorization code and PKCE. The tokens of the provider stay in the
   database, and the browser gets a random cookie that no script can read. The
   database has only the hash of the cookie.
-- **The provider confirms a user again every five minutes**, also when its tokens
-  are good for a day. So a new role, or a user that an admin disabled, reaches an
-  open page.
+- **`csms` asks the provider about a user again every five minutes**, also when
+  its tokens are good for a day. So a new role, or a user that an admin disabled,
+  reaches an open page. That needs two things from the provider: a refresh token,
+  and a new ID token in the answer to it. Without the first, a change counts when
+  the token ends. Without the second, a new role counts at the next sign-in.
 - **A failure of the provider is not a sign-out.** The page says that EVCore
   does not answer, and the login stays.
 - **Charging does not need the provider.** The Decider answers without it.
@@ -250,7 +252,8 @@ The Go module is in `backend/`:
   each one.
 - **`csms` reads what a role allows at each request**, so a change counts at once.
   It learns who has the role at the next confirmation by the provider, after
-  five minutes at most. So does a program, with its next token.
+  five minutes at most with Zitadel and Keycloak. So does a program, with its next
+  token.
 - **There is no page for the users in EVCore.** Each provider has one already, so
   EVCore has a link to it. The API has no call for the users either: a program
   uses the API of the provider.
@@ -309,7 +312,8 @@ site. The provider needs:
 - the claim `preferred_username`, for the name on the page;
 - a refresh token. Without one, a user signs in again when the first token
   ends. Some providers give one only for the scope `offline_access`, which goes
-  in `EVCORE_OIDC_SCOPES`;
+  in `EVCORE_OIDC_SCOPES`. The answer to it needs a new ID token, or a new role
+  counts only at the next sign-in;
 - for other programs, access tokens that are signed JWTs, with the audience in
   `EVCORE_OIDC_API_AUDIENCE` and the same claim with the roles. Give them a
   short life: `csms` accepts such a token until it ends.

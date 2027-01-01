@@ -105,7 +105,8 @@ project `EVCore`. A role for the night shift, for example, can start and stop
 charges without a change of the stations.
 
 - A change of what a role allows counts at once. A change of who has it, or a
-  user that you deactivate, counts after five minutes at most.
+  user that you deactivate, counts after five minutes at most. With a provider of
+  your own, [that depends on its tokens](docs/design.md#sign-in).
 - Nobody can put more in a role than they may do themselves.
 - A role counts for every site, or only for the ones that you choose. With a role
   for some sites, a user sees and changes only the stations and the sessions
@@ -233,7 +234,8 @@ only. Zitadel cannot listen on one address only, so its package closes the port
 Each major version of PostgreSQL has its own data format. EVCore keeps using the
 version that made its data while that version is installed, also next to a later
 one. To move the data, for example from 16 to 17, install the new version and
-run as root. Without the package `evcore-zitadel`, leave its name out:
+run as root. Leave out the name of a database that this PostgreSQL does not have,
+for example `evcore-zitadel` when you use another provider:
 
 ```sh
 (

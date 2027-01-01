@@ -208,7 +208,7 @@ func TestService_SignsInAtAProviderOnThisHost(t *testing.T) {
 	_, client.config.ProviderAddress, _ = strings.Cut(
 		client.provider.address, "://",
 	)
-	client.provider.address = "https://evcore.example"
+	client.provider.address = "https://evcore.example" + issuerPath
 	client.config.Issuer = client.provider.address
 	client.restart()
 	client.signIn()

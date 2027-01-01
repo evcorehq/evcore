@@ -63,8 +63,7 @@ func newProvider(config Config, now func() time.Time) *provider {
 
 	if config.ProviderAddress != "" {
 		client.Transport = nearby{
-			issuer:  strings.TrimSuffix(config.Issuer, home),
-			address: config.ProviderAddress,
+			issuer: origin(config.Issuer), address: config.ProviderAddress,
 		}
 	}
 
@@ -78,9 +77,18 @@ func newProvider(config Config, now func() time.Time) *provider {
 // request came through its public address, which this host may not reach.
 type nearby struct{ issuer, address string }
 
-// RoundTrip sends a request for the issuer to the address.
+// origin is the part of an address before the path. A provider can have some
+// of its pages outside the path of the issuer.
+func origin(address string) string {
+	scheme, rest, _ := strings.Cut(address, "://")
+	host, _, _ := strings.Cut(rest, home)
+
+	return scheme + "://" + host
+}
+
+// RoundTrip sends a request for the host of the issuer to the address.
 func (n nearby) RoundTrip(request *http.Request) (*http.Response, error) {
-	if strings.HasPrefix(request.URL.String(), n.issuer+home) {
+	if origin(request.URL.String()) == n.issuer {
 		request = request.Clone(request.Context())
 		request.Host = request.URL.Host
 		request.URL.Scheme, request.URL.Host = "http", n.address
