@@ -253,7 +253,7 @@ systemctl daemon-reload
 # The package ocpp can run on this host already, with the same ports.
 for service in ocpp ocpp-gateway; do
   if systemctl is-active --quiet "${service}.service"; then
-    fail "the package ocpp runs an engine of its own here. Stop it with" \
+    fail "the package evcore-ocpp runs an engine of its own here. Stop it with" \
       "\"systemctl disable --now ocpp ocpp-gateway\", then run: sudo evcore-setup"
   fi
 done

@@ -114,8 +114,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
           sudo chmod 666 /dev/kvm
-          packaging/test/test-package-vm.sh dist/evcore_*_linux_${{ matrix.arch }}.rpm dist/ocpp/ocpp_*_linux_${{ matrix.arch }}.rpm
+          packaging/test/test-package-vm.sh dist/evcore_*_linux_${{ matrix.arch }}.rpm dist/ocpp/evcore-ocpp_*_linux_${{ matrix.arch }}.rpm
 
       - name: Install, charge, upgrade and remove
         if: ${{ matrix.format == 'deb' }}
-        run: packaging/test/test-package.sh dist/evcore_*_linux_${{ matrix.arch }}.${{ matrix.format }} dist/ocpp/ocpp_*_linux_${{ matrix.arch }}.${{ matrix.format }} ${{ matrix.image }}
+        run: packaging/test/test-package.sh dist/evcore_*_linux_${{ matrix.arch }}.${{ matrix.format }} dist/ocpp/evcore-ocpp_*_linux_${{ matrix.arch }}.${{ matrix.format }} ${{ matrix.image }}

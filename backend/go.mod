@@ -40,7 +40,7 @@ require (
 	github.com/docker/go-connections v0.8.2 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
 	github.com/ebitengine/purego v0.10.1 // indirect
-	github.com/evcorehq/ocpp v0.11.2-0.20270101224914-8e567111adc5 // indirect
+	github.com/evcorehq/ocpp v0.11.2-0.20270101231804-44bf868404ae // indirect
 	github.com/evcorehq/ocpp16 v0.5.2-0.20270101220707-856e4d3e646c // indirect
 	github.com/evcorehq/ocpp16j v1.2.4-0.20270101131858-fd598478912d // indirect
 	github.com/evcorehq/ocpp16messages v1.3.3 // indirect

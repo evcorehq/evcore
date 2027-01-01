@@ -3,11 +3,11 @@
 # SELinux on, and a container has no SELinux. It needs Go, KVM, qemu-system-x86,
 # qemu-utils and cloud-image-utils.
 #
-# usage: packaging/test/test-package-vm.sh <package file> <ocpp package file>
+# usage: packaging/test/test-package-vm.sh <package file> <evcore-ocpp package file>
 set -euo pipefail
 
 if [[ $# -ne 2 || "$1" != *.rpm || "$2" != *.rpm ]]; then
-  echo "usage: packaging/test/test-package-vm.sh <.rpm file> <ocpp .rpm file>" >&2
+  echo "usage: packaging/test/test-package-vm.sh <.rpm file> <evcore-ocpp .rpm file>" >&2
   exit 2
 fi
 

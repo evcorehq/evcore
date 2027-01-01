@@ -44,9 +44,9 @@ nfpms:
     bindir: /usr/lib/evcore
     description: |-
       Charging Station Management System with its OCPP engine
-      A CSMS and the OCPP engine of the package ocpp, as systemd services. They
-      run on the PostgreSQL of the distribution. The package evcore-zitadel signs
-      the users in.
+      A CSMS and the OCPP engine of the package evcore-ocpp, as systemd services.
+      They run on the PostgreSQL of the distribution. The package evcore-zitadel
+      signs the users in.
     # The sign-in. It is a recommendation, because EVCore works with another
     # OpenID Connect provider too, and Zitadel has the licence AGPL-3.0.
     recommends: [evcore-zitadel]
@@ -54,7 +54,7 @@ nfpms:
       - src: packaging/postgresql/pg_hba.conf
         dst: /usr/share/evcore/pg_hba.conf
       # EVCore runs the engine with services of its own. With this file, the
-      # package ocpp does not start the engine too.
+      # package evcore-ocpp does not start the engine too.
       - src: packaging/ocpp-managed
         dst: /usr/share/ocpp/managed
       - src: packaging/selinux/evcore.cil
@@ -99,13 +99,13 @@ nfpms:
         dependencies:
           - passwd
           # The first version with the gateway and the core in one program.
-          - ocpp (>= 0.11.2~)
+          - evcore-ocpp (>= 0.11.2~)
           - postgresql (>= 16)
       rpm:
         dependencies:
           - shadow-utils
           - util-linux
-          - ocpp >= 0.11.2~
+          - evcore-ocpp >= 0.11.2~
           - postgresql-server >= 16
           # semodule and restorecon, for SELinux.
           - policycoreutils

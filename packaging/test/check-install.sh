@@ -3,7 +3,7 @@
 # simulated station. test-package.sh runs it in a container: it deletes the
 # settings of EVCore, so never run it on a host you need.
 #
-# usage: check-install.sh <package file> <ocpp package file> <tools folder>
+# usage: check-install.sh <package file> <evcore-ocpp package file> <tools folder>
 #
 # The tools folder holds octane, engine-adapter, test-operator, test-provider,
 # octane.yml and the stories.
@@ -182,9 +182,9 @@ runuser -u nobody -- "${postgresql}" psql -h /run/evcore-postgresql -U evcore \
 equal "mode of the data" \
   "$(stat -c '%a %U' "/var/opt/evcore/postgresql/${version}")" "700 evcore-postgres"
 
-output="$(ocpp-setup 2>&1)" && fail "ocpp-setup starts a second engine"
+output="$(ocpp-ctl reconfigure 2>&1)" && fail "ocpp-ctl starts a second engine"
 [[ "${output}" == *"the package evcore runs the engine"* ]] \
-  || fail "ocpp-setup does not name evcore: ${output}"
+  || fail "ocpp-ctl does not name evcore: ${output}"
 
 step "web site"
 grep -q '<h1>EVCore</h1>' <<<"$(curl --silent localhost:8081)" \
